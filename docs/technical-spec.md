@@ -108,7 +108,7 @@ Deployment style: modular monolith (one deployable Next.js app). Modules talk on
 | Environment | App (Next.js) | Database (Supabase) | Data |
 | --- | --- | --- | --- |
 | local | `next dev` | Supabase CLI (`supabase start`, Docker) | Seed scripts |
-| staging | Coolify app on the VPS (e.g. `staging.<domain>`) | Supabase Cloud, Free plan: project `movimiento-sano-staging` (ref `whlwseelcddbssdxicde`, `us-east-1`, org `lafabrica`) | Seed + test users; pilot cohort |
+| staging | Coolify app `movimiento-sano-staging` (uuid `alwjzyqprc4qph9i4xrdci1s`, project "Laura Vizcaya", env `staging`) at `https://staging.lauravizcaya.com`, image `ghcr.io/jcarloslopezbc/movimiento-sano:main`, limits 512 MB / 0.5 CPU | Supabase Cloud, Free plan: project `movimiento-sano-staging` (ref `whlwseelcddbssdxicde`, `us-east-1`, org `lafabrica`) | Seed + test users; pilot cohort |
 | production | Coolify app on the VPS (e.g. `app.<domain>`) | Supabase Cloud, Pro plan (backups + PITR). Pending final confirmation | Real students |
 
 Rules:
@@ -120,7 +120,7 @@ Rules:
 CI/CD pipeline (GitHub Actions):
 
 1. On PR: typecheck, lint, unit, integration against local Supabase, Playwright e2e.
-2. On merge to `main`: `next build` with `output: 'standalone'` inside a multi-stage `Dockerfile`, push the image to GHCR, apply migrations to staging, trigger the Coolify staging deploy webhook.
+2. On merge to `main` (`.github/workflows/publish.yml`): build the multi-stage `Dockerfile` and push `ghcr.io/<owner>/movimiento-sano:main` and `:sha-<short>` to GHCR. Pending: apply migrations to staging and trigger the Coolify staging deploy (until then, deploy with `coolify deploy uuid alwjzyqprc4qph9i4xrdci1s`). The VPS needs a `docker login ghcr.io` with a read-only token because the package is private.
 3. On release tag: promote the same image digest to production, apply migrations to production, trigger the Coolify production webhook.
 4. Never build on the VPS: 2 vCPU with ~35% baseline load from other workloads (measured 2026-11-17..24).
 
