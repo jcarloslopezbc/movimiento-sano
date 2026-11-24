@@ -1,0 +1,4 @@
+allowBuilds:
+  # Needed by next/image optimization when self-hosting.
+  sharp: true
+  unrs-resolver: false

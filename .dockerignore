@@ -1,0 +1,17 @@
+.git
+.next
+node_modules
+coverage
+test-results
+playwright-report
+blob-report
+supabase/.temp
+supabase/.branches
+.env*
+!.env.example
+Dockerfile
+.dockerignore
+docs
+odd
+*.md
+!src/**/*.md
