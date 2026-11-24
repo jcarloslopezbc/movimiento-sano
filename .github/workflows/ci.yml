@@ -76,6 +76,8 @@ jobs:
           curl -fsS http://localhost:3000/api/health
           curl -fsS -o /dev/null http://localhost:3000/
           curl -fsS -o /dev/null http://localhost:3000/robots.txt
+          # Coolify probes http://localhost inside the container; on Alpine that resolves to ::1 first.
+          docker exec app wget -qO- http://localhost:3000/api/health
       - name: Container logs
         if: failure()
         run: docker logs app
