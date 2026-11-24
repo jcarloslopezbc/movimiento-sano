@@ -45,3 +45,8 @@ Route evidence: one understood change per task, no parallel units, no writer tri
   - CI docker job now loads the image and smoke-tests `/api/health`, `/`, `/robots.txt`.
   - Not changed (advisory, accepted): matcher prefix `api/health*`; proxy runs on non-image public files; sharp absent until `next/image` is used; Google Fonts fetched at build; CI node pinned to major 26.
   - Scratch removed: verifier tmp dir and `movimiento-sano:verify` image.
+- L9: Native review (RDD). Whole range `main..HEAD` refused with `lens_context_budget_exceeded` (6198 lines, 5039 from `pnpm-lock.yaml`). Reviewed as smaller candidates, each with user consent (granted):
+  - Slice A `aae2fe9..72ef73c` (Docker, CI, fixes; 249 lines): lenses risk, resilience, reliability → approved, acknowledged (lineage review-4a748441a52f934c).
+  - Slice B `3551559..72ef73c` (Supabase SSR, tests; 1660 lines): lenses risk, reliability → approved, acknowledged (lineage review-1b9a2f5dfa6126f1).
+  - Not natively reviewed: scaffold commit `3551559` (create-next-app output + initial lockfile, ~4.5k generated lines); covered by the independent verifier (L8).
+  - `.atl/` (gentle-ai skill registry) left untracked and excluded from review.
