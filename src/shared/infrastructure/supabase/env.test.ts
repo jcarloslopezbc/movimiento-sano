@@ -21,6 +21,21 @@ describe("readSupabaseEnv", () => {
     );
   });
 
+  it("names only the empty variable when the key is blank", () => {
+    let message = "";
+    try {
+      readSupabaseEnv({
+        SUPABASE_URL: "https://whlwseelcddbssdxicde.supabase.co",
+        SUPABASE_PUBLISHABLE_KEY: "",
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    expect(message).toContain("SUPABASE_PUBLISHABLE_KEY");
+    expect(message).not.toContain("SUPABASE_URL");
+  });
+
   it("rejects a URL that is not valid", () => {
     expect(() =>
       readSupabaseEnv({

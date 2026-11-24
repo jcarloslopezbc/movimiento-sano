@@ -7,6 +7,20 @@ test("health endpoint reports ok", async ({ request }) => {
   expect(await response.json()).toMatchObject({ status: "ok" });
 });
 
+test("home page loads all static assets", async ({ page, request }) => {
+  const failed: string[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/_next/static/") && response.status() >= 400) {
+      failed.push(`${response.status()} ${response.url()}`);
+    }
+  });
+
+  await page.goto("/", { waitUntil: "networkidle" });
+
+  expect(failed).toEqual([]);
+  expect((await request.get("/robots.txt")).status()).toBe(200);
+});
+
 test("home page renders the brand in Spanish", async ({ page }) => {
   await page.goto("/");
 
