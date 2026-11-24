@@ -1,0 +1,337 @@
+# Guía Anual Platform — Technical Specification
+
+Status: draft v0.1 · 2026-11-24
+Client: Laura Vizcaya (physiotherapist, brand "Movimiento Sano")
+Client-facing requirements: Claude Doc "Plataforma de Entrenamiento Laura Vizcaya — Documento de Requerimientos"
+
+## 1. Context
+
+### 1.1 Source material analyzed
+
+| Source | Content | Notes |
+| --- | --- | --- |
+| `Guía Anual final.pdf` (Canva, 65 pp) | 12 monthly blocks × 4 weeks × 4 strength days; per-block goal, RPE, progression rules, quote; paper logging tables; video library | 106 link annotations |
+| `Rutina gym (4).pdf` (Canva, 21 pp) | 8-week gym routine, 4 days/week (2 lower, 2 upper + cardio) + 1 pilates day | 8 link annotations |
+| lauravizcaya.com | Marketing site (Astro). Women only, postpartum / pelvic floor focus, Querétaro + online | No login, no payments |
+| movimientosano.online | Wix (Bookings, Members, Fit by Wix). Sells CORE SANO Y FUERTE, MUJER FUERTE, online consults (MXN 500 / 45 min) | MUJER FUERTE delivered via Traineeks app |
+
+### 1.2 Content inventory (from PDFs)
+
+- **Daily workout videos**: Bunny Stream, library id `79941`, URLs `https://iframe.mediadelivery.net/play/79941/<videoGuid>`. Each block's weekly table links days 1–4 to a video.
+- **Gym routine downloads**: 4 unique Google Drive files, linked in months 1, 3, 5, 7, 9, 11 (one 8-week routine spans two 4-week blocks).
+- **Library** (~56 videos, Bunny):
+  - Hypopressives: 13 (basic 4, intermediate 3, advanced 6), 21–48 min
+  - Joint mobility: 16, tagged by body zone (hip, spine, shoulders, ankle, legs, neck, full body), 13–26 min
+  - Abdominal girdle / pelvic floor: 17, 7–28 min
+  - Therapeutic: 10, tagged by condition (low back pain, knee valgus, knee, piriformis syndrome, back pain, ankle, plantar fasciitis, hand/wrist, hyperkyphosis), 10–50 min
+- **Exercise demos** in the gym routine: YouTube (5), Loom (1), Bunny (1).
+- **Gym routine exercise row schema**: exercise name, reps scheme (e.g. `15×1 + 10×3`), rest, tempo (e.g. `3-1-2-0`, `TUT2`), intensity (RIR / RPE / %RM), 4 weight cells, coaching notes, color tag (red = strength, yellow = hypertrophy), supersets, "send video for review" flag, cardio finishers (burpees, stair climber).
+
+### 1.3 Content issues to resolve with the client (blocking for seed data)
+
+1. Blocks 7–10 share title and near-identical copy.
+2. Block 1 says RPE 6–7; gym routine weeks 1–2 say RPE 9–10.
+3. Home routines are referenced but were not provided.
+4. Mapping of the 4 Drive routines to the 6 link occurrences (months 1, 3, 5, 7, 9, 11) is unclear.
+5. Basic / intermediate / advanced variants per routine: different exercises or only load?
+
+## 2. Product decisions (engineering view)
+
+| Decision | Choice | Rationale | Alternative considered |
+| --- | --- | --- | --- |
+| Delivery channel | Installable PWA | One codebase for iOS, Android and desktop; avoids App Store IAP rules for digital content (Apple guideline 3.1.1) and the 15–30% fee; instant content updates | Native app (React Native / Expo): better push and offline, but needs IAP or reader-app gymnastics and store reviews. Revisit in Phase 3 via Capacitor wrapper |
+| Build vs. buy | Build | Requires domain-specific progression rules, therapeutic library mapping, client branding and data ownership | Trainerize / Kajabi / Traineeks: faster to launch, generic UX, monthly fees, no custom progression engine |
+| Video hosting | Keep Bunny Stream | Content already there; supports embed token authentication | Mux, Cloudflare Stream: migration cost with no gain |
+| Payments | Stripe (cards + OXXO) as primary | Mature webhooks, Checkout, Billing for subscriptions, OXXO supported in MX | Mercado Pago: higher local trust, weaker subscription API. Keep behind a `PaymentGateway` port so it can be added |
+| Pricing model | Annual guide = one-time payment (12 months of access). Technique review = optional monthly subscription (premium, Phase 2) | Client decision 2026-11-24 | Monthly subscription for the guide: deferred |
+| Brand | App name "Movimiento Sano" | Client decision 2026-11-24 | — |
+| Scope vs. existing tools | Phase 1 = Annual Guide only. Traineeks stays for personalized training; a Harbiz-style personalized coaching app is a later product (Phase 3) | Client decision 2026-11-24 | — |
+
+## 3. Architecture
+
+### 3.1 Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend + BFF | Next.js (App Router, React Server Components, Server Actions), TypeScript strict |
+| UI | Tailwind CSS + shadcn/ui; charts with Recharts |
+| PWA | Web App Manifest + service worker (Serwist); IndexedDB via Dexie for offline workout logging |
+| Backend data | Supabase: Postgres, Auth (email magic link + password), Row Level Security, Storage, Edge Functions, pg_cron |
+| Video | Bunny Stream (embed with signed token); Bunny TUS upload for Phase 2 technique reviews |
+| Payments | Stripe Checkout + Billing + webhooks |
+| Email | Resend (transactional) |
+| Hosting | Next.js on the team's Hostinger VPS (KVM 2) via self-hosted Coolify, behind Cloudflare proxy. Database on Supabase Cloud (see §3.4 and `docs/adr/0001-hosting-and-environments.md`) |
+| Observability | Sentry (errors), PostHog (product analytics, funnels) |
+| CI | GitHub Actions: typecheck, lint, unit, integration (Supabase local), Playwright e2e |
+
+Verify current versions and APIs with official docs at implementation time (Next.js, Supabase, Serwist, Stripe, Bunny).
+
+### 3.2 System view
+
+```
+ Student PWA ──┐   Cloudflare proxy    ┌── Stripe (Checkout, webhooks)
+               ├── Next.js (Coolify) ──┼── Supabase Cloud (Postgres + RLS, Auth, Storage, Edge Fns, pg_cron)
+ Admin panel ──┘        │              ├── Bunny Stream (signed embeds, uploads)
+                        │              └── Resend (email)
+                        └── Sentry / PostHog
+```
+
+### 3.3 Code organization (screaming + hexagonal)
+
+Feature folders name the domain, not the framework. Each feature has `domain` (pure TS, no I/O), `application` (use cases), `infrastructure` (adapters: Supabase, Stripe, Bunny) and `ui` (containers + presentational components).
+
+```
+src/
+  features/
+    enrollment/        # purchase, access grants, drip unlock
+    program/           # programs, blocks, weeks, days, exercises (content)
+    workout-session/   # today screen, set logging, rest timer, offline queue
+    progression/       # overload suggestion engine (pure domain)
+    check-in/          # weekly / monthly close-out, fatigue, pain
+    library/           # library videos, filters, pain → session mapping
+    progress/          # charts, adherence, PRs
+    coach-admin/       # admin CMS, students, alerts, broadcast
+    technique-review/  # Phase 2
+  shared/
+    kernel/            # Result type, ids, clock port
+    ui/                # atoms, molecules (atomic design)
+    infrastructure/    # supabase client, bunny signer, stripe client
+app/                   # Next.js routes: thin, delegate to features
+```
+
+Ports: `PaymentGateway`, `VideoSigner`, `ContentRepository`, `SessionLogRepository`, `Clock`, `Notifier`. Domain and application layers depend only on ports.
+
+Deployment style: modular monolith (one deployable Next.js app). Modules talk only through ports and never read another module's tables, so a module can be extracted later if it needs independent scaling.
+
+### 3.4 Environments and deployment
+
+| Environment | App (Next.js) | Database (Supabase) | Data |
+| --- | --- | --- | --- |
+| local | `next dev` | Supabase CLI (`supabase start`, Docker) | Seed scripts |
+| staging | Coolify app on the VPS (e.g. `staging.<domain>`) | Supabase Cloud, Free plan: project `movimiento-sano-staging` (ref `whlwseelcddbssdxicde`, `us-east-1`, org `lafabrica`) | Seed + test users; pilot cohort |
+| production | Coolify app on the VPS (e.g. `app.<domain>`) | Supabase Cloud, Pro plan (backups + PITR). Pending final confirmation | Real students |
+
+Rules:
+
+- Do not use the self-hosted Supabase instance on the VPS: it belongs to the FlujoAgil CRM (shared auth, JWT secret and migrations).
+- Migrations live in `supabase/migrations`, are applied by CI to staging on merge to `main` and to production on release tag. Never edit schemas from Studio in staging or production.
+- Supabase Free projects pause after a period of inactivity; acceptable for staging (verify the current limit on Supabase pricing).
+
+CI/CD pipeline (GitHub Actions):
+
+1. On PR: typecheck, lint, unit, integration against local Supabase, Playwright e2e.
+2. On merge to `main`: `next build` with `output: 'standalone'` inside a multi-stage `Dockerfile`, push the image to GHCR, apply migrations to staging, trigger the Coolify staging deploy webhook.
+3. On release tag: promote the same image digest to production, apply migrations to production, trigger the Coolify production webhook.
+4. Never build on the VPS: 2 vCPU with ~35% baseline load from other workloads (measured 2026-11-17..24).
+
+Portability: no Vercel-only APIs (Edge Config, KV, Blob). The standalone Docker image runs on any container host.
+
+### 3.5 VPS hardening (shared Hostinger KVM 2)
+
+Current state (read-only inspection 2026-11-24): Ubuntu 24.04 + Coolify; Hostinger firewall allows 22, 80, 443 from any source; weekly Hostinger snapshots; no S3 backup destination configured in Coolify. Also hosts the FlujoAgil CRM, its self-hosted Supabase, Coachframe install site, lauravizcaya.com landing and Umami.
+
+Required before production:
+
+- Cloudflare proxy in front of the app domains (DDoS protection, static caching, hides origin IP); restrict 80/443 to Cloudflare IP ranges if feasible.
+- SSH: key-only, root login disabled or restricted, port 22 limited to team IPs or moved behind Tailscale / Cloudflare Tunnel; fail2ban; `unattended-upgrades`.
+- Coolify dashboard reachable only through its domain with 2FA enabled.
+- Separate Coolify applications for staging and production, each with its own environment variables; secrets also stored in the team password manager (recovery).
+- External uptime monitoring (e.g. Better Stack) on `/api/health` for both environments; Sentry for errors.
+- Resource limits (memory/CPU) on the app containers so they cannot starve the CRM, and vice versa.
+- Disaster recovery runbook: recreate the app on a new VPS from GHCR image + env vars (target < 1 h). The app is stateless; data lives in Supabase Cloud.
+- Recommended for the existing workloads (out of scope but same server): configure an S3 destination (Cloudflare R2 / Backblaze B2) for the CRM and Umami databases; consider disabling Supabase `analytics` and `vector` services on the CRM instance if unused, to reduce baseline CPU.
+
+## 4. Data model
+
+Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tables are coach-editable; log tables are student-owned.
+
+### 4.1 Content
+
+| Table | Key columns |
+| --- | --- |
+| `programs` | `slug`, `title`, `kind` (`annual_guide`, `core_sano`, `mujer_fuerte`), `duration_weeks`, `is_published` |
+| `blocks` | `program_id`, `position` (1–12), `title`, `quote`, `goal_md`, `guidelines_md`, `rpe_min`, `rpe_max`, `rir_target`, `progression_rule` (enum, see §6) |
+| `weeks` | `block_id`, `position` (1–4), `focus_md` (e.g. "Week 3: add 2–5% load") |
+| `workout_templates` | `program_id`, `environment` (`gym`, `home`), `level` (`basic`, `intermediate`, `advanced`), `title`, `cover_weeks` (e.g. 8) |
+| `workout_days` | `workout_template_id`, `week_from`, `week_to`, `day_index` (1–5), `title` (e.g. "Lower body — glutes & hamstrings"), `video_id` |
+| `exercises` | `name`, `demo_video_id`, `cues_md`, `muscle_groups text[]`, `equipment text[]` |
+| `day_exercises` | `workout_day_id`, `position`, `exercise_id`, `superset_group`, `sets_scheme jsonb` (e.g. `[{"reps":15,"load_hint":"50%"},{"reps":10,"count":3}]`), `rest_seconds`, `tempo`, `intensity_type` (`rpe`, `rir`, `pct_rm`), `intensity_value`, `goal_tag` (`strength`, `hypertrophy`), `requires_review bool`, `notes_md` |
+| `block_templates` | `block_id`, `workout_template_id`, `week_offset` — maps each block to the routine weeks it uses (8-week routine spans 2 blocks) |
+| `videos` | `provider` (`bunny`, `youtube`, `loom`), `provider_id`, `library_id`, `title`, `duration_seconds` |
+| `library_items` | `video_id`, `category` (`hypopressive`, `mobility`, `core_girdle`, `therapeutic`), `level`, `body_zones text[]`, `conditions text[]`, `when_to_use_md`, `position` |
+
+### 4.2 Users and access
+
+| Table | Key columns |
+| --- | --- |
+| `profiles` | `user_id` (auth.users), `role` (`student`, `coach`, `admin`), `display_name`, `timezone` |
+| `onboarding_answers` | `user_id`, `goal` (`strength`, `muscle_gain`, `fat_loss`, `recomposition`), `environment`, `level`, `postpartum_status`, `conditions text[]`, `health_disclaimer_accepted_at` |
+| `enrollments` | `user_id`, `program_id`, `status` (`active`, `paused`, `expired`, `refunded`), `starts_on`, `ends_on`, `source` (`stripe`, `manual`), `stripe_ref` |
+| `subscriptions` (Phase 2) | `user_id`, `product` (`technique_review`), `status` (`active`, `past_due`, `canceled`), `current_period_end`, `stripe_subscription_id` |
+| `payments` | `enrollment_id`, `provider`, `provider_event_id unique`, `amount_mxn`, `status`, `raw jsonb` |
+
+### 4.3 Logs
+
+| Table | Key columns |
+| --- | --- |
+| `workout_sessions` | `user_id`, `enrollment_id`, `block_position`, `week`, `day_index`, `started_at`, `completed_at`, `client_id uuid unique` (offline idempotency) |
+| `set_logs` | `session_id`, `day_exercise_id`, `set_index`, `weight_kg numeric`, `reps int`, `duration_s int`, `rpe numeric`, `client_id uuid unique` |
+| `check_ins` | `user_id`, `enrollment_id`, `scope` (`week`, `month`), `block_position`, `week`, `fatigue` (1–10), `progressed bool`, `pain bool`, `pain_zones text[]`, `notes` |
+| `alerts` | `user_id`, `kind` (`pain_reported`, `high_fatigue_streak`, `inactive`), `payload jsonb`, `status` (`open`, `acknowledged`, `resolved`), `resolved_by` |
+| `technique_reviews` (Phase 2) | `user_id`, `day_exercise_id`, `bunny_video_id`, `status`, `coach_feedback_md`, `coach_audio_path` |
+
+### 4.4 Row Level Security
+
+- Content tables: `select` for users with an active enrollment in the program; drip enforced by a `block_unlocked(user_id, block_id)` SQL function (see §5). Write access only for `coach` and `admin`.
+- Log tables: students `select/insert/update` where `user_id = auth.uid()`; coach `select` all.
+- `payments`, `alerts`: coach/admin only (student sees own enrollment status via a view).
+- RLS tests are mandatory in CI (pgTAP or Supabase test helpers).
+
+## 5. Key flows
+
+### 5.1 Purchase → access
+
+1. Landing page → Stripe Checkout, one-time annual price (OXXO enabled). Premium technique review (Phase 2) = separate Stripe subscription product, requires an active annual enrollment.
+2. Stripe webhook `checkout.session.completed` (and `invoice.paid` for the premium subscription) → Edge Function verifies signature → idempotent upsert on `payments.provider_event_id` → create/extend `enrollments` → create auth user if absent → magic-link email.
+3. OXXO is asynchronous: enrollment stays `pending` until `checkout.session.async_payment_succeeded`.
+4. Manual grant from admin (`source = manual`) for in-clinic patients and comps.
+
+### 5.2 Drip unlock
+
+`current_block = floor(days_since(enrollment.starts_on) / 28) + 1`, capped at 12. Block N is readable when `N <= current_block`. Coach can override per enrollment (`unlock_offset`). Computed in SQL so RLS and UI agree.
+
+### 5.3 Today screen
+
+Resolves: enrollment → current block/week → `block_templates` → `workout_days` for the student's `environment` and `level` → ordered `day_exercises`. Next day = first `day_index` without a completed session this week. Prefill each set with the latest `set_logs` for the same `exercise_id`.
+
+### 5.4 Offline logging
+
+- The service worker precaches the app shell and the next 7 days of workout payloads (JSON) on each online visit.
+- Set logs are written to IndexedDB first with a client-generated `client_id`, then flushed by a sync queue (Background Sync where available, otherwise on `online` event / app focus).
+- Server upserts on `client_id` to make retries idempotent. Last-write-wins per set row.
+- Videos are online-only (Bunny signed URLs expire; do not cache).
+
+### 5.5 Signed video embeds
+
+- Enable Embed View Token Authentication on the Bunny Stream library.
+- Server-side signer: `token = sha256_hex(securityKey + videoGuid + expiresUnix)`; embed URL `https://iframe.mediadelivery.net/embed/{libraryId}/{videoGuid}?token={token}&expires={expires}`. Verify the exact formula against current Bunny docs before implementing.
+- TTL ~4 h. Signed only after the RLS-checked content query succeeds. Security key never reaches the client.
+- Also enable allowed-referrer restriction to the app domain.
+- YouTube/Loom demos: migrate to Bunny during content load (they are public today).
+
+### 5.6 Check-ins and alerts
+
+- Weekly check-in prompted after the last session of the week; monthly close-out at block end.
+- `pg_cron` job (daily) generates alerts:
+  - `pain_reported`: any check-in with `pain = true`.
+  - `high_fatigue_streak`: fatigue ≥ 8 for 2 consecutive weeks (threshold configurable).
+  - `inactive`: no completed session for N days (default 10, configurable by coach).
+- Coach notified by email digest (daily) plus admin badge.
+
+## 6. Progression engine (pure domain)
+
+Encodes the guide's rules. Pure functions, fully unit-tested, no I/O.
+
+Inputs: block config (`rpe_min/max`, `rir_target`, `progression_rule`), the exercise's prescription, the last 2 sessions of `set_logs` for that exercise, the latest weekly fatigue.
+
+Rules (from the PDF):
+
+| Rule id | Source text (paraphrased) | Behavior |
+| --- | --- | --- |
+| `single_variable` | "Elige una sola variable, no todas a la vez" | Suggest exactly one of: +reps, +load, tempo/control, +set |
+| `fatigue_gate` | Blocks 4, 7, 8: "si la fatiga supera 8/10, no progreses" (block 10: 9/10) | If last fatigue > threshold → suggest `hold` |
+| `technique_first` | Block 1–2: keep weight while learning | Weeks 1–2 of block 1 → `hold` unless all sets completed at top of rep range |
+| `weekly_wave` | Block 3: W1 control, W2 +1–2 reps, W3 +2–5% load, W4 consolidate | Week-indexed suggestion |
+| `load_priority` | Blocks 6–10: progress by load in 6–12 rep ranges | If all sets hit top of range → +2–5% load (rounded to available plate step, default 1 kg / 2.5 kg) |
+| `volume_priority` | Block 5: +1 set or +2 reps | Prefer volume over load |
+| `deload` | Blocks 11–12: maintain / reduce volume | Never suggest increases; suggest volume reduction in block 12 |
+
+Output: `{ action: 'hold' | 'add_reps' | 'add_load' | 'add_set' | 'improve_tempo', amount?, reason }`. The reason string is shown to the student in Spanish and cites the block rule. The coach can override the rule per block in the CMS.
+
+The engine suggests only; it never changes the prescription automatically.
+
+## 7. Admin panel (coach)
+
+- Content CMS: CRUD for programs, blocks, weeks, templates, days, exercises, library items. Drag-and-drop ordering. Markdown editor for copy. Bunny video picker (list library via Bunny API, server-side key).
+- Students: table with filters (program, block, last session, open alerts); student detail with charts and logs.
+- Alerts inbox: acknowledge / resolve with a note.
+- Enrollments: manual grant, extend, revoke; payment history.
+- Broadcast: email to a segment (program, block, inactive).
+- Metrics: active students (WAU/MAU), adherence (sessions completed / prescribed), block-level drop-off funnel, revenue by month.
+- Roles: `admin` (us), `coach` (Laura and staff).
+
+## 8. Non-functional requirements
+
+| Area | Requirement |
+| --- | --- |
+| Performance | Today screen LCP < 2.5 s on mid-range Android over 4G; set log action < 100 ms perceived (optimistic, local first) |
+| Offline | Full workout logging without network; sync within 30 s of reconnect |
+| Accessibility | WCAG 2.2 AA; large tap targets (≥ 44 px) for in-gym use |
+| Language | UI in Spanish (es-MX); code, identifiers and technical docs in English |
+| Privacy | Health-related data (pain, postpartum status) is sensitive personal data under Mexican LFPDPPP: explicit consent at onboarding, privacy notice, data export and deletion on request, encryption at rest (Supabase default), least-privilege access |
+| Security | RLS on every table; Stripe and Bunny secrets server-only; webhook signature verification; rate limiting on auth and upload endpoints |
+| Availability | Managed services SLA; daily Postgres backups (Supabase PITR on paid plan) |
+| Browser support | Last 2 versions of Safari iOS, Chrome Android, Chrome/Edge/Firefox/Safari desktop. iOS install via "Add to Home Screen" (guided in onboarding) |
+
+## 9. Content migration
+
+1. Extract every link from both PDFs (script, done during analysis: 106 + 8 annotations) into a CSV keyed by page and table position.
+2. Pull titles and durations from the Bunny API for library `79941`.
+3. Transcribe the gym routine into seed JSON (`workout_templates` → `workout_days` → `day_exercises`). Manual work plus coach validation: the PDF tables are not machine-reliable.
+4. Re-upload YouTube/Loom demos to Bunny.
+5. Seed via idempotent script (`supabase/seed/*.ts`), reviewed by Laura in a staging environment before production.
+6. Existing PDF buyers are not migrated (client decision 2026-11-24): they purchase a new year. Drop `migration` from `enrollments.source`.
+
+## 10. Testing strategy
+
+- **Domain** (progression engine, drip calculation, check-in rules): unit tests with Vitest, TDD, table-driven from the guide's rules.
+- **Application/infrastructure**: integration tests against local Supabase (RLS policies, webhooks with Stripe CLI fixtures, idempotency).
+- **E2E**: Playwright on purchase → onboarding → log a workout offline → sync → coach sees alert.
+- **Visual/UX**: pilot group of 10–20 students for one full block before general launch.
+
+## 11. Delivery plan (epics)
+
+### Phase 1 — MVP
+
+| Epic | Scope |
+| --- | --- |
+| E1 Foundation | Repo, CI, Supabase project, auth, roles, design system, PWA shell |
+| E2 Content model + CMS | Tables, RLS, admin CRUD, Bunny picker, seed scripts |
+| E3 Enrollment & payments | Stripe Checkout, webhooks, OXXO, manual grants, drip |
+| E4 Onboarding | Questionnaire, health disclaimer, privacy consent |
+| E5 Workout session | Today screen, set logging, rest timer, tempo cue, offline queue |
+| E6 Progression engine | Rules from §6, suggestion UI |
+| E7 Check-ins & alerts | Weekly/monthly close-out, cron alerts, coach inbox, email digest |
+| E8 Progress | Per-exercise charts, adherence, block completion |
+| E9 Library | Catalog, filters, condition mapping |
+| E10 Content migration + pilot | §9, pilot cohort, fixes |
+
+### Phase 2
+
+Technique review uploads (Bunny TUS, coach feedback with text/audio) sold as a monthly premium subscription, web push notifications (iOS 16.4+ for installed PWAs), home routines, annual renewal flow.
+
+### Phase 3 (optional)
+
+Harbiz-style personalized coaching (1:1 plans, coach-client messaging) replacing Traineeks; Capacitor wrapper for stores; challenges/community. Design the Phase 1 content model so 1:1 plans can reuse `exercises`, `workout_templates` and `set_logs`.
+
+## 12. Risks
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Content inconsistencies (§1.3) | Wrong prescriptions seeded | Block seed until client resolves; staging review by Laura |
+| iOS PWA limits (push only when installed, storage eviction) | Lower engagement on iOS | Install guide in onboarding; email fallback; Capacitor in Phase 3 |
+| Video leakage via screen recording | Content piracy | Accept; signed URLs + referrer lock stop link sharing, not recording |
+| Overlap with existing Wix + Traineeks stack | Duplicate tools, confused students | Annual Guide only in Phase 1; Traineeks stays for 1:1 until Phase 3 |
+| Health liability | Student injury claims | Disclaimer + consent, pain alerts to coach, engine never auto-increases load |
+| OXXO async payments | Access delays | Pending state UI + email on confirmation |
+| Single VPS shared with other workloads | Outage of app (purchases, login) if the VPS or Hostinger fails; noisy neighbors | Stateless app, offline logging, container resource limits, DR runbook (§3.5); add a second node + load balancer if needed |
+| VPS not hardened (SSH open to any source) | Server compromise | §3.5 hardening checklist before production |
+
+## 13. Open questions
+
+Resolved 2026-11-24: pricing (one-time annual), scope (Annual Guide only), PDF buyers (no migration), technique review (monthly premium), brand (Movimiento Sano). See §2.
+
+1. Domain for the app (subdomain of movimientosano.online, or a new one?) and email sender.
+2. Annual price and premium monthly price (MXN).
+3. Who owns the Bunny account and can grant API access?
+4. Content issues in §1.3.
