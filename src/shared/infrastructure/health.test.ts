@@ -26,9 +26,10 @@ describe("checkHealth", () => {
     expect(result.healthy === false && result.reason).toMatch(/SUPABASE_AUTH_SECRET_KEY/);
   });
 
-  it("stays healthy without the optional auth secret key", () => {
+  it("is healthy with a valid auth secret key, and without one (it is optional)", () => {
     expect(checkHealth({ ...validEnv, SUPABASE_AUTH_SECRET_KEY: "sb_secret_abc" })).toEqual({
       healthy: true,
     });
+    expect(checkHealth(validEnv)).toEqual({ healthy: true });
   });
 });

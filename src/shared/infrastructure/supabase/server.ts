@@ -3,8 +3,8 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 
-import { clientIpFrom, supabaseAuthCredentials } from "./auth-credentials";
-import { readSupabaseAuthSecretKey, readSupabaseEnv } from "./env";
+import { resolveAuthCredentials } from "./auth-credentials";
+import { readSupabaseEnv } from "./env";
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
@@ -42,11 +42,7 @@ export async function createAuthServerSupabase() {
   const cookieStore = await cookies();
   const headerStore = await headers();
   const { url, publishableKey } = readSupabaseEnv();
-  const credentials = supabaseAuthCredentials(
-    publishableKey,
-    readSupabaseAuthSecretKey(),
-    clientIpFrom(headerStore.get("x-forwarded-for")),
-  );
+  const credentials = resolveAuthCredentials(publishableKey, headerStore.get("x-forwarded-for"));
 
   return createServerClient(url, credentials.key, {
     cookies: cookieAdapter(cookieStore),

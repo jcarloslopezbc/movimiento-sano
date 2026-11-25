@@ -35,9 +35,9 @@ export function readSupabaseEnv(
   };
 }
 
-// Optional, server-only. A dedicated secret API key used solely by the auth client
-// (src/shared/infrastructure/supabase/server.ts) to forward the student's IP. It bypasses
-// Row Level Security, so data queries never use it.
+// Optional, server-only. A dedicated secret API key used only for Supabase Auth calls (the
+// auth client in server.ts and the proxy's session refresh in session.ts) to forward the
+// student's IP. It bypasses Row Level Security, so data queries never use it.
 export function readSupabaseAuthSecretKey(
   source: Record<string, string | undefined> = process.env,
 ): string | undefined {

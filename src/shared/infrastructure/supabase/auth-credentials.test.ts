@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { clientIpFrom, supabaseAuthCredentials } from "./auth-credentials";
+import { clientIpFrom, resolveAuthCredentials, supabaseAuthCredentials } from "./auth-credentials";
 
 const PUBLISHABLE = "sb_publishable_test";
 const SECRET = "sb_secret_test";
@@ -15,7 +15,17 @@ describe("clientIpFrom", () => {
     expect(clientIpFrom("2001:db8::1")).toBe("2001:db8::1");
   });
 
-  it.each([null, "", "unknown", "999.1.1.1", "203.0.113.9:8080", "1.2.3.4, not-an-ip"])(
+  it.each([
+    null,
+    "",
+    "unknown",
+    "999.1.1.1",
+    "203.0.113.9:8080",
+    "1.2.3.4, not-an-ip",
+    ":::",
+    "1::2::3",
+    "abcd",
+  ])(
     "ignores a missing or invalid address (%s)",
     (value) => {
       expect(clientIpFrom(value)).toBeUndefined();
@@ -43,5 +53,23 @@ describe("supabaseAuthCredentials", () => {
       key: PUBLISHABLE,
       headers: {},
     });
+  });
+});
+
+describe("resolveAuthCredentials", () => {
+  it("reads the auth secret key from the environment", () => {
+    expect(
+      resolveAuthCredentials(PUBLISHABLE, "203.0.113.9", { SUPABASE_AUTH_SECRET_KEY: SECRET }),
+    ).toEqual({ key: SECRET, headers: { "sb-forwarded-for": "203.0.113.9" } });
+  });
+
+  it("falls back to the publishable key when the auth secret key is invalid", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(
+      resolveAuthCredentials(PUBLISHABLE, "203.0.113.9", {
+        SUPABASE_AUTH_SECRET_KEY: "sb_publishable_wrong",
+      }),
+    ).toEqual({ key: PUBLISHABLE, headers: {} });
   });
 });
