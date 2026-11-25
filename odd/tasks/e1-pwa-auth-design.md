@@ -25,7 +25,7 @@ Branch: `feat/e1-pwa-auth-design` · Delivery: `ask-on-risk`, local work-unit co
 | T4 | S3 S4 | inline | done | c204cec + follow-up (L16) |
 | T5 | S3 | inline | blocked (needs Resend account + DNS) | |
 | T6 | S1 | inline | done | ed93771 + T4 commit |
-| T7 | S6 | inline | done | (this commit) |
+| T7 | S6 | inline | done | f578d84 |
 | T8 | S7 | inline | done | c9d3b1e |
 | T9 | S8 | inline | done | 419d628 |
 
