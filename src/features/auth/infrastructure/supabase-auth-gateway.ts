@@ -10,6 +10,8 @@ export function toOutcome(error: AuthError | null): GatewayOutcome {
   switch (error.code) {
     // Returned by signInWithOtp when shouldCreateUser is false and the email has no account.
     case "otp_disabled":
+    // Possible when public sign-ups are disabled on the project; same meaning here.
+    case "signup_disabled":
     case "user_not_found":
       return "unknown_user";
     case "otp_expired":

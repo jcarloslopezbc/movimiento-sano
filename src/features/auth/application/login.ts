@@ -4,11 +4,11 @@ import type { AuthGateway } from "./ports";
 export type RequestLoginCodeResult =
   | { status: "sent"; email: string }
   | { status: "invalid_email" }
-  | { status: "rate_limited" }
   | { status: "unavailable" };
 
 // Accounts are created on purchase, so an unknown email gets the same answer as a
-// known one: the form must not reveal who is a student.
+// known one: the form must not reveal who is a student. That includes rate limiting:
+// Supabase throttles only existing accounts, so "too many requests" is answered as "sent".
 export async function requestLoginCode(
   gateway: AuthGateway,
   rawEmail: string,
@@ -20,9 +20,8 @@ export async function requestLoginCode(
   switch (outcome) {
     case "ok":
     case "unknown_user":
-      return { status: "sent", email: email.value };
     case "rate_limited":
-      return { status: "rate_limited" };
+      return { status: "sent", email: email.value };
     default:
       return { status: "unavailable" };
   }

@@ -34,10 +34,6 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
         };
       case "invalid_email":
         return { step: "email", email, error: LOGIN_MESSAGES.invalidEmail };
-      case "rate_limited":
-        return intent === "resend"
-          ? { step: "code", email, error: LOGIN_MESSAGES.rateLimited }
-          : { step: "email", email, error: LOGIN_MESSAGES.rateLimited };
       default:
         return { step: "email", email, error: LOGIN_MESSAGES.unavailable };
     }
@@ -60,6 +56,7 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
 
 export async function signOutAction() {
   const supabase = await createServerSupabase();
-  await supabase.auth.signOut();
+  // "local" always clears this device's session cookies, even if the Auth API call fails.
+  await supabase.auth.signOut({ scope: "local" });
   redirect(LOGIN_PATH);
 }

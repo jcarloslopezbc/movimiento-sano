@@ -127,6 +127,41 @@ test("an email without an account gets the same answer and no email", async ({ p
   expect(await searchMail(email)).toEqual([]);
 });
 
+test("resending right away looks the same with or without an account", async ({ browser }) => {
+  const known = uniqueEmail("reenvio-con-cuenta");
+  await createStudent(known);
+  const unknown = uniqueEmail("reenvio-sin-cuenta");
+
+  const statusAfterResend = async (email: string) => {
+    const page = await browser.newPage();
+    await requestCode(page, email);
+    await page.getByRole("button", { name: "Reenviar código" }).click();
+    const status = page.locator("form").getByRole("status");
+    await expect(status).toBeVisible();
+    const text = await status.textContent();
+    await expect(page.locator("form").getByRole("alert")).toHaveCount(0);
+    await page.close();
+    return text;
+  };
+
+  // The account is throttled by Supabase on the immediate resend; the text must not tell.
+  expect(await statusAfterResend(known)).toBe(await statusAfterResend(unknown));
+});
+
+test("the public sign-up endpoint cannot create accounts", async () => {
+  const email = uniqueEmail("registro-publico");
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
+    method: "POST",
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY!,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, create_user: true }),
+  });
+
+  expect(response.status).toBeGreaterThanOrEqual(400);
+});
+
 test("a wrong code shows an error and keeps the student on the code step", async ({ page }) => {
   const email = uniqueEmail("error");
   await createStudent(email);

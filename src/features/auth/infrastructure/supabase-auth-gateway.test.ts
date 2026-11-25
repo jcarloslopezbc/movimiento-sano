@@ -10,6 +10,7 @@ const apiError = (code: string, status: number) => new AuthApiError("message", s
 describe("toOutcome", () => {
   it.each([
     ["otp_disabled", 422, "unknown_user"],
+    ["signup_disabled", 422, "unknown_user"],
     ["otp_expired", 403, "invalid_token"],
     ["over_email_send_rate_limit", 429, "rate_limited"],
     ["over_request_rate_limit", 429, "rate_limited"],

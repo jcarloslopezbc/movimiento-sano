@@ -50,12 +50,14 @@ describe("requestLoginCode", () => {
     expect(calls).toEqual([]);
   });
 
-  it("reports rate limiting", async () => {
-    const { gateway } = fakeGateway("rate_limited");
+  // Supabase throttles only existing accounts (unknown emails fail earlier), so a
+  // distinct "rate limited" answer would reveal who has an account.
+  it("answers rate limiting exactly like a sent code", async () => {
+    const throttled = await requestLoginCode(fakeGateway("rate_limited").gateway, "alumna@example.com");
+    const unknown = await requestLoginCode(fakeGateway("unknown_user").gateway, "alumna@example.com");
 
-    expect(await requestLoginCode(gateway, "alumna@example.com")).toEqual({
-      status: "rate_limited",
-    });
+    expect(throttled).toEqual({ status: "sent", email: "alumna@example.com" });
+    expect(throttled).toEqual(unknown);
   });
 
   it("reports an unavailable service", async () => {

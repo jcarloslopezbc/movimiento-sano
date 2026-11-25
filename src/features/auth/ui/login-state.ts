@@ -9,6 +9,7 @@ export const LOGIN_MESSAGES = {
   invalidCode: "El código no es válido o ya venció. Revisa el último correo o pide uno nuevo.",
   rateLimited: "Pediste varios códigos seguidos. Espera un minuto y vuelve a intentarlo.",
   unavailable: "No pudimos conectar con el servidor. Inténtalo de nuevo en unos minutos.",
-  resent: "Te enviamos un correo nuevo con otro código.",
+  // Same text whether the code was sent, throttled or the email has no account.
+  resent: "Si tu correo tiene una cuenta, te enviamos un código nuevo. Si no llega en un minuto, vuelve a pedirlo.",
   invalidLink: "El enlace no es válido o ya venció. Pide un código nuevo para entrar.",
 } as const;

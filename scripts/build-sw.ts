@@ -9,9 +9,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 import { createSerwistRoute } from "@serwist/turbopack";
 
-// Versions the precached offline page by its source, so clients re-download it only when it changes.
+// Versions the precached offline page per build: its HTML references the build's CSS and
+// JS chunks, so an old copy would break after a deploy even if the page source is unchanged.
 const offlineRevision = createHash("sha256")
-  .update(readFileSync("src/app/~offline/page.tsx"))
+  .update(readFileSync(".next/BUILD_ID"))
   .digest("hex")
   .slice(0, 16);
 
