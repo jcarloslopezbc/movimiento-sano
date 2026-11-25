@@ -74,6 +74,11 @@ describe("parseNewPassword", () => {
     expect(parseNewPassword("😀😀😀😀😀😀😀😀")).toEqual({ ok: true, value: "😀😀😀😀😀😀😀😀" });
   });
 
+  it("counts spaces inside a passphrase but not at its ends", () => {
+    expect(parseNewPassword("a b c d e")).toEqual({ ok: true, value: "a b c d e" });
+    expect(parseNewPassword("   abcdefg   ")).toEqual({ ok: false, reason: "too_short" });
+  });
+
   it("rejects a password made only of spaces", () => {
     expect(parseNewPassword("          ")).toEqual({ ok: false, reason: "too_short" });
   });

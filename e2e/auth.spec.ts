@@ -419,6 +419,50 @@ test("signing out ends the session on other devices too", async ({ browser }) =>
   await laptop.close();
 });
 
+test("changing the password ends the session on other devices", async ({ browser }) => {
+  const email = uniqueEmail("cambio-clave-dispositivos");
+  const created = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: {
+      apikey: SECRET_KEY!,
+      Authorization: `Bearer ${SECRET_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, email_confirm: true, password: "clave inicial 2026" }),
+  });
+  expect(created.status).toBe(200);
+  const phone = await browser.newPage();
+  const laptop = await browser.newPage();
+  await signInWithCode(phone, email);
+  await signInWithPassword(laptop, email, "clave inicial 2026");
+  await expect(laptop).toHaveURL("/app");
+  const laptopRefreshToken = await refreshTokenOf(laptop);
+
+  await phone.goto("/app/cuenta");
+  await phone.getByLabel("Nueva contraseña").fill("clave nueva 2026");
+  await phone.getByLabel("Repite la contraseña").fill("clave nueva 2026");
+  await phone.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(phone.locator("form").getByRole("status")).toHaveText(
+    "Listo. Ya puedes entrar con tu correo y esta contraseña.",
+  );
+
+  // The laptop's refresh token was revoked, so its session cannot be renewed.
+  const refresh = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY!,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ refresh_token: laptopRefreshToken }),
+  });
+  expect(refresh.status).toBe(400);
+  // The device that changed the password stays signed in.
+  await phone.goto("/app");
+  await expect(phone).toHaveURL("/app");
+  await phone.close();
+  await laptop.close();
+});
+
 test("changing the password emails the student a notice", async ({ page }) => {
   const email = uniqueEmail("aviso-clave");
   await createStudent(email);
