@@ -513,15 +513,30 @@ test("changing the password ends the session on other devices", async ({ browser
   await laptop.close();
 });
 
-// Test emails come from uniqueEmail (no quotes), so they are safe to inline in SQL.
-function runSql(sql: string) {
-  execFileSync("docker", ["exec", DB_CONTAINER, "psql", "-U", "postgres", "-tAc", sql]);
+// Runs SQL on the local database as postgres. The email travels as a psql variable
+// (`:'email'`), never inside the SQL text.
+function runSqlForEmail(sql: string, email: string) {
+  try {
+    execFileSync(
+      "docker",
+      ["exec", "-i", DB_CONTAINER, "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-v", `email=${email}`],
+      { input: sql, stdio: ["pipe", "pipe", "pipe"] },
+    );
+  } catch (error) {
+    throw new Error(
+      `Could not run SQL in the "${DB_CONTAINER}" container. Start local Supabase or set SUPABASE_DB_CONTAINER.`,
+      { cause: error },
+    );
+  }
 }
 
 // Makes every session of the student look 25 hours old, so Supabase asks to reauthenticate.
 function ageSessions(email: string) {
-  runSql(`update auth.sessions set created_at = now() - interval '25 hours'
-    where user_id = (select id from auth.users where email = '${email}')`);
+  runSqlForEmail(
+    `update auth.sessions set created_at = now() - interval '25 hours'
+      where user_id = (select id from auth.users where email = :'email');`,
+    email,
+  );
 }
 
 async function readVerificationCode(email: string, seen: number) {
@@ -577,8 +592,9 @@ test("after 24 hours, changing the password needs the code sent by email", async
   );
 
   // Once the minute has passed, another code arrives and saves the password.
-  runSql(
-    `update auth.users set reauthentication_sent_at = now() - interval '2 minutes' where email = '${email}'`,
+  runSqlForEmail(
+    `update auth.users set reauthentication_sent_at = now() - interval '2 minutes' where email = :'email';`,
+    email,
   );
   await page.getByRole("button", { name: "Enviar otro código" }).click();
   await expect(page.locator("form").getByRole("status")).toHaveText("Te enviamos un código nuevo.");
