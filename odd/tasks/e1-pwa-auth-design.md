@@ -26,7 +26,7 @@ Branch: `feat/e1-pwa-auth-design` · Delivery: `ask-on-risk`, local work-unit co
 | T5 | S3 | inline | blocked (needs Resend account + DNS) | |
 | T6 | S1 | inline | done | ed93771 + T4 commit |
 | T7 | S6 | inline | todo | |
-| T8 | S7 | inline | done | (this commit) |
+| T8 | S7 | inline | done | c9d3b1e |
 | T9 | S8 | inline | done | 419d628 |
 
 - T1: Design system. Brand tokens mapped to shadcn semantic tokens (light only), `next/font` Quicksand + Source Sans 3, shadcn init (Button, Input, Label, Card), logo assets in `public/brand/`, brand home page.
