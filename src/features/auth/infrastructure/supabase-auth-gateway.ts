@@ -16,6 +16,8 @@ export function toOutcome(error: AuthError | null): GatewayOutcome {
       return "unknown_user";
     case "otp_expired":
     case "invalid_credentials":
+    // Wrong or expired reauthentication code.
+    case "reauthentication_not_valid":
       return "invalid_token";
     case "weak_password":
       return "weak_password";
@@ -25,6 +27,9 @@ export function toOutcome(error: AuthError | null): GatewayOutcome {
     // The session was revoked elsewhere (for example a global sign-out on another device).
     case "session_not_found":
       return "session_expired";
+    // secure_password_change: the session is older than 24 h.
+    case "reauthentication_needed":
+      return "reauthentication_needed";
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "rate_limited";
@@ -56,8 +61,14 @@ export function createSupabaseAuthGateway(supabase: SupabaseClient): AuthGateway
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       return toOutcome(error);
     },
-    async updatePassword(password) {
-      const { error } = await supabase.auth.updateUser({ password });
+    async updatePassword(password, code) {
+      const { error } = await supabase.auth.updateUser(
+        code === undefined ? { password } : { password, nonce: code },
+      );
+      return toOutcome(error);
+    },
+    async sendReauthenticationCode() {
+      const { error } = await supabase.auth.reauthenticate();
       return toOutcome(error);
     },
   };

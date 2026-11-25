@@ -26,7 +26,7 @@ Branch: `feat/e1-pwa-auth-design` · Delivery: `ask-on-risk`, local work-unit co
 | T5 | S3 | inline | blocked (needs Resend account + DNS) | |
 | T6 | S1 | inline | done | ed93771 + T4 commit |
 | T7 | S6 | inline | todo | |
-| T8 | S7 | inline | todo | |
+| T8 | S7 | inline | done | (this commit) |
 | T9 | S8 | inline | done | 419d628 |
 
 - T1: Design system. Brand tokens mapped to shadcn semantic tokens (light only), `next/font` Quicksand + Source Sans 3, shadcn init (Button, Input, Label, Card), logo assets in `public/brand/`, brand home page.
@@ -67,3 +67,5 @@ Route evidence: tasks are sequential and share `src/app/layout.tsx` and `src/pro
 - L25 (2026-11-25, user, on spec §3.6 timing): "sí, agrega el tiempo mínimo de 500 ms". Decision: the request-code and password sign-in server actions answer no sooner than 500 ms.
 - L26: T9 done. `withMinimumDuration(500, work)` (allSettled, so failures wait too) wraps the request-code and password sign-in use cases in `loginAction`; spec §3.6 timing note, auth README. RED: unit module missing; e2e code request 248 ms, password sign-in 284 ms. GREEN: unit 92/92, e2e 36/36, typecheck, lint. Risk: item 2 (auth).
 - L27: T9 review (lenses risk/reliability, lineage review-aef1dbb25501e0a9) approved and acknowledged. Fixed R3-code-timing-e2e-no-account-only and R3-resend-floor-unproved: the timing e2e now checks send and resend, with and without an account (all >= 500 ms). Left as documented: R1-fixed-floor-residual-timing (Supabase calls slower than 500 ms still differ; spec §3.6). GREEN: e2e 36/36, typecheck, lint.
+- L28: Review of a345129 (lens reliability, lineage review-73778149414de26f) approved and acknowledged. Suggestions left as is: page.close outside finally (same pattern as the rest of the suite), timing assertions without labels.
+- L29: T8 done. Probed local Supabase with `secure_password_change = true`: recent session 200; session aged 25 h → 400 `reauthentication_needed`; wrong nonce → 422 `reauthentication_not_valid`; `reauthenticate()` emails the code; resend within 60 s refused. Port: `updatePassword(password, code?)`, `sendReauthenticationCode()`; use cases `setPassword(..., code?)` (asks for the code, then sends it) and `resendReauthenticationCode`; `/app/cuenta` shows "Código de verificación" and "Enviar otro código", keeps typed passwords (controlled inputs). Branded template `supabase/templates/reauthentication.html`. E2E ages sessions and `reauthentication_sent_at` via `docker exec` psql. Docs: spec §3.6 (and hosted setting for T5), README. RED: 10 unit, e2e (no code step). GREEN: unit 102/102, e2e 38/38, typecheck, lint. Risk: item 2 (auth).

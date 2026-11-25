@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   requestLoginCode,
+  resendReauthenticationCode,
   setPassword,
   signInWithPassword,
   verifyLinkToken,
@@ -9,7 +10,10 @@ import {
 } from "./login";
 import type { AuthGateway, GatewayOutcome } from "./ports";
 
-function fakeGateway(outcome: GatewayOutcome = "ok") {
+function fakeGateway(
+  outcome: GatewayOutcome = "ok",
+  overrides: Partial<Record<keyof AuthGateway, GatewayOutcome>> = {},
+) {
   const calls: Array<[string, ...string[]]> = [];
   const gateway: AuthGateway = {
     async sendLoginCode(email) {
@@ -28,9 +32,13 @@ function fakeGateway(outcome: GatewayOutcome = "ok") {
       calls.push(["signInWithPassword", email, password]);
       return outcome;
     },
-    async updatePassword(password) {
-      calls.push(["updatePassword", password]);
-      return outcome;
+    async updatePassword(password, code) {
+      calls.push(code === undefined ? ["updatePassword", password] : ["updatePassword", password, code]);
+      return overrides.updatePassword ?? outcome;
+    },
+    async sendReauthenticationCode() {
+      calls.push(["sendReauthenticationCode"]);
+      return overrides.sendReauthenticationCode ?? outcome;
     },
   };
   return { gateway, calls };
@@ -244,5 +252,66 @@ describe("setPassword", () => {
     expect(await setPassword(gateway, "mi clave segura", "mi clave segura")).toEqual({
       status: "session_expired",
     });
+  });
+});
+
+describe("setPassword with a reauthentication code", () => {
+  it("emails a code when Supabase asks to reauthenticate (session older than 24 h)", async () => {
+    const { gateway, calls } = fakeGateway("ok", { updatePassword: "reauthentication_needed" });
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura")).toEqual({
+      status: "code_required",
+    });
+    expect(calls).toEqual([["updatePassword", "mi clave segura"], ["sendReauthenticationCode"]]);
+  });
+
+  it("saves the password with the emailed code", async () => {
+    const { gateway, calls } = fakeGateway();
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura", " 123 456 ")).toEqual({
+      status: "updated",
+    });
+    expect(calls).toEqual([["updatePassword", "mi clave segura", "123456"]]);
+  });
+
+  it("rejects a wrong or expired code", async () => {
+    const { gateway } = fakeGateway("invalid_token");
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura", "123456")).toEqual({
+      status: "invalid_code",
+    });
+  });
+
+  it("rejects a code that is not 6 digits without calling Supabase", async () => {
+    const { gateway, calls } = fakeGateway();
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura", "12ab")).toEqual({
+      status: "invalid_code",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("reports rate limiting when the code cannot be sent yet", async () => {
+    const { gateway } = fakeGateway("ok", {
+      updatePassword: "reauthentication_needed",
+      sendReauthenticationCode: "rate_limited",
+    });
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura")).toEqual({
+      status: "rate_limited",
+    });
+  });
+});
+
+describe("resendReauthenticationCode", () => {
+  it.each([
+    ["ok", "code_required"],
+    ["rate_limited", "rate_limited"],
+    ["unavailable", "unavailable"],
+  ] as const)("maps %s to %s", async (outcome, status) => {
+    const { gateway, calls } = fakeGateway(outcome);
+
+    expect(await resendReauthenticationCode(gateway)).toEqual({ status });
+    expect(calls).toEqual([["sendReauthenticationCode"]]);
   });
 });

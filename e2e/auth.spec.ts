@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+
 import { expect, type Page, test } from "@playwright/test";
 
 // Runs against local Supabase (`supabase start`): needs the secret key to create
@@ -5,6 +7,8 @@ import { expect, type Page, test } from "@playwright/test";
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
 const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+// Local Supabase database container, used to age a session past Supabase's 24 h window.
+const DB_CONTAINER = process.env.SUPABASE_DB_CONTAINER ?? "supabase_db_movimiento-sano";
 
 test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run auth e2e tests");
 
@@ -507,6 +511,102 @@ test("changing the password ends the session on other devices", async ({ browser
   await expect(phone).toHaveURL("/app");
   await phone.close();
   await laptop.close();
+});
+
+// Test emails come from uniqueEmail (no quotes), so they are safe to inline in SQL.
+function runSql(sql: string) {
+  execFileSync("docker", ["exec", DB_CONTAINER, "psql", "-U", "postgres", "-tAc", sql]);
+}
+
+// Makes every session of the student look 25 hours old, so Supabase asks to reauthenticate.
+function ageSessions(email: string) {
+  runSql(`update auth.sessions set created_at = now() - interval '25 hours'
+    where user_id = (select id from auth.users where email = '${email}')`);
+}
+
+async function readVerificationCode(email: string, seen: number) {
+  const subject = "Tu código de verificación de Movimiento Sano";
+  let found: MailpitSummary[] = [];
+  await expect
+    .poll(
+      async () => {
+        const messages = await searchMail(email);
+        const details = await Promise.all(
+          messages.map(async (m) => (await fetch(`${MAILPIT_URL}/api/v1/message/${m.ID}`)).json()),
+        );
+        found = details.filter((d) => d.Subject === subject);
+        return found.length;
+      },
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(seen);
+  // Mailpit lists the newest message first.
+  const html: string = (found[0] as unknown as { HTML: string }).HTML;
+  const code = html.match(/>\s*(\d{6})\s*</)?.[1];
+  expect(code, "6-digit code in the verification email").toBeDefined();
+  return code!;
+}
+
+test("after 24 hours, changing the password needs the code sent by email", async ({ page }) => {
+  const email = uniqueEmail("reautenticar");
+  await createStudent(email);
+  await signInWithCode(page, email);
+  ageSessions(email);
+
+  await page.goto("/app/cuenta");
+  await page.getByLabel("Nueva contraseña").fill("clave nueva 2026");
+  await page.getByLabel("Repite la contraseña").fill("clave nueva 2026");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.locator("form").getByRole("status")).toHaveText(
+    "Por seguridad, te enviamos un código a tu correo. Escríbelo para guardar tu contraseña.",
+  );
+  const firstCode = await readVerificationCode(email, 0);
+
+  // A wrong code is rejected and the typed passwords stay in the form.
+  await page.getByLabel("Código de verificación").fill(firstCode === "000000" ? "111111" : "000000");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.locator("form").getByRole("alert")).toHaveText(
+    "El código no es correcto o ya venció. Revisa tu correo o pide otro.",
+  );
+  await expect(page.getByLabel("Nueva contraseña")).toHaveValue("clave nueva 2026");
+
+  // Supabase allows one code per minute; asking again right away is refused.
+  await page.getByRole("button", { name: "Enviar otro código" }).click();
+  await expect(page.locator("form").getByRole("alert")).toHaveText(
+    "Pediste varios códigos seguidos. Espera un minuto y vuelve a intentarlo.",
+  );
+
+  // Once the minute has passed, another code arrives and saves the password.
+  runSql(
+    `update auth.users set reauthentication_sent_at = now() - interval '2 minutes' where email = '${email}'`,
+  );
+  await page.getByRole("button", { name: "Enviar otro código" }).click();
+  await expect(page.locator("form").getByRole("status")).toHaveText("Te enviamos un código nuevo.");
+  const secondCode = await readVerificationCode(email, 1);
+  await page.getByLabel("Código de verificación").fill(secondCode);
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.locator("form").getByRole("status")).toHaveText(
+    "Listo. Ya puedes entrar con tu correo y esta contraseña.",
+  );
+
+  const other = await page.context().browser()!.newPage();
+  await signInWithPassword(other, email, "clave nueva 2026");
+  await expect(other).toHaveURL("/app");
+  await other.close();
+});
+
+test("a recent session changes the password without a code", async ({ page }) => {
+  const email = uniqueEmail("sesion-reciente");
+  await createStudent(email);
+  await signInWithCode(page, email);
+  await page.goto("/app/cuenta");
+  await page.getByLabel("Nueva contraseña").fill("clave nueva 2026");
+  await page.getByLabel("Repite la contraseña").fill("clave nueva 2026");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.locator("form").getByRole("status")).toHaveText(
+    "Listo. Ya puedes entrar con tu correo y esta contraseña.",
+  );
+  await expect(page.getByLabel("Código de verificación")).toHaveCount(0);
 });
 
 test("changing the password emails the student a notice", async ({ page }) => {

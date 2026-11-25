@@ -103,6 +103,9 @@ export async function signInWithPassword(
 
 export type SetPasswordResult =
   | { status: "updated" }
+  | { status: "code_required" }
+  | { status: "invalid_code" }
+  | { status: "rate_limited" }
   | { status: "mismatch" }
   | { status: "too_short" }
   | { status: "too_long" }
@@ -110,23 +113,56 @@ export type SetPasswordResult =
   | { status: "session_expired" }
   | { status: "unavailable" };
 
+// With secure_password_change, a session older than 24 h needs the code Supabase emails
+// (reauthentication). The first attempt asks for it; the second sends it with the password.
 export async function setPassword(
   gateway: AuthGateway,
   password: string,
   confirmation: string,
+  rawCode?: string,
 ): Promise<SetPasswordResult> {
   if (password !== confirmation) return { status: "mismatch" };
   const parsed = parseNewPassword(password);
   if (!parsed.ok) return { status: parsed.reason };
 
-  const outcome = await gateway.updatePassword(parsed.value);
+  let code: string | undefined;
+  if (rawCode !== undefined) {
+    const parsedCode = parseLoginCode(rawCode);
+    if (!parsedCode.ok) return { status: "invalid_code" };
+    code = parsedCode.value;
+  }
+
+  const outcome = await gateway.updatePassword(parsed.value, code);
   switch (outcome) {
     case "ok":
       return { status: "updated" };
+    case "reauthentication_needed":
+      return resendReauthenticationCode(gateway);
+    case "invalid_token":
+      return { status: "invalid_code" };
     case "weak_password":
       return { status: "weak" };
     case "session_expired":
       return { status: "session_expired" };
+    default:
+      return { status: "unavailable" };
+  }
+}
+
+export type ReauthenticationCodeResult =
+  | { status: "code_required" }
+  | { status: "rate_limited" }
+  | { status: "unavailable" };
+
+export async function resendReauthenticationCode(
+  gateway: AuthGateway,
+): Promise<ReauthenticationCodeResult> {
+  const outcome = await gateway.sendReauthenticationCode();
+  switch (outcome) {
+    case "ok":
+      return { status: "code_required" };
+    case "rate_limited":
+      return { status: "rate_limited" };
     default:
       return { status: "unavailable" };
   }

@@ -6,6 +6,7 @@ import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import {
   requestLoginCode,
+  resendReauthenticationCode,
   setPassword,
   signInWithPassword,
   verifyLoginCode,
@@ -101,25 +102,47 @@ export async function setPasswordAction(
   _previous: PasswordFormState,
   formData: FormData,
 ): Promise<PasswordFormState> {
+  if (field(formData, "intent") === "resend-code") {
+    const resent = await resendReauthenticationCode(await gateway());
+    switch (resent.status) {
+      case "code_required":
+        return { status: "code_sent", message: PASSWORD_MESSAGES.codeResent, needsCode: true };
+      case "rate_limited":
+        return { status: "error", message: PASSWORD_MESSAGES.rateLimited, needsCode: true };
+      default:
+        return { status: "error", message: PASSWORD_MESSAGES.unavailable, needsCode: true };
+    }
+  }
+
+  // The code field exists only after Supabase asked for reauthentication.
+  const code = formData.has("code") ? field(formData, "code") : undefined;
+  const needsCode = code !== undefined;
   const result = await setPassword(
     await gateway(),
     field(formData, "password"),
     field(formData, "confirmation"),
+    code,
   );
   switch (result.status) {
     case "updated":
       return { status: "updated", message: PASSWORD_MESSAGES.updated };
+    case "code_required":
+      return { status: "code_sent", message: PASSWORD_MESSAGES.codeRequired, needsCode: true };
+    case "invalid_code":
+      return { status: "error", message: PASSWORD_MESSAGES.invalidCode, needsCode: true };
+    case "rate_limited":
+      return { status: "error", message: PASSWORD_MESSAGES.rateLimited, needsCode: true };
     case "mismatch":
-      return { status: "error", message: PASSWORD_MESSAGES.mismatch };
+      return { status: "error", message: PASSWORD_MESSAGES.mismatch, needsCode };
     case "too_short":
-      return { status: "error", message: PASSWORD_MESSAGES.tooShort };
+      return { status: "error", message: PASSWORD_MESSAGES.tooShort, needsCode };
     case "too_long":
-      return { status: "error", message: PASSWORD_MESSAGES.tooLong };
+      return { status: "error", message: PASSWORD_MESSAGES.tooLong, needsCode };
     case "weak":
-      return { status: "error", message: PASSWORD_MESSAGES.weak };
+      return { status: "error", message: PASSWORD_MESSAGES.weak, needsCode };
     case "session_expired":
-      return { status: "error", message: PASSWORD_MESSAGES.sessionExpired };
+      return { status: "error", message: PASSWORD_MESSAGES.sessionExpired, needsCode };
     default:
-      return { status: "error", message: PASSWORD_MESSAGES.unavailable };
+      return { status: "error", message: PASSWORD_MESSAGES.unavailable, needsCode };
   }
 }
