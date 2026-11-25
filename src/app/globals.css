@@ -43,9 +43,9 @@
   --input: #e4d3ce;
   --ring: var(--brand);
 
-  --shadow-card: 0 4px 20px #1b15300f;
-  --shadow-raised: 0 20px 50px #1b153024;
-  --shadow-brand: 0 8px 24px #ff0a454d;
+  --elevation-card: 0 4px 20px #1b15300f;
+  --elevation-raised: 0 20px 50px #1b153024;
+  --elevation-brand: 0 8px 24px #ff0a454d;
 }
 
 @theme inline {
@@ -85,9 +85,9 @@
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.72); /* 24px, large cards */
 
-  --shadow-card: var(--shadow-card);
-  --shadow-raised: var(--shadow-raised);
-  --shadow-brand: var(--shadow-brand);
+  --shadow-card: var(--elevation-card);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-brand: var(--elevation-brand);
 }
 
 @layer base {

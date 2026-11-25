@@ -15,8 +15,8 @@ Branch: `feat/e1-pwa-auth-design` · Delivery: `ask-on-risk`, local work-unit co
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1 S2 S5 | inline | done | see L6 |
-| T2 | S1 S2 S5 | inline | pending | |
+| T1 | S1 S2 S5 | inline | done | a2a6ea6 |
+| T2 | S1 S2 S5 | inline | done | see L8 |
 | T3 | S1 S3 S4 S5 | inline | pending | |
 | T4 | S3 S4 | inline | pending | |
 | T5 | S3 | inline | blocked (needs Resend account + DNS) | |
@@ -39,3 +39,5 @@ Route evidence: tasks are sequential and share `src/app/layout.tsx` and `src/pro
 - L4: Docs consulted. Next 16 bundled guide `progressive-web-apps.md` (manifest.ts; sw headers `Cache-Control: no-cache` + CSP) points to Serwist Turbopack example. Serwist Turbopack: `@serwist/turbopack` + `esbuild` + `serwist`, route `app/serwist/[path]/route.ts`, `SerwistProvider swUrl="/serwist/sw.js"`. Pin 9.5.13 (2026-10-04); 9.6.0 was published today and 9.5.14/15 are under two weeks old. shadcn CLI 4.23.0 (2026-10-27), Tailwind v4 CSS-variable theming.
 - L5: Local Supabase is not running (`supabase status`: no container); start it for e2e.
 - L6: T1 done. shadcn init hung on an interactive prompt → manual install per shadcn docs: `components.json` (style base-nova, aliases under `@/shared/ui`), deps pinned to releases ≥2 weeks old (@base-ui/react 1.9.0, class-variance-authority 0.7.1, cn 0.5.2 (shadcn's Sept 2026 replacement for clsx+tailwind-merge), lucide-react 1.70.0, shadcn 4.23.0, tw-animate-css 1.4.0); `shadcn add button input label card`. Decision (accessibility): white on #ff0a45 is 3.9:1 (fails AA) → filled buttons use #e6003d (4.74:1), hover and red text #d4003a (5.18-5.44:1), #ff0a45 stays for logo, ring and decoration. Light theme only (site has no dark mode). Logos trimmed to `public/brand/` (logo, logo-on-dark, mark). RED: 2 new e2e failed (logo img missing, tokens). GREEN: e2e 4/4, typecheck, lint, unit 6/6. Screenshot at Pixel 7 reviewed.
+- L7: T1 native review (lenses risk, readability; lineage review-5605c3ed8e0213d5): approved and acknowledged. Advisories handled: shadow tokens renamed to `--elevation-*` (self-reference, R2-001); `cn` provenance checked (repo shadcn-ui/cn, maintainer shadcn, R1-cn). Left as is: shadcn's dark: classes, small-button radii, shadcn CLI as devDependency (needed for `shadcn/tailwind.css`), user's verbatim path in S2. `/login` link resolved by T3.
+- L8: T2 done. Serwist 9.5.13 via `@serwist/turbopack` (route `src/app/serwist/[path]/route.ts`, `swSrc: src/app/sw.ts`, `SerwistProvider`), `esbuild` + `@swc/core` builds allowed in `pnpm-workspace.yaml`. Revision falls back to a random id when `git` is unavailable (Docker). `next.config.ts` sends `Cache-Control: no-cache, no-store, must-revalidate` + CSP for `/serwist/*` (Next PWA guide). Manifest (es-MX, standalone, cream theme), icons from the logo mark (192, 512, maskable 512, apple-touch 180), favicon replaced, `/~offline` page, proxy skips `serwist/` and `manifest.webmanifest`. RED: 5 PWA e2e failed on the T1 build. GREEN: e2e 10/10 (offline-navigation test replaced by a precache check: Playwright `setOffline` does not route navigations through the service worker, the URL stayed unchanged), typecheck, lint, unit 6/6. Docker image builds; container serves health, manifest, sw.js, ~offline, icons (200, correct types).

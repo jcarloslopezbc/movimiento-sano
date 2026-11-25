@@ -1,4 +1,7 @@
 allowBuilds:
   # Needed by next/image optimization when self-hosting.
   sharp: true
+  # Native binaries used by @serwist/turbopack to bundle the service worker at build time.
+  esbuild: true
+  "@swc/core": true
   unrs-resolver: false
