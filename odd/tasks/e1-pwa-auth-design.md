@@ -27,7 +27,7 @@ Branch: `feat/e1-pwa-auth-design` · Delivery: `ask-on-risk`, local work-unit co
 | T6 | S1 | inline | done | ed93771 + T4 commit |
 | T7 | S6 | inline | todo | |
 | T8 | S7 | inline | todo | |
-| T9 | S8 | inline | done | (this commit) |
+| T9 | S8 | inline | done | 419d628 |
 
 - T1: Design system. Brand tokens mapped to shadcn semantic tokens (light only), `next/font` Quicksand + Source Sans 3, shadcn init (Button, Input, Label, Card), logo assets in `public/brand/`, brand home page.
 - T2: PWA shell. `app/manifest.ts`, icons from the logo mark (192, 512, maskable, apple-touch), Serwist via `@serwist/turbopack` (sw, route, provider), `/~offline` page, proxy matcher exclusions, e2e for manifest and service worker.
