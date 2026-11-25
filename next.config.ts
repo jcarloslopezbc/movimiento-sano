@@ -9,10 +9,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/serwist/:path*",
+        source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
-          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+          // Only script-src: a default-src would also block the worker's fetches to Supabase.
+          { key: "Content-Security-Policy", value: "script-src 'self'" },
         ],
       },
     ];

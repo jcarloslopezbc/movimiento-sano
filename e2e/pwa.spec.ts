@@ -49,7 +49,7 @@ test("pages link the manifest and the iOS home screen icon", async ({ page, requ
 });
 
 test("service worker is served without caching", async ({ request }) => {
-  const response = await request.get("/serwist/sw.js");
+  const response = await request.get("/sw.js");
 
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toMatch(/javascript/);
