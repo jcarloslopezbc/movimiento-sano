@@ -12,7 +12,8 @@ import { readSupabaseAuthSecretKey } from "./env";
 // a malformed value, so anything that is not a plain IP is dropped.
 export function clientIpFrom(forwardedFor: string | null | undefined): string | undefined {
   const last = forwardedFor?.split(",").at(-1)?.trim();
-  return last && isIP(last) !== 0 ? last : undefined;
+  // isIP accepts IPv6 zone ids ("fe80::1%eth0"); those are never a client address.
+  return last && !last.includes("%") && isIP(last) !== 0 ? last : undefined;
 }
 
 export type SupabaseAuthCredentials = { key: string; headers: Record<string, string> };

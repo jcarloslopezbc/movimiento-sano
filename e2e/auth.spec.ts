@@ -376,16 +376,40 @@ test("password errors look the same for wrong password, no password and no accou
   expect(await errorFor(uniqueEmail("sin-cuenta-clave"))).toBe(expected);
 });
 
-test("a password sign-in answer takes at least 500 ms", async ({ page }) => {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar con contraseña" }).click();
-  await expect(page.getByLabel("Contraseña")).toBeVisible();
-  await page.getByLabel("Correo electrónico").fill(uniqueEmail("tiempo-clave"));
-  await page.getByLabel("Contraseña").fill("una incorrecta 123");
-  const started = Date.now();
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(page.locator("form").getByRole("alert")).toBeVisible();
-  expect(Date.now() - started).toBeGreaterThanOrEqual(500);
+test("a password sign-in answer takes at least 500 ms, with or without an account", async ({
+  browser,
+}) => {
+  const withAccount = uniqueEmail("tiempo-clave-cuenta");
+  const created = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: {
+      apikey: SECRET_KEY!,
+      Authorization: `Bearer ${SECRET_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email: withAccount, email_confirm: true, password: "la correcta 123" }),
+  });
+  expect(created.status).toBe(200);
+
+  const timeToAnswer = async (email: string, password: string, outcome: "error" | "signed-in") => {
+    const page = await browser.newPage();
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Entrar con contraseña" }).click();
+    await expect(page.getByLabel("Contraseña")).toBeVisible();
+    await page.getByLabel("Correo electrónico").fill(email);
+    await page.getByLabel("Contraseña").fill(password);
+    const started = Date.now();
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    if (outcome === "error") await expect(page.locator("form").getByRole("alert")).toBeVisible();
+    else await expect(page).toHaveURL("/app");
+    const elapsed = Date.now() - started;
+    await page.close();
+    return elapsed;
+  };
+
+  expect(await timeToAnswer(uniqueEmail("tiempo-clave"), "una incorrecta 123", "error")).toBeGreaterThanOrEqual(500);
+  expect(await timeToAnswer(withAccount, "una incorrecta 123", "error")).toBeGreaterThanOrEqual(500);
+  expect(await timeToAnswer(withAccount, "la correcta 123", "signed-in")).toBeGreaterThanOrEqual(500);
 });
 
 test("a short or mismatched new password is rejected", async ({ page }) => {
@@ -585,13 +609,16 @@ test("after 24 hours, changing the password needs the code sent by email", async
   );
   await expect(page.getByLabel("Nueva contraseña")).toHaveValue("clave nueva 2026");
 
-  // Supabase allows one code per minute; asking again right away is refused.
-  await page.getByRole("button", { name: "Enviar otro código" }).click();
-  await expect(page.locator("form").getByRole("alert")).toHaveText(
-    "Pediste varios códigos seguidos. Espera un minuto y vuelve a intentarlo.",
-  );
+  // A mismatch at this step keeps the code field.
+  await page.getByLabel("Repite la contraseña").fill("otra distinta 2026");
+  await page.getByLabel("Código de verificación").fill(firstCode);
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.locator("form").getByRole("alert")).toHaveText("Las contraseñas no coinciden.");
+  await expect(page.getByLabel("Código de verificación")).toBeVisible();
+  await page.getByLabel("Repite la contraseña").fill("clave nueva 2026");
 
-  // Once the minute has passed, another code arrives and saves the password.
+  // Supabase spaces codes out (1 s locally, 60 s on hosted projects; the refusal is covered
+  // by unit tests). Move the last send back so the new code is never refused here.
   runSqlForEmail(
     `update auth.users set reauthentication_sent_at = now() - interval '2 minutes' where email = :'email';`,
     email,

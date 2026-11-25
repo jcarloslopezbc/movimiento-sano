@@ -9,6 +9,7 @@ describe("clientIpFrom", () => {
   it("takes the address our proxy appended (the last one), not one the browser sent", () => {
     expect(clientIpFrom("1.2.3.4, 203.0.113.9")).toBe("203.0.113.9");
     expect(clientIpFrom(" 198.51.100.2 ")).toBe("198.51.100.2");
+    expect(clientIpFrom("9.9.9.9, 1.2.3.4")).toBe("1.2.3.4");
   });
 
   it("accepts IPv6", () => {
@@ -25,6 +26,11 @@ describe("clientIpFrom", () => {
     ":::",
     "1::2::3",
     "abcd",
+    "1.2.3.4,",
+    "[2001:db8::1]:443",
+    "1.2.3.4:5678",
+    // Link-local addresses with an interface name are not client IPs Supabase expects.
+    "fe80::1%eth0",
   ])(
     "ignores a missing or invalid address (%s)",
     (value) => {
