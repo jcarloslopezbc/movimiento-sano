@@ -21,10 +21,24 @@ export function parseLoginCode(raw: string): Parsed<string> {
 
 export const DEFAULT_SIGNED_IN_PATH = "/app";
 
-// Only same-site paths: blocks open redirects such as "//evil.example" or "/\evil.example".
+// Placeholder origin: only used to check where the browser would resolve the path.
+const PROBE_ORIGIN = "https://same-site.invalid";
+
+// Only same-site paths. Parses the value the way browsers do (WHATWG URL drops tab, CR
+// and LF, and treats "\\" as "/"), so tricks like "/\t/evil.example" or "/\\evil.example"
+// cannot become a protocol-relative URL. Returns the normalized path, never the raw input.
 export function safeNextPath(raw: string | null | undefined): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
+  if (!raw || !raw.startsWith("/")) return DEFAULT_SIGNED_IN_PATH;
+
+  let url: URL;
+  try {
+    url = new URL(raw, PROBE_ORIGIN);
+  } catch {
     return DEFAULT_SIGNED_IN_PATH;
   }
-  return raw;
+  if (url.origin !== PROBE_ORIGIN) return DEFAULT_SIGNED_IN_PATH;
+
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  // A normalized path starting with "//" would still be protocol-relative.
+  return path.startsWith("//") ? DEFAULT_SIGNED_IN_PATH : path;
 }

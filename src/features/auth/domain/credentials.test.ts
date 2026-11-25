@@ -33,6 +33,13 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/app/cuenta?tab=1")).toBe("/app/cuenta?tab=1");
   });
 
+  it("returns a path the browser cannot resolve to another site", () => {
+    for (const raw of ["/app", "/app/cuenta?tab=1", "/app/%2F%2Fevil.example", "/app#ejercicio"]) {
+      const resolved = new URL(safeNextPath(raw), "https://app.example");
+      expect(resolved.origin, raw).toBe("https://app.example");
+    }
+  });
+
   it.each([
     null,
     "",
@@ -41,6 +48,12 @@ describe("safeNextPath", () => {
     "/\\evil.example",
     "https://evil.example/app",
     "javascript:alert(1)",
+    // Browsers drop tab, CR and LF while parsing, turning these into "//evil.example".
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/\r/evil.example",
+    "\t//evil.example",
+    "/\t\\evil.example",
   ])("falls back to /app for %j", (raw) => {
     expect(safeNextPath(raw)).toBe("/app");
   });

@@ -162,16 +162,38 @@ test("an invalid email link explains how to get a new code", async ({ page }) =>
   );
 });
 
-test("the next parameter cannot redirect to another site", async ({ page }) => {
-  const email = uniqueEmail("redireccion");
+for (const [label, next] of [
+  ["protocol-relative", "%2F%2Fevil.example"],
+  ["tab trick", "%2F%09%2Fevil.example"],
+  ["backslash", "%2F%5Cevil.example"],
+]) {
+  test(`the next parameter cannot redirect to another site (${label})`, async ({ page }) => {
+    const email = uniqueEmail("redireccion");
+    await createStudent(email);
+
+    await page.goto(`/login?next=${next}`);
+    await page.getByLabel("Correo electrónico").fill(email);
+    await page.getByRole("button", { name: "Enviar código" }).click();
+    const { code } = await readLoginEmail(email);
+    await page.getByLabel("Código de 6 dígitos").fill(code);
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    await expect(page).toHaveURL("/app");
+  });
+}
+
+test("the email link ignores a next parameter that points to another site", async ({
+  page,
+  baseURL,
+}) => {
+  const email = uniqueEmail("enlace-externo");
   await createStudent(email);
 
-  await page.goto("/login?next=%2F%2Fevil.example");
-  await page.getByLabel("Correo electrónico").fill(email);
-  await page.getByRole("button", { name: "Enviar código" }).click();
-  const { code } = await readLoginEmail(email);
-  await page.getByLabel("Código de 6 dígitos").fill(code);
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await requestCode(page, email);
+  const { link } = await readLoginEmail(email);
+  const url = new URL(link.pathname + link.search, baseURL);
+  url.searchParams.set("next", "/\t/evil.example");
+  await page.goto(url.toString());
 
   await expect(page).toHaveURL("/app");
 });
