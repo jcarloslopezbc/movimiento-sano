@@ -382,6 +382,25 @@ async function refreshTokenOf(page: Page): Promise<string> {
   return JSON.parse(json).refresh_token as string;
 }
 
+function renewSession(refreshToken: string) {
+  return fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY!,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+}
+
+// Control: proves the page's session can be renewed before the action under test,
+// so a later 400 comes from that action. Returns the rotated refresh token.
+async function renewableRefreshToken(page: Page): Promise<string> {
+  const control = await renewSession(await refreshTokenOf(page));
+  expect(control.status).toBe(200);
+  return (await control.json()).refresh_token as string;
+}
+
 test("signing out ends the session on other devices too", async ({ browser }) => {
   const email = uniqueEmail("dos-dispositivos");
   const created = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
@@ -400,20 +419,13 @@ test("signing out ends the session on other devices too", async ({ browser }) =>
   // A second code right away would hit the per-email resend limit, so use the password.
   await signInWithPassword(laptop, email, "dos equipos 2026");
   await expect(laptop).toHaveURL("/app");
-  const laptopRefreshToken = await refreshTokenOf(laptop);
+  const laptopRefreshToken = await renewableRefreshToken(laptop);
 
   await phone.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(phone).toHaveURL("/login");
 
   // The laptop's refresh token was revoked, so its session cannot be renewed.
-  const refresh = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-    method: "POST",
-    headers: {
-      apikey: process.env.SUPABASE_PUBLISHABLE_KEY!,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ refresh_token: laptopRefreshToken }),
-  });
+  const refresh = await renewSession(laptopRefreshToken);
   expect(refresh.status).toBe(400);
   await phone.close();
   await laptop.close();
@@ -436,7 +448,7 @@ test("changing the password ends the session on other devices", async ({ browser
   await signInWithCode(phone, email);
   await signInWithPassword(laptop, email, "clave inicial 2026");
   await expect(laptop).toHaveURL("/app");
-  const laptopRefreshToken = await refreshTokenOf(laptop);
+  const laptopRefreshToken = await renewableRefreshToken(laptop);
 
   await phone.goto("/app/cuenta");
   await phone.getByLabel("Nueva contraseña").fill("clave nueva 2026");
@@ -447,14 +459,7 @@ test("changing the password ends the session on other devices", async ({ browser
   );
 
   // The laptop's refresh token was revoked, so its session cannot be renewed.
-  const refresh = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-    method: "POST",
-    headers: {
-      apikey: process.env.SUPABASE_PUBLISHABLE_KEY!,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ refresh_token: laptopRefreshToken }),
-  });
+  const refresh = await renewSession(laptopRefreshToken);
   expect(refresh.status).toBe(400);
   // The device that changed the password stays signed in.
   await phone.goto("/app");
