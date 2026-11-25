@@ -1,4 +1,4 @@
-import { parseEmail, parseLoginCode } from "../domain/credentials";
+import { parseEmail, parseLoginCode, parseNewPassword } from "../domain/credentials";
 import type { AuthGateway } from "./ports";
 
 export type RequestLoginCodeResult =
@@ -68,4 +68,63 @@ export async function verifyLinkToken(
 
   const outcome = await gateway.verifyLinkToken(tokenHash);
   return outcome === "ok" ? { status: "signed_in" } : { status: "invalid_link" };
+}
+
+export type PasswordSignInResult =
+  | { status: "signed_in" }
+  | { status: "invalid_email" }
+  | { status: "invalid_credentials" }
+  | { status: "rate_limited" }
+  | { status: "unavailable" };
+
+// Wrong password, unknown email and an account without a password give the same answer.
+export async function signInWithPassword(
+  gateway: AuthGateway,
+  rawEmail: string,
+  password: string,
+): Promise<PasswordSignInResult> {
+  const email = parseEmail(rawEmail);
+  if (!email.ok) return { status: "invalid_email" };
+  if (!password) return { status: "invalid_credentials" };
+
+  const outcome = await gateway.signInWithPassword(email.value, password);
+  switch (outcome) {
+    case "ok":
+      return { status: "signed_in" };
+    case "invalid_token":
+    case "unknown_user":
+      return { status: "invalid_credentials" };
+    case "rate_limited":
+      return { status: "rate_limited" };
+    default:
+      return { status: "unavailable" };
+  }
+}
+
+export type SetPasswordResult =
+  | { status: "updated" }
+  | { status: "mismatch" }
+  | { status: "too_short" }
+  | { status: "too_long" }
+  | { status: "weak" }
+  | { status: "unavailable" };
+
+export async function setPassword(
+  gateway: AuthGateway,
+  password: string,
+  confirmation: string,
+): Promise<SetPasswordResult> {
+  if (password !== confirmation) return { status: "mismatch" };
+  const parsed = parseNewPassword(password);
+  if (!parsed.ok) return { status: parsed.reason };
+
+  const outcome = await gateway.updatePassword(parsed.value);
+  switch (outcome) {
+    case "ok":
+      return { status: "updated" };
+    case "weak_password":
+      return { status: "weak" };
+    default:
+      return { status: "unavailable" };
+  }
 }

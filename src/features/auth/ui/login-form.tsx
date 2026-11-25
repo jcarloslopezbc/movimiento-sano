@@ -61,6 +61,61 @@ export function LoginForm({
         <Button type="submit" name="intent" value="send" size="lg" disabled={pending}>
           {pending ? "Enviando…" : "Enviar código"}
         </Button>
+        <Button
+          type="submit"
+          name="intent"
+          value="use-password"
+          variant="link"
+          formNoValidate
+          disabled={pending}
+        >
+          Entrar con contraseña
+        </Button>
+      </form>
+    );
+  }
+
+  if (state.step === "password") {
+    return (
+      <form action={action} className="flex flex-col gap-4 text-left">
+        <input type="hidden" name="next" value={next} />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">Correo electrónico</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            inputMode="email"
+            required
+            defaultValue={state.email}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="password">Contraseña</Label>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            aria-invalid={Boolean(state.error) || undefined}
+          />
+        </div>
+        <FormMessage state={state} />
+        <Button type="submit" name="intent" value="password-sign-in" size="lg" disabled={pending}>
+          {pending ? "Entrando…" : "Entrar"}
+        </Button>
+        <Button
+          type="submit"
+          name="intent"
+          value="use-code"
+          variant="link"
+          formNoValidate
+          disabled={pending}
+        >
+          Entrar con un código
+        </Button>
       </form>
     );
   }

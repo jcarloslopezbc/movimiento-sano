@@ -19,6 +19,22 @@ export function parseLoginCode(raw: string): Parsed<string> {
   return CODE_PATTERN.test(value) ? { ok: true, value } : { ok: false };
 }
 
+export const PASSWORD_MIN_LENGTH = 8;
+// bcrypt (used by Supabase Auth) ignores everything after 72 bytes.
+const PASSWORD_MAX_BYTES = 72;
+
+export type NewPasswordProblem = "too_short" | "too_long";
+
+export function parseNewPassword(
+  raw: string,
+): { ok: true; value: string } | { ok: false; reason: NewPasswordProblem } {
+  if (raw.length < PASSWORD_MIN_LENGTH) return { ok: false, reason: "too_short" };
+  if (new TextEncoder().encode(raw).length > PASSWORD_MAX_BYTES) {
+    return { ok: false, reason: "too_long" };
+  }
+  return { ok: true, value: raw };
+}
+
 export const DEFAULT_SIGNED_IN_PATH = "/app";
 
 // Placeholder origin: only used to check where the browser would resolve the path.

@@ -17,6 +17,11 @@ export function toOutcome(error: AuthError | null): GatewayOutcome {
     case "otp_expired":
     case "invalid_credentials":
       return "invalid_token";
+    case "weak_password":
+      return "weak_password";
+    // Saving the current password again is not an error for the student.
+    case "same_password":
+      return "ok";
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "rate_limited";
@@ -42,6 +47,14 @@ export function createSupabaseAuthGateway(supabase: SupabaseClient): AuthGateway
     },
     async verifyLinkToken(tokenHash) {
       const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+      return toOutcome(error);
+    },
+    async signInWithPassword(email, password) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      return toOutcome(error);
+    },
+    async updatePassword(password) {
+      const { error } = await supabase.auth.updateUser({ password });
       return toOutcome(error);
     },
   };

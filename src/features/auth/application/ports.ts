@@ -4,6 +4,7 @@ export type GatewayOutcome =
   | "unknown_user"
   | "invalid_token"
   | "rate_limited"
+  | "weak_password"
   | "unavailable";
 
 export interface AuthGateway {
@@ -11,4 +12,7 @@ export interface AuthGateway {
   sendLoginCode(email: string): Promise<GatewayOutcome>;
   verifyLoginCode(email: string, code: string): Promise<GatewayOutcome>;
   verifyLinkToken(tokenHash: string): Promise<GatewayOutcome>;
+  signInWithPassword(email: string, password: string): Promise<GatewayOutcome>;
+  // Sets the password of the signed-in user.
+  updatePassword(password: string): Promise<GatewayOutcome>;
 }

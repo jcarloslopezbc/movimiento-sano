@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseEmail, parseLoginCode, safeNextPath } from "./credentials";
+import { parseEmail, parseLoginCode, parseNewPassword, safeNextPath } from "./credentials";
 
 describe("parseEmail", () => {
   it("trims and lowercases a valid email", () => {
@@ -56,5 +56,22 @@ describe("safeNextPath", () => {
     "/\t\\evil.example",
   ])("falls back to /app for %j", (raw) => {
     expect(safeNextPath(raw)).toBe("/app");
+  });
+});
+
+describe("parseNewPassword", () => {
+  it("accepts 8 to 72 characters, spaces included", () => {
+    expect(parseNewPassword("mi clave segura")).toEqual({ ok: true, value: "mi clave segura" });
+    expect(parseNewPassword("a".repeat(72))).toEqual({ ok: true, value: "a".repeat(72) });
+  });
+
+  it("rejects passwords shorter than 8 characters", () => {
+    expect(parseNewPassword("1234567")).toEqual({ ok: false, reason: "too_short" });
+  });
+
+  it("rejects passwords longer than 72 bytes (bcrypt limit)", () => {
+    expect(parseNewPassword("a".repeat(73))).toEqual({ ok: false, reason: "too_long" });
+    // 37 two-byte characters = 74 bytes.
+    expect(parseNewPassword("ñ".repeat(37))).toEqual({ ok: false, reason: "too_long" });
   });
 });

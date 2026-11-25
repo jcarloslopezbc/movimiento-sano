@@ -4,11 +4,21 @@ import { redirect } from "next/navigation";
 
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
-import { requestLoginCode, verifyLoginCode } from "../application/login";
+import {
+  requestLoginCode,
+  setPassword,
+  signInWithPassword,
+  verifyLoginCode,
+} from "../application/login";
 import { LOGIN_PATH } from "../domain/route-guard";
 import { safeNextPath } from "../domain/credentials";
 import { createSupabaseAuthGateway } from "../infrastructure/supabase-auth-gateway";
-import { LOGIN_MESSAGES, type LoginState } from "./login-state";
+import {
+  LOGIN_MESSAGES,
+  type LoginState,
+  PASSWORD_MESSAGES,
+  type PasswordFormState,
+} from "./login-state";
 
 async function gateway() {
   return createSupabaseAuthGateway(await createServerSupabase());
@@ -21,7 +31,24 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
   const intent = field(formData, "intent");
   const email = field(formData, "email");
 
-  if (intent === "change-email") return { step: "email", email };
+  if (intent === "change-email" || intent === "use-code") return { step: "email", email };
+  if (intent === "use-password") return { step: "password", email };
+
+  if (intent === "password-sign-in") {
+    const result = await signInWithPassword(await gateway(), email, field(formData, "password"));
+    switch (result.status) {
+      case "signed_in":
+        redirect(safeNextPath(field(formData, "next")));
+      case "invalid_email":
+        return { step: "password", email, error: LOGIN_MESSAGES.invalidEmail };
+      case "invalid_credentials":
+        return { step: "password", email, error: LOGIN_MESSAGES.invalidCredentials };
+      case "rate_limited":
+        return { step: "password", email, error: LOGIN_MESSAGES.rateLimited };
+      default:
+        return { step: "password", email, error: LOGIN_MESSAGES.unavailable };
+    }
+  }
 
   if (intent === "send" || intent === "resend") {
     const result = await requestLoginCode(await gateway(), email);
@@ -56,7 +83,34 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
 
 export async function signOutAction() {
   const supabase = await createServerSupabase();
-  // "local" always clears this device's session cookies, even if the Auth API call fails.
-  await supabase.auth.signOut({ scope: "local" });
+  // Global sign-out ends the student's sessions on every device. If the Auth API call
+  // fails, still clear this device's cookies so the button always signs out here.
+  const { error } = await supabase.auth.signOut();
+  if (error) await supabase.auth.signOut({ scope: "local" });
   redirect(LOGIN_PATH);
+}
+
+export async function setPasswordAction(
+  _previous: PasswordFormState,
+  formData: FormData,
+): Promise<PasswordFormState> {
+  const result = await setPassword(
+    await gateway(),
+    field(formData, "password"),
+    field(formData, "confirmation"),
+  );
+  switch (result.status) {
+    case "updated":
+      return { status: "updated", message: PASSWORD_MESSAGES.updated };
+    case "mismatch":
+      return { status: "error", message: PASSWORD_MESSAGES.mismatch };
+    case "too_short":
+      return { status: "error", message: PASSWORD_MESSAGES.tooShort };
+    case "too_long":
+      return { status: "error", message: PASSWORD_MESSAGES.tooLong };
+    case "weak":
+      return { status: "error", message: PASSWORD_MESSAGES.weak };
+    default:
+      return { status: "error", message: PASSWORD_MESSAGES.unavailable };
+  }
 }

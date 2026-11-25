@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { requestLoginCode, verifyLinkToken, verifyLoginCode } from "./login";
+import {
+  requestLoginCode,
+  setPassword,
+  signInWithPassword,
+  verifyLinkToken,
+  verifyLoginCode,
+} from "./login";
 import type { AuthGateway, GatewayOutcome } from "./ports";
 
 function fakeGateway(outcome: GatewayOutcome = "ok") {
@@ -16,6 +22,14 @@ function fakeGateway(outcome: GatewayOutcome = "ok") {
     },
     async verifyLinkToken(tokenHash) {
       calls.push(["verifyLinkToken", tokenHash]);
+      return outcome;
+    },
+    async signInWithPassword(email, password) {
+      calls.push(["signInWithPassword", email, password]);
+      return outcome;
+    },
+    async updatePassword(password) {
+      calls.push(["updatePassword", password]);
       return outcome;
     },
   };
@@ -127,5 +141,100 @@ describe("verifyLinkToken", () => {
     const { gateway } = fakeGateway("invalid_token");
 
     expect(await verifyLinkToken(gateway, "hash-123")).toEqual({ status: "invalid_link" });
+  });
+});
+
+describe("signInWithPassword", () => {
+  it("signs in with the normalized email", async () => {
+    const { gateway, calls } = fakeGateway();
+
+    expect(await signInWithPassword(gateway, " Alumna@Example.com", "mi clave segura")).toEqual({
+      status: "signed_in",
+    });
+    expect(calls).toEqual([["signInWithPassword", "alumna@example.com", "mi clave segura"]]);
+  });
+
+  // Wrong password, unknown email and an account without a password look the same.
+  it.each(["invalid_token", "unknown_user"] as const)(
+    "reports %s as invalid credentials",
+    async (outcome) => {
+      const { gateway } = fakeGateway(outcome);
+
+      expect(await signInWithPassword(gateway, "alumna@example.com", "x")).toEqual({
+        status: "invalid_credentials",
+      });
+    },
+  );
+
+  it("rejects an empty password without calling the gateway", async () => {
+    const { gateway, calls } = fakeGateway();
+
+    expect(await signInWithPassword(gateway, "alumna@example.com", "")).toEqual({
+      status: "invalid_credentials",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("rejects an invalid email without calling the gateway", async () => {
+    const { gateway, calls } = fakeGateway();
+
+    expect(await signInWithPassword(gateway, "no-es-correo", "x")).toEqual({
+      status: "invalid_email",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("reports rate limiting", async () => {
+    const { gateway } = fakeGateway("rate_limited");
+
+    expect(await signInWithPassword(gateway, "alumna@example.com", "x")).toEqual({
+      status: "rate_limited",
+    });
+  });
+});
+
+describe("setPassword", () => {
+  it("saves a valid password", async () => {
+    const { gateway, calls } = fakeGateway();
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura")).toEqual({
+      status: "updated",
+    });
+    expect(calls).toEqual([["updatePassword", "mi clave segura"]]);
+  });
+
+  it("rejects a confirmation that does not match", async () => {
+    const { gateway, calls } = fakeGateway();
+
+    expect(await setPassword(gateway, "mi clave segura", "otra clave")).toEqual({
+      status: "mismatch",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ["1234567", "too_short"],
+    ["a".repeat(73), "too_long"],
+  ] as const)("rejects %j as %s", async (password, status) => {
+    const { gateway, calls } = fakeGateway();
+
+    expect(await setPassword(gateway, password, password)).toEqual({ status });
+    expect(calls).toEqual([]);
+  });
+
+  it("reports a password the server rejects as weak", async () => {
+    const { gateway } = fakeGateway("weak_password");
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura")).toEqual({
+      status: "weak",
+    });
+  });
+
+  it("reports an unavailable service", async () => {
+    const { gateway } = fakeGateway("unavailable");
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura")).toEqual({
+      status: "unavailable",
+    });
   });
 });

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { signOutAction } from "@/features/auth/ui/actions";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
-import { Button } from "@/shared/ui/primitives/button";
+import { Button, buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = {
@@ -38,6 +39,9 @@ export default function AppHome() {
           <p className="text-muted-foreground">
             Pronto verás aquí tu entrenamiento de hoy.
           </p>
+          <Link href="/app/cuenta" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+            Mi cuenta
+          </Link>
           <form action={signOutAction}>
             <Button type="submit" variant="outline" size="lg" className="w-full">
               Cerrar sesión

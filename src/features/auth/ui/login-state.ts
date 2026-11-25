@@ -1,6 +1,7 @@
 export type LoginState =
   | { step: "email"; email?: string; error?: string }
-  | { step: "code"; email: string; error?: string; notice?: string };
+  | { step: "code"; email: string; error?: string; notice?: string }
+  | { step: "password"; email?: string; error?: string };
 
 export const INITIAL_LOGIN_STATE: LoginState = { step: "email" };
 
@@ -12,4 +13,17 @@ export const LOGIN_MESSAGES = {
   // Same text whether the code was sent, throttled or the email has no account.
   resent: "Si tu correo tiene una cuenta, te enviamos un código nuevo. Si no llega en un minuto, vuelve a pedirlo.",
   invalidLink: "El enlace no es válido o ya venció. Pide un código nuevo para entrar.",
+  invalidCredentials:
+    "Correo o contraseña incorrectos. Si nunca creaste una contraseña, entra con un código.",
+} as const;
+
+export type PasswordFormState = { status: "idle" | "updated" | "error"; message?: string };
+
+export const PASSWORD_MESSAGES = {
+  updated: "Listo. Ya puedes entrar con tu correo y esta contraseña.",
+  mismatch: "Las contraseñas no coinciden.",
+  tooShort: "Usa al menos 8 caracteres.",
+  tooLong: "Usa una contraseña más corta (máximo 72 caracteres).",
+  weak: "Esa contraseña es muy fácil de adivinar. Prueba con una frase más larga.",
+  unavailable: "No pudimos guardar tu contraseña. Inténtalo de nuevo en unos minutos.",
 } as const;

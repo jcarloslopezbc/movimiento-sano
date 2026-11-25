@@ -159,7 +159,8 @@ test("the public sign-up endpoint cannot create accounts", async () => {
     body: JSON.stringify({ email, create_user: true }),
   });
 
-  expect(response.status).toBeGreaterThanOrEqual(400);
+  expect(response.status).toBe(422);
+  expect(await response.json()).toMatchObject({ error_code: "signup_disabled" });
 });
 
 test("a wrong code shows an error and keeps the student on the code step", async ({ page }) => {
@@ -264,4 +265,156 @@ test("the service worker never caches private pages", async ({ page }) => {
   expect(cachedPaths.filter((path) => /^\/(app|login|auth)(\/|$)/.test(path))).toEqual([]);
   // Sanity check: public pages are still cached for offline use.
   expect(cachedPaths).toContain("/");
+});
+
+async function signInWithCode(page: Page, email: string) {
+  await requestCode(page, email);
+  const { code } = await readLoginEmail(email);
+  await page.getByLabel("Código de 6 dígitos").fill(code);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL("/app");
+}
+
+async function signInWithPassword(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Entrar con contraseña" }).click();
+  // Wait for the password step; filling earlier would type into the replaced email form.
+  await expect(page.getByLabel("Contraseña")).toBeVisible();
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+}
+
+test("a student creates a password and later signs in with it", async ({ page }) => {
+  const email = uniqueEmail("contrasena");
+  await createStudent(email);
+  await signInWithCode(page, email);
+
+  await page.getByRole("link", { name: "Mi cuenta" }).click();
+  await expect(page).toHaveURL("/app/cuenta");
+  await page.getByLabel("Nueva contraseña").fill("mi clave segura 2026");
+  await page.getByLabel("Repite la contraseña").fill("mi clave segura 2026");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.locator("form").getByRole("status")).toHaveText(
+    "Listo. Ya puedes entrar con tu correo y esta contraseña.",
+  );
+
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL("/login");
+
+  await signInWithPassword(page, email, "mi clave segura 2026");
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByText(`Entraste como ${email}.`)).toBeVisible();
+});
+
+test("password errors look the same for wrong password, no password and no account", async ({
+  browser,
+}) => {
+  const withPassword = uniqueEmail("con-clave");
+  const withoutPassword = uniqueEmail("sin-clave");
+  await createStudent(withoutPassword);
+  // Create the first account with a password through the admin API.
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: {
+      apikey: SECRET_KEY!,
+      Authorization: `Bearer ${SECRET_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email: withPassword, email_confirm: true, password: "la correcta 123" }),
+  });
+  expect(response.status).toBe(200);
+
+  const errorFor = async (email: string) => {
+    const page = await browser.newPage();
+    await signInWithPassword(page, email, "una incorrecta 123");
+    const alert = page.locator("form").getByRole("alert");
+    await expect(alert).toBeVisible();
+    const text = await alert.textContent();
+    await page.close();
+    return text;
+  };
+
+  const expected =
+    "Correo o contraseña incorrectos. Si nunca creaste una contraseña, entra con un código.";
+  expect(await errorFor(withPassword)).toBe(expected);
+  expect(await errorFor(withoutPassword)).toBe(expected);
+  expect(await errorFor(uniqueEmail("sin-cuenta-clave"))).toBe(expected);
+});
+
+test("a short or mismatched new password is rejected", async ({ page }) => {
+  const email = uniqueEmail("clave-corta");
+  await createStudent(email);
+  await signInWithCode(page, email);
+  await page.goto("/app/cuenta");
+
+  const form = page.locator("form").filter({ has: page.getByLabel("Nueva contraseña") });
+  // Bypass the browser's minlength check to exercise the server rule.
+  await form.evaluate((el) => el.setAttribute("novalidate", ""));
+  await page.getByLabel("Nueva contraseña").fill("corta");
+  await page.getByLabel("Repite la contraseña").fill("corta");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Usa al menos 8 caracteres.");
+
+  await page.getByLabel("Nueva contraseña").fill("mi clave segura 2026");
+  await page.getByLabel("Repite la contraseña").fill("otra clave segura 2026");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Las contraseñas no coinciden.");
+});
+
+test("the account page requires a session", async ({ page }) => {
+  await page.goto("/app/cuenta");
+
+  await expect(page).toHaveURL("/login?next=%2Fapp%2Fcuenta");
+});
+
+async function refreshTokenOf(page: Page): Promise<string> {
+  const cookies = await page.context().cookies();
+  const chunks = cookies
+    .filter((cookie) => /^sb-.*-auth-token(\.\d+)?$/.test(cookie.name))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))
+    .map((cookie) => cookie.value)
+    .join("");
+  const json = chunks.startsWith("base64-")
+    ? Buffer.from(chunks.slice("base64-".length), "base64url").toString("utf8")
+    : decodeURIComponent(chunks);
+  return JSON.parse(json).refresh_token as string;
+}
+
+test("signing out ends the session on other devices too", async ({ browser }) => {
+  const email = uniqueEmail("dos-dispositivos");
+  const created = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: {
+      apikey: SECRET_KEY!,
+      Authorization: `Bearer ${SECRET_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, email_confirm: true, password: "dos equipos 2026" }),
+  });
+  expect(created.status).toBe(200);
+  const phone = await browser.newPage();
+  const laptop = await browser.newPage();
+  await signInWithCode(phone, email);
+  // A second code right away would hit the per-email resend limit, so use the password.
+  await signInWithPassword(laptop, email, "dos equipos 2026");
+  await expect(laptop).toHaveURL("/app");
+  const laptopRefreshToken = await refreshTokenOf(laptop);
+
+  await phone.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(phone).toHaveURL("/login");
+
+  // The laptop's refresh token was revoked, so its session cannot be renewed.
+  const refresh = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY!,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ refresh_token: laptopRefreshToken }),
+  });
+  expect(refresh.status).toBe(400);
+  await phone.close();
+  await laptop.close();
 });

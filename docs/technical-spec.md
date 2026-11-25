@@ -160,8 +160,12 @@ Login (`src/features/auth`):
 
 - No public sign-up: accounts are created on purchase (§5.1) or by the coach. `signInWithOtp` runs with `shouldCreateUser: false`, and the form answers the same for unknown emails (no account enumeration).
 - One email carries a magic link and a 6-digit code (template `supabase/templates/magic_link.html`). The link goes to `/auth/confirm?token_hash=…&type=email`. The code is typed on `/login`; this covers installed iOS apps (which do not share Safari's session) and email scanners that consume links.
-- `/app/**` requires a session; the proxy (`src/proxy.ts`) redirects to `/login?next=…`. `next` accepts only same-site paths.
-- Error codes from Supabase Auth: unknown email → `otp_disabled` (422); wrong or expired code/link → `otp_expired` (403); rate limits → `over_email_send_rate_limit` / `over_request_rate_limit` (429).
+- Optional password: a signed-in student can create or change it at `/app/cuenta` (8 characters minimum, 72 bytes maximum, bcrypt's limit). `/login` offers "Entrar con contraseña". A wrong password, an account without a password and an unknown email all get the same message.
+- Sign-out is global (revokes the student's sessions on every device); if that API call fails, it falls back to clearing this device's cookies.
+- No enumeration: resending a code right away shows the same text whether or not the email has an account (Supabase only throttles existing accounts). Public sign-up is off (`[auth] enable_signup = false`); `[auth.email] enable_signup` must stay true, since false disables email login entirely.
+- `/app/**` requires a session; the proxy (`src/proxy.ts`) redirects to `/login?next=…`. `next` accepts only same-site paths: it is parsed like a browser would (tab, CR and LF removed, `\` read as `/`) and must keep the app's origin.
+- Error codes from Supabase Auth: unknown email → `otp_disabled` (422); wrong or expired code/link → `otp_expired` (403); wrong password, no password or unknown email on password sign-in → `invalid_credentials` (400); public sign-up → `signup_disabled` (422); rate limits → `over_email_send_rate_limit` / `over_request_rate_limit` (429).
+- Hosted projects (T5): disable public sign-up in Authentication settings, keep the email provider on.
 - Hosted projects need custom SMTP before real users: the built-in sender allows 2 emails per hour and only team addresses. Staging/production: Resend SMTP, the same template, Site URL = the app URL, and `/auth/confirm` in the redirect allow list.
 - Local testing: `supabase start`, then e2e with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` and `MAILPIT_URL` from `supabase status -o env`. Without `SUPABASE_SECRET_KEY` the auth e2e tests are skipped (CI does not run them yet).
 
