@@ -27,6 +27,29 @@ test("home page renders the brand in Spanish", async ({ page }) => {
   await expect(page).toHaveTitle("Movimiento Sano");
   await expect(page.locator("html")).toHaveAttribute("lang", "es-MX");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Movimiento Sano" }),
+    page.getByRole("img", { name: "Movimiento Sano by Laura Vizcaya" }),
   ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("home page applies the Movimiento Sano design tokens", async ({ page }) => {
+  await page.goto("/");
+
+  const body = page.locator("body");
+  await expect(body).toHaveCSS("background-color", "rgb(255, 248, 245)");
+  await expect(body).toHaveCSS("color", "rgb(27, 21, 48)");
+  await expect(body).toHaveCSS("font-family", /Source Sans 3/);
+
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveCSS("font-family", /Quicksand/);
+  await expect(heading).toHaveCSS("font-weight", "700");
+
+  const cta = page.getByRole("link", { name: "Iniciar sesión" });
+  await expect(cta).toHaveCSS("background-color", "rgb(230, 0, 61)");
+  await expect(cta).toHaveCSS("color", "rgb(255, 255, 255)");
+  // Pill shape: Tailwind's rounded-full resolves to a very large radius.
+  const radius = await cta.evaluate((el) =>
+    Number.parseFloat(getComputedStyle(el).borderTopLeftRadius),
+  );
+  expect(radius).toBeGreaterThanOrEqual(100);
 });
