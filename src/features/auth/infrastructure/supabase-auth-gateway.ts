@@ -22,6 +22,9 @@ export function toOutcome(error: AuthError | null): GatewayOutcome {
     // Saving the current password again is not an error for the student.
     case "same_password":
       return "ok";
+    // The session was revoked elsewhere (for example a global sign-out on another device).
+    case "session_not_found":
+      return "session_expired";
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "rate_limited";

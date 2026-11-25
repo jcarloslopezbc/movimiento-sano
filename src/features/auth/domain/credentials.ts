@@ -28,7 +28,9 @@ export type NewPasswordProblem = "too_short" | "too_long";
 export function parseNewPassword(
   raw: string,
 ): { ok: true; value: string } | { ok: false; reason: NewPasswordProblem } {
-  if (raw.length < PASSWORD_MIN_LENGTH) return { ok: false, reason: "too_short" };
+  // Count characters (code points), not UTF-16 units: an emoji is one character.
+  // Spaces are allowed inside passphrases, but blanks do not count toward the minimum.
+  if ([...raw.trim()].length < PASSWORD_MIN_LENGTH) return { ok: false, reason: "too_short" };
   if (new TextEncoder().encode(raw).length > PASSWORD_MAX_BYTES) {
     return { ok: false, reason: "too_long" };
   }

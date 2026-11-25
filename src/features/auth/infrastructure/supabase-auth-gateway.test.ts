@@ -15,6 +15,7 @@ describe("toOutcome", () => {
     ["invalid_credentials", 400, "invalid_token"],
     ["weak_password", 422, "weak_password"],
     ["same_password", 422, "ok"],
+    ["session_not_found", 403, "session_expired"],
     ["over_email_send_rate_limit", 429, "rate_limited"],
     ["over_request_rate_limit", 429, "rate_limited"],
     ["something_new", 429, "rate_limited"],

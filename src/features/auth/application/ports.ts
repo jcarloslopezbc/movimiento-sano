@@ -5,6 +5,7 @@ export type GatewayOutcome =
   | "invalid_token"
   | "rate_limited"
   | "weak_password"
+  | "session_expired"
   | "unavailable";
 
 export interface AuthGateway {

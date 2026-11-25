@@ -237,4 +237,12 @@ describe("setPassword", () => {
       status: "unavailable",
     });
   });
+
+  it("asks to sign in again when the session ended", async () => {
+    const { gateway } = fakeGateway("session_expired");
+
+    expect(await setPassword(gateway, "mi clave segura", "mi clave segura")).toEqual({
+      status: "session_expired",
+    });
+  });
 });

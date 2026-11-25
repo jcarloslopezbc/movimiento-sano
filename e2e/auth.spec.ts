@@ -418,3 +418,60 @@ test("signing out ends the session on other devices too", async ({ browser }) =>
   await phone.close();
   await laptop.close();
 });
+
+test("changing the password emails the student a notice", async ({ page }) => {
+  const email = uniqueEmail("aviso-clave");
+  await createStudent(email);
+  await signInWithCode(page, email);
+  await page.goto("/app/cuenta");
+  await page.getByLabel("Nueva contraseña").fill("mi clave segura 2026");
+  await page.getByLabel("Repite la contraseña").fill("mi clave segura 2026");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.locator("form").getByRole("status")).toBeVisible();
+
+  await expect
+    .poll(
+      async () => {
+        const messages = await searchMail(email);
+        const subjects = await Promise.all(
+          messages.map(async (m) => {
+            const detail = await (await fetch(`${MAILPIT_URL}/api/v1/message/${m.ID}`)).json();
+            return detail.Subject as string;
+          }),
+        );
+        return subjects;
+      },
+      { timeout: 15_000 },
+    )
+    .toContain("Tu contraseña de Movimiento Sano cambió");
+});
+
+test("Supabase itself rejects passwords shorter than 8 characters", async ({ page }) => {
+  const email = uniqueEmail("clave-api");
+  await createStudent(email);
+  await signInWithCode(page, email);
+  const cookies = await page.context().cookies();
+  const raw = cookies
+    .filter((cookie) => /^sb-.*-auth-token(\.\d+)?$/.test(cookie.name))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))
+    .map((cookie) => cookie.value)
+    .join("");
+  const session = JSON.parse(
+    raw.startsWith("base64-")
+      ? Buffer.from(raw.slice("base64-".length), "base64url").toString("utf8")
+      : decodeURIComponent(raw),
+  );
+
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    method: "PUT",
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY!,
+      Authorization: `Bearer ${session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password: "1234567" }),
+  });
+
+  expect(response.status).toBe(422);
+  expect(await response.json()).toMatchObject({ error_code: "weak_password" });
+});

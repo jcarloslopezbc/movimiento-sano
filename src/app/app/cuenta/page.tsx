@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { PasswordForm } from "@/features/auth/ui/password-form";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
@@ -7,6 +9,13 @@ import { Card, CardContent } from "@/shared/ui/primitives/card";
 export const metadata: Metadata = {
   title: "Mi cuenta",
 };
+
+// Per-request content: never prerendered, so no CDN or cache serves the form without the
+// proxy's session check.
+async function DynamicPasswordForm() {
+  await connection();
+  return <PasswordForm />;
+}
 
 export default function AccountPage() {
   return (
@@ -21,7 +30,9 @@ export default function AccountPage() {
               contraseña, créala o cámbiala aquí.
             </p>
           </div>
-          <PasswordForm />
+          <Suspense>
+            <DynamicPasswordForm />
+          </Suspense>
           <Link href="/app" className="text-center text-sm font-semibold text-brand-dark underline-offset-4 hover:underline">
             Volver a tu Guía Anual
           </Link>

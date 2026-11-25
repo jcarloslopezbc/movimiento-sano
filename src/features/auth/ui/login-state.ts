@@ -23,7 +23,9 @@ export const PASSWORD_MESSAGES = {
   updated: "Listo. Ya puedes entrar con tu correo y esta contraseña.",
   mismatch: "Las contraseñas no coinciden.",
   tooShort: "Usa al menos 8 caracteres.",
-  tooLong: "Usa una contraseña más corta (máximo 72 caracteres).",
+  // The limit is 72 bytes: accents and emoji count double or more.
+  tooLong: "Usa una contraseña más corta: máximo 72 caracteres, o menos si usa acentos o emojis.",
   weak: "Esa contraseña es muy fácil de adivinar. Prueba con una frase más larga.",
   unavailable: "No pudimos guardar tu contraseña. Inténtalo de nuevo en unos minutos.",
+  sessionExpired: "Tu sesión terminó. Vuelve a entrar para cambiar tu contraseña.",
 } as const;

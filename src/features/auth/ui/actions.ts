@@ -110,6 +110,8 @@ export async function setPasswordAction(
       return { status: "error", message: PASSWORD_MESSAGES.tooLong };
     case "weak":
       return { status: "error", message: PASSWORD_MESSAGES.weak };
+    case "session_expired":
+      return { status: "error", message: PASSWORD_MESSAGES.sessionExpired };
     default:
       return { status: "error", message: PASSWORD_MESSAGES.unavailable };
   }

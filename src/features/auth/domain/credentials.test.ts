@@ -69,6 +69,15 @@ describe("parseNewPassword", () => {
     expect(parseNewPassword("1234567")).toEqual({ ok: false, reason: "too_short" });
   });
 
+  it("counts characters, not UTF-16 units (an emoji is one character)", () => {
+    expect(parseNewPassword("😀😀😀😀")).toEqual({ ok: false, reason: "too_short" });
+    expect(parseNewPassword("😀😀😀😀😀😀😀😀")).toEqual({ ok: true, value: "😀😀😀😀😀😀😀😀" });
+  });
+
+  it("rejects a password made only of spaces", () => {
+    expect(parseNewPassword("          ")).toEqual({ ok: false, reason: "too_short" });
+  });
+
   it("rejects passwords longer than 72 bytes (bcrypt limit)", () => {
     expect(parseNewPassword("a".repeat(73))).toEqual({ ok: false, reason: "too_long" });
     // 37 two-byte characters = 74 bytes.

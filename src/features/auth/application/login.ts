@@ -107,6 +107,7 @@ export type SetPasswordResult =
   | { status: "too_short" }
   | { status: "too_long" }
   | { status: "weak" }
+  | { status: "session_expired" }
   | { status: "unavailable" };
 
 export async function setPassword(
@@ -124,6 +125,8 @@ export async function setPassword(
       return { status: "updated" };
     case "weak_password":
       return { status: "weak" };
+    case "session_expired":
+      return { status: "session_expired" };
     default:
       return { status: "unavailable" };
   }
