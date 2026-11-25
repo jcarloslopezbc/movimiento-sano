@@ -120,7 +120,7 @@ Rules:
 CI/CD pipeline (GitHub Actions):
 
 1. On PR: typecheck, lint, unit, integration against local Supabase, Playwright e2e.
-2. On merge to `main` (`.github/workflows/publish.yml`): build the multi-stage `Dockerfile` and push `ghcr.io/<owner>/movimiento-sano:main` and `:sha-<short>` to GHCR. Then job `deploy-staging` calls the Coolify API (`POST /api/v1/deploy?uuid=…`), waits for the deployment to finish and checks `$STAGING_URL/api/health`. Configuration: repository variables `COOLIFY_URL`, `COOLIFY_STAGING_APP_UUID`, `STAGING_URL` and secret `COOLIFY_TOKEN` (Coolify API token with deploy permission, ideally scoped to the staging app). Pending: apply migrations to staging. The VPS needs a `docker login ghcr.io` with a read-only token because the package is private.
+2. On merge to `main` (`.github/workflows/publish.yml`): build the multi-stage `Dockerfile` and push `ghcr.io/<owner>/movimiento-sano:main` and `:sha-<short>` to GHCR. Then job `deploy-staging` calls the Coolify API (`POST /api/v1/deploy?uuid=…`), waits for the deployment to finish and checks `$STAGING_URL/api/health`. Configuration: repository variables `COOLIFY_URL`, `COOLIFY_STAGING_APP_UUID`, `STAGING_URL` and secret `COOLIFY_TOKEN` (Coolify API token with `read` + `deploy` permissions: `deploy` alone returns 403 when polling the deployment status; ideally scoped to the staging app). Pending: apply migrations to staging. The VPS needs a `docker login ghcr.io` with a read-only token because the package is private.
 3. On release tag: promote the same image digest to production, apply migrations to production, trigger the Coolify production webhook.
 4. Never build on the VPS: 2 vCPU with ~35% baseline load from other workloads (measured 2026-11-17..24).
 
