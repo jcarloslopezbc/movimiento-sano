@@ -7,8 +7,9 @@ import { readSupabaseEnv } from "./env";
 
 // For Server Components, Server Actions and Route Handlers.
 export async function createServerSupabase() {
-  const { url, publishableKey } = readSupabaseEnv();
+  // Read cookies first: it marks the caller as dynamic, so prerendering never needs the runtime env.
   const cookieStore = await cookies();
+  const { url, publishableKey } = readSupabaseEnv();
 
   return createServerClient(url, publishableKey, {
     cookies: {

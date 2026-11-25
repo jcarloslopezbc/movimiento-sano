@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Light theme only: shadcn's dark: classes apply under a .dark ancestor (never set),
+   not under the phone's prefers-color-scheme. */
+@custom-variant dark (&:is(.dark *));
+
 /*
  * Movimiento Sano design tokens.
  * Source: lauravizcaya.com :root variables and the Movimiento Sano logos.

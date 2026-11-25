@@ -244,6 +244,11 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Login email: magic link + 6-digit code in one message (see docs/technical-spec.md, auth).
+[auth.email.template.magic_link]
+subject = "Tu código para entrar a Movimiento Sano"
+content_path = "./supabase/templates/magic_link.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

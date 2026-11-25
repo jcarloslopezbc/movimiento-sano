@@ -141,6 +141,30 @@ Required before production:
 - Disaster recovery runbook: recreate the app on a new VPS from GHCR image + env vars (target < 1 h). The app is stateless; data lives in Supabase Cloud.
 - Recommended for the existing workloads (out of scope but same server): configure an S3 destination (Cloudflare R2 / Backblaze B2) for the CRM and Umami databases; consider disabling Supabase `analytics` and `vector` services on the CRM instance if unused, to reduce baseline CPU.
 
+### 3.6 Design system, PWA shell and login (E1)
+
+Design system (`src/app/globals.css`, `src/shared/ui/primitives/`):
+
+- Tokens come from lauravizcaya.com and the Movimiento Sano logos: cream background `#fff8f5`, ink `#1b1530`, brand red `#ff0a45`, soft red `#ffe3ea`, radius 14/24 px, soft shadows. Fonts: Quicksand (headings, buttons) and Source Sans 3 (body), via `next/font`.
+- Accessibility: white text on `#ff0a45` is 3.9:1 (fails WCAG AA), so filled buttons use `#e6003d` (4.74:1) and red text uses `#d4003a`. `#ff0a45` stays for the logo, focus ring and decoration.
+- shadcn/ui (style `base-nova`, Base UI primitives) with components under `@/shared/ui/primitives`. Light theme only: `dark:` classes apply only under a `.dark` ancestor, never from the phone's dark mode.
+
+PWA shell:
+
+- `src/app/manifest.ts` (es-MX, standalone, cream theme) and icons in `public/icons/` generated from the logo mark (192, 512, maskable 512, apple-touch 180).
+- Service worker source `src/app/sw.ts` (Serwist). `pnpm build` runs `scripts/build-sw.ts` after `next build` and writes `public/sw.js` (generated, not committed). The Serwist route-handler integration was dropped because its prerender was intermittent.
+- `/sw.js` is served with `Cache-Control: no-cache, no-store, must-revalidate` and `Content-Security-Policy: script-src 'self'`.
+- Caching: precache of the app shell, `/~offline` fallback for documents, Serwist `defaultCache` for public assets. Private paths (`/app`, `/login`, `/auth/*`) and other origins (Supabase API) are network-only, so a shared phone never shows another student's data from cache.
+
+Login (`src/features/auth`):
+
+- No public sign-up: accounts are created on purchase (§5.1) or by the coach. `signInWithOtp` runs with `shouldCreateUser: false`, and the form answers the same for unknown emails (no account enumeration).
+- One email carries a magic link and a 6-digit code (template `supabase/templates/magic_link.html`). The link goes to `/auth/confirm?token_hash=…&type=email`. The code is typed on `/login`; this covers installed iOS apps (which do not share Safari's session) and email scanners that consume links.
+- `/app/**` requires a session; the proxy (`src/proxy.ts`) redirects to `/login?next=…`. `next` accepts only same-site paths.
+- Error codes from Supabase Auth: unknown email → `otp_disabled` (422); wrong or expired code/link → `otp_expired` (403); rate limits → `over_email_send_rate_limit` / `over_request_rate_limit` (429).
+- Hosted projects need custom SMTP before real users: the built-in sender allows 2 emails per hour and only team addresses. Staging/production: Resend SMTP, the same template, Site URL = the app URL, and `/auth/confirm` in the redirect allow list.
+- Local testing: `supabase start`, then e2e with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` and `MAILPIT_URL` from `supabase status -o env`. Without `SUPABASE_SECRET_KEY` the auth e2e tests are skipped (CI does not run them yet).
+
 ## 4. Data model
 
 Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tables are coach-editable; log tables are student-owned.

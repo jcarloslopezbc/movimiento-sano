@@ -53,3 +53,21 @@ test("home page applies the Movimiento Sano design tokens", async ({ page }) => 
   );
   expect(radius).toBeGreaterThanOrEqual(100);
 });
+
+test.describe("with the phone in dark mode", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("the login form keeps the light brand theme", async ({ page }) => {
+    await page.goto("/login");
+
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 248, 245)");
+    await expect(page.getByLabel("Correo electrónico")).toHaveCSS(
+      "background-color",
+      "rgb(255, 255, 255)",
+    );
+    await expect(page.getByRole("button", { name: "Enviar código" })).toHaveCSS(
+      "background-color",
+      "rgb(230, 0, 61)",
+    );
+  });
+});
