@@ -10,6 +10,7 @@ import {
   signInWithPassword,
   verifyLoginCode,
 } from "../application/login";
+import { AUTH_RESPONSE_MINIMUM_MS, withMinimumDuration } from "../application/minimum-duration";
 import { LOGIN_PATH } from "../domain/route-guard";
 import { safeNextPath } from "../domain/credentials";
 import { createSupabaseAuthGateway } from "../infrastructure/supabase-auth-gateway";
@@ -35,7 +36,10 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
   if (intent === "use-password") return { step: "password", email };
 
   if (intent === "password-sign-in") {
-    const result = await signInWithPassword(await gateway(), email, field(formData, "password"));
+    const result = await withMinimumDuration(
+      AUTH_RESPONSE_MINIMUM_MS,
+      gateway().then((auth) => signInWithPassword(auth, email, field(formData, "password"))),
+    );
     switch (result.status) {
       case "signed_in":
         redirect(safeNextPath(field(formData, "next")));
@@ -51,7 +55,10 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
   }
 
   if (intent === "send" || intent === "resend") {
-    const result = await requestLoginCode(await gateway(), email);
+    const result = await withMinimumDuration(
+      AUTH_RESPONSE_MINIMUM_MS,
+      gateway().then((auth) => requestLoginCode(auth, email)),
+    );
     switch (result.status) {
       case "sent":
         return {

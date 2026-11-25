@@ -11,6 +11,10 @@ Branch: `feat/e1-pwa-auth-design` · Delivery: `ask-on-risk`, local work-unit co
 - S4: From spec §5.1, accounts are created on purchase or manual grant, not by public sign-up. Assumption: the login form never creates users (`shouldCreateUser: false`) and does not reveal whether an email is registered.
 - S5: Standing instruction (bootstrap L1): "obten siempre la documentacion mas actual y las mejores practicas mediante el mcp de context7".
 
+- S6: Spec §3.6 per-IP limit (L23, "sí, vamos con reenviar la IP"): auth calls send the student's IP to Supabase in `sb-forwarded-for` (secret-key, auth-only client); hosted projects enable `security_sb_forwarded_for_enabled`. Local Supabase cannot enable it, so the per-student limit is verified in staging (T5).
+- S7: Spec §3.6 reauthentication (L24, "sí, activa secure_password_change"): `secure_password_change = true`; a session older than 24 h must enter the emailed reauthentication code to set or change the password.
+- S8: Spec §3.6 timing (L25, "sí, agrega el tiempo mínimo de 500 ms"): the request-code and password sign-in actions answer no sooner than 500 ms.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Commit |
@@ -21,6 +25,9 @@ Branch: `feat/e1-pwa-auth-design` · Delivery: `ask-on-risk`, local work-unit co
 | T4 | S3 S4 | inline | done | c204cec + follow-up (L16) |
 | T5 | S3 | inline | blocked (needs Resend account + DNS) | |
 | T6 | S1 | inline | done | ed93771 + T4 commit |
+| T7 | S6 | inline | todo | |
+| T8 | S7 | inline | todo | |
+| T9 | S8 | inline | done | (this commit) |
 
 - T1: Design system. Brand tokens mapped to shadcn semantic tokens (light only), `next/font` Quicksand + Source Sans 3, shadcn init (Button, Input, Label, Card), logo assets in `public/brand/`, brand home page.
 - T2: PWA shell. `app/manifest.ts`, icons from the logo mark (192, 512, maskable, apple-touch), Serwist via `@serwist/turbopack` (sw, route, provider), `/~offline` page, proxy matcher exclusions, e2e for manifest and service worker.
@@ -55,3 +62,7 @@ Route evidence: tasks are sequential and share `src/app/layout.tsx` and `src/pro
 - L20 (2026-11-25): Review of 59e97a9 (range 3304e1d..59e97a9, lens reliability, lineage review-1189fbdd6628378f): approved and acknowledged. Advisory R3-refresh-400-no-positive-control (e2e/auth.spec.ts:439-458): the 400 is not paired with a control showing the same token renewed (200) before the password change; same gap in the global sign-out test. Pending user decision.
 - L21 (2026-11-25, user: "sí, agrega el control a los dos tests"): Fixed R3-refresh-400-no-positive-control. Helper `renewableRefreshToken` renews the laptop session first (expects 200, keeps the rotated token) and `renewSession` checks it after the action; used by the global sign-out and password-change e2e. Mutation check: without saving the new password the test fails (expected 400, received 200). GREEN: e2e 34/34, typecheck, lint.
 - L22 (2026-11-25): Review of dd7bb3d (lens reliability, lineage review-ec86137e5a96a5d4): approved and acknowledged. Suggestion R3-control-orphans-browser-token (e2e/auth.spec.ts:398-402): the control rotates the refresh token outside the browser, so the laptop page's own cookie token becomes stale; harmless today (the tests never use the laptop page afterwards), noted for future edits.
+- L23 (2026-11-25, user, on spec §3.6 per-IP limit): "sí, vamos con reenviar la IP". Decision: forward the client IP to Supabase with `sb-forwarded-for` (secret-key auth-only client, `security_sb_forwarded_for_enabled`, proxy must set X-Forwarded-For; verify in staging). Not implemented yet.
+- L24 (2026-11-25, user, on spec §3.6 reauthentication): "sí, activa secure_password_change". Decision: enable `secure_password_change`; sessions older than 24 h must enter an emailed reauthentication code (`reauthenticate()` nonce) on `/app/cuenta`. Not implemented yet.
+- L25 (2026-11-25, user, on spec §3.6 timing): "sí, agrega el tiempo mínimo de 500 ms". Decision: the request-code and password sign-in server actions answer no sooner than 500 ms.
+- L26: T9 done. `withMinimumDuration(500, work)` (allSettled, so failures wait too) wraps the request-code and password sign-in use cases in `loginAction`; spec §3.6 timing note, auth README. RED: unit module missing; e2e code request 248 ms, password sign-in 284 ms. GREEN: unit 92/92, e2e 36/36, typecheck, lint. Risk: item 2 (auth).

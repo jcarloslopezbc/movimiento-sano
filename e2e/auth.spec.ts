@@ -127,6 +127,16 @@ test("an email without an account gets the same answer and no email", async ({ p
   expect(await searchMail(email)).toEqual([]);
 });
 
+test("asking for a code takes at least 500 ms, with or without an account", async ({ page }) => {
+  // A fixed minimum hides the time Supabase spends only on existing accounts.
+  await page.goto("/login");
+  await page.getByLabel("Correo electrónico").fill(uniqueEmail("tiempo-codigo"));
+  const started = Date.now();
+  await page.getByRole("button", { name: "Enviar código" }).click();
+  await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
+  expect(Date.now() - started).toBeGreaterThanOrEqual(500);
+});
+
 test("resending right away looks the same with or without an account", async ({ browser }) => {
   const known = uniqueEmail("reenvio-con-cuenta");
   await createStudent(known);
@@ -341,6 +351,18 @@ test("password errors look the same for wrong password, no password and no accou
   expect(await errorFor(withPassword)).toBe(expected);
   expect(await errorFor(withoutPassword)).toBe(expected);
   expect(await errorFor(uniqueEmail("sin-cuenta-clave"))).toBe(expected);
+});
+
+test("a password sign-in answer takes at least 500 ms", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Entrar con contraseña" }).click();
+  await expect(page.getByLabel("Contraseña")).toBeVisible();
+  await page.getByLabel("Correo electrónico").fill(uniqueEmail("tiempo-clave"));
+  await page.getByLabel("Contraseña").fill("una incorrecta 123");
+  const started = Date.now();
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.locator("form").getByRole("alert")).toBeVisible();
+  expect(Date.now() - started).toBeGreaterThanOrEqual(500);
 });
 
 test("a short or mismatched new password is rejected", async ({ page }) => {
