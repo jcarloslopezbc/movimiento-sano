@@ -524,7 +524,7 @@ function runSqlForEmail(sql: string, email: string) {
     );
   } catch (error) {
     throw new Error(
-      `Could not run SQL in the "${DB_CONTAINER}" container. Start local Supabase or set SUPABASE_DB_CONTAINER.`,
+      `SQL failed in the "${DB_CONTAINER}" container (is local Supabase running? set SUPABASE_DB_CONTAINER if it has another name): ${String((error as { stderr?: Buffer }).stderr ?? "").trim()}`,
       { cause: error },
     );
   }

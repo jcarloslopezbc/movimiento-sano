@@ -34,3 +34,19 @@ export function readSupabaseEnv(
     publishableKey: result.data.SUPABASE_PUBLISHABLE_KEY,
   };
 }
+
+// Optional, server-only. A dedicated secret API key used solely by the auth client
+// (src/shared/infrastructure/supabase/server.ts) to forward the student's IP. It bypasses
+// Row Level Security, so data queries never use it.
+export function readSupabaseAuthSecretKey(
+  source: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const value = source.SUPABASE_AUTH_SECRET_KEY;
+  if (!value) return undefined;
+  if (!value.startsWith("sb_secret_")) {
+    throw new Error(
+      "Invalid SUPABASE_AUTH_SECRET_KEY: use a secret API key (sb_secret_...), the only kind Supabase accepts for IP forwarding",
+    );
+  }
+  return value;
+}

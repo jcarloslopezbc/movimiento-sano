@@ -1,4 +1,4 @@
-import { readSupabaseEnv } from "./supabase/env";
+import { readSupabaseAuthSecretKey, readSupabaseEnv } from "./supabase/env";
 
 export type HealthResult = { healthy: true } | { healthy: false; reason: string };
 
@@ -8,6 +8,7 @@ export function checkHealth(
 ): HealthResult {
   try {
     readSupabaseEnv(source);
+    readSupabaseAuthSecretKey(source);
     return { healthy: true };
   } catch (error) {
     return { healthy: false, reason: (error as Error).message };

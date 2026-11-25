@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+
+import { clientIpFrom, supabaseAuthCredentials } from "./auth-credentials";
+
+const PUBLISHABLE = "sb_publishable_test";
+const SECRET = "sb_secret_test";
+
+describe("clientIpFrom", () => {
+  it("takes the address our proxy appended (the last one), not one the browser sent", () => {
+    expect(clientIpFrom("1.2.3.4, 203.0.113.9")).toBe("203.0.113.9");
+    expect(clientIpFrom(" 198.51.100.2 ")).toBe("198.51.100.2");
+  });
+
+  it("accepts IPv6", () => {
+    expect(clientIpFrom("2001:db8::1")).toBe("2001:db8::1");
+  });
+
+  it.each([null, "", "unknown", "999.1.1.1", "203.0.113.9:8080", "1.2.3.4, not-an-ip"])(
+    "ignores a missing or invalid address (%s)",
+    (value) => {
+      expect(clientIpFrom(value)).toBeUndefined();
+    },
+  );
+});
+
+describe("supabaseAuthCredentials", () => {
+  it("forwards the student's IP with the auth secret key", () => {
+    expect(supabaseAuthCredentials(PUBLISHABLE, SECRET, "203.0.113.9")).toEqual({
+      key: SECRET,
+      headers: { "sb-forwarded-for": "203.0.113.9" },
+    });
+  });
+
+  it("keeps the publishable key when no secret key is configured", () => {
+    expect(supabaseAuthCredentials(PUBLISHABLE, undefined, "203.0.113.9")).toEqual({
+      key: PUBLISHABLE,
+      headers: {},
+    });
+  });
+
+  it("keeps the publishable key when there is no valid IP to forward", () => {
+    expect(supabaseAuthCredentials(PUBLISHABLE, SECRET, undefined)).toEqual({
+      key: PUBLISHABLE,
+      headers: {},
+    });
+  });
+});

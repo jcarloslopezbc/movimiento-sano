@@ -2,7 +2,10 @@
 
 import { redirect } from "next/navigation";
 
-import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
+import {
+  createAuthServerSupabase,
+  createServerSupabase,
+} from "@/shared/infrastructure/supabase/server";
 
 import {
   requestLoginCode,
@@ -23,7 +26,7 @@ import {
 } from "./login-state";
 
 async function gateway() {
-  return createSupabaseAuthGateway(await createServerSupabase());
+  return createSupabaseAuthGateway(await createAuthServerSupabase());
 }
 
 const field = (formData: FormData, name: string) => String(formData.get(name) ?? "");

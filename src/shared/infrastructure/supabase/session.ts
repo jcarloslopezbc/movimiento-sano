@@ -4,15 +4,23 @@ import { NextResponse, type NextRequest } from "next/server";
 import { guardRoute } from "@/features/auth/domain/route-guard";
 
 import { internalUrl } from "../internal-url";
-import { readSupabaseEnv } from "./env";
+import { clientIpFrom, supabaseAuthCredentials } from "./auth-credentials";
+import { readSupabaseAuthSecretKey, readSupabaseEnv } from "./env";
 
 // Refreshes the auth session on every matched request (called from src/proxy.ts)
 // and redirects between the login page and the protected /app area.
 export async function updateSession(request: NextRequest) {
   const { url, publishableKey } = readSupabaseEnv();
+  // Session refreshes hit Supabase's per-IP limit too: forward the visitor's IP.
+  const credentials = supabaseAuthCredentials(
+    publishableKey,
+    readSupabaseAuthSecretKey(),
+    clientIpFrom(request.headers.get("x-forwarded-for")),
+  );
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(url, publishableKey, {
+  const supabase = createServerClient(url, credentials.key, {
+    global: { headers: credentials.headers },
     cookies: {
       getAll() {
         return request.cookies.getAll();

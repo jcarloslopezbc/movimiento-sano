@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readSupabaseEnv } from "./env";
+import { readSupabaseAuthSecretKey, readSupabaseEnv } from "./env";
 
 describe("readSupabaseEnv", () => {
   it("returns the Supabase URL and publishable key", () => {
@@ -43,5 +43,24 @@ describe("readSupabaseEnv", () => {
         SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
       }),
     ).toThrow(/SUPABASE_URL/);
+  });
+});
+
+describe("readSupabaseAuthSecretKey", () => {
+  it("is optional", () => {
+    expect(readSupabaseAuthSecretKey({})).toBeUndefined();
+    expect(readSupabaseAuthSecretKey({ SUPABASE_AUTH_SECRET_KEY: "" })).toBeUndefined();
+  });
+
+  it("returns a secret API key", () => {
+    expect(readSupabaseAuthSecretKey({ SUPABASE_AUTH_SECRET_KEY: "sb_secret_abc" })).toBe(
+      "sb_secret_abc",
+    );
+  });
+
+  it("rejects other keys, which Supabase does not accept for IP forwarding", () => {
+    expect(() =>
+      readSupabaseAuthSecretKey({ SUPABASE_AUTH_SECRET_KEY: "sb_publishable_abc" }),
+    ).toThrow(/SUPABASE_AUTH_SECRET_KEY/);
   });
 });
