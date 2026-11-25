@@ -127,14 +127,33 @@ test("an email without an account gets the same answer and no email", async ({ p
   expect(await searchMail(email)).toEqual([]);
 });
 
-test("asking for a code takes at least 500 ms, with or without an account", async ({ page }) => {
+test("asking for a code takes at least 500 ms, with or without an account", async ({
+  browser,
+}) => {
   // A fixed minimum hides the time Supabase spends only on existing accounts.
-  await page.goto("/login");
-  await page.getByLabel("Correo electrónico").fill(uniqueEmail("tiempo-codigo"));
-  const started = Date.now();
-  await page.getByRole("button", { name: "Enviar código" }).click();
-  await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
-  expect(Date.now() - started).toBeGreaterThanOrEqual(500);
+  const withAccount = uniqueEmail("tiempo-codigo-cuenta");
+  await createStudent(withAccount);
+
+  const timeToSend = async (email: string) => {
+    const page = await browser.newPage();
+    await page.goto("/login");
+    await page.getByLabel("Correo electrónico").fill(email);
+    const started = Date.now();
+    await page.getByRole("button", { name: "Enviar código" }).click();
+    await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
+    const sendMs = Date.now() - started;
+    // Resend goes through the same action and must keep the same floor.
+    const resendStarted = Date.now();
+    await page.getByRole("button", { name: "Reenviar código" }).click();
+    await expect(page.getByText(/te enviamos un código nuevo/)).toBeVisible();
+    const resendMs = Date.now() - resendStarted;
+    await page.close();
+    return [sendMs, resendMs];
+  };
+
+  for (const ms of [...(await timeToSend(withAccount)), ...(await timeToSend(uniqueEmail("tiempo-codigo")))]) {
+    expect(ms).toBeGreaterThanOrEqual(500);
+  }
 });
 
 test("resending right away looks the same with or without an account", async ({ browser }) => {
