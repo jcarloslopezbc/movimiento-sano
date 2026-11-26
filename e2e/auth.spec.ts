@@ -638,6 +638,26 @@ test("after 24 hours, changing the password needs the code sent by email", async
   await other.close();
 });
 
+test("a session ended elsewhere asks to sign in again when saving a password", async ({
+  page,
+}) => {
+  const email = uniqueEmail("sesion-borrada");
+  await createStudent(email);
+  await signInWithCode(page, email);
+  await page.goto("/app/cuenta");
+  // The access token is still valid, but its session no longer exists in Supabase.
+  runSqlForEmail(
+    `delete from auth.sessions where user_id = (select id from auth.users where email = :'email');`,
+    email,
+  );
+  await page.getByLabel("Nueva contraseña").fill("clave nueva 2026");
+  await page.getByLabel("Repite la contraseña").fill("clave nueva 2026");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.locator("form").getByRole("alert")).toHaveText(
+    "Tu sesión terminó. Vuelve a entrar para cambiar tu contraseña.",
+  );
+});
+
 test("a recent session changes the password without a code", async ({ page }) => {
   const email = uniqueEmail("sesion-reciente");
   await createStudent(email);

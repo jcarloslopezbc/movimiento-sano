@@ -1,12 +1,15 @@
 import "server-only";
 
-import type { AuthError, SupabaseClient } from "@supabase/supabase-js";
+import { type AuthError, isAuthSessionMissingError, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { AuthGateway, GatewayOutcome } from "../application/ports";
 
 // Error codes observed from Supabase Auth (see docs/technical-spec.md, auth section).
 export function toOutcome(error: AuthError | null): GatewayOutcome {
   if (!error) return "ok";
+  // auth-js turns Supabase's 403 session_not_found (session revoked elsewhere, for example
+  // by a global sign-out) into AuthSessionMissingError, which has no code.
+  if (isAuthSessionMissingError(error)) return "session_expired";
   switch (error.code) {
     // Returned by signInWithOtp when shouldCreateUser is false and the email has no account.
     case "otp_disabled":

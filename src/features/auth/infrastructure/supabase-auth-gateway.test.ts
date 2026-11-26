@@ -1,4 +1,4 @@
-import { AuthApiError } from "@supabase/supabase-js";
+import { AuthApiError, AuthSessionMissingError } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -25,6 +25,10 @@ describe("toOutcome", () => {
   ])("maps %s (%i) to %s", (code, status, expected) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(toOutcome(apiError(code, status))).toBe(expected);
+  });
+
+  it("maps a revoked session to session_expired (auth-js drops the session_not_found code)", () => {
+    expect(toOutcome(new AuthSessionMissingError())).toBe("session_expired");
   });
 
   it("maps no error to ok", () => {
