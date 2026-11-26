@@ -32,7 +32,7 @@ jobs:
       - run: pnpm test
 
   e2e:
-    name: Build and e2e smoke tests
+    name: Build and e2e tests (local Supabase)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -42,9 +42,27 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Auth e2e run against local Supabase (Auth, database, API gateway and Mailpit),
+      # configured by supabase/config.toml. Same CLI version as local development.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.120.0
+      - name: Start local Supabase
+        run: supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Export local Supabase settings for the tests
+        # Local development keys printed by the CLI; they are not secrets.
+        run: |
+          supabase status -o json | jq -r '
+            "SUPABASE_URL=\(.API_URL)",
+            "SUPABASE_PUBLISHABLE_KEY=\(.PUBLISHABLE_KEY)",
+            "SUPABASE_SECRET_KEY=\(.SECRET_KEY)",
+            "MAILPIT_URL=\(.MAILPIT_URL)"' >> "$GITHUB_ENV"
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - name: Supabase Auth logs
+        if: failure()
+        run: docker logs supabase_auth_movimiento-sano --tail 200
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

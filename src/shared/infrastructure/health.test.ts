@@ -18,4 +18,18 @@ describe("checkHealth", () => {
     expect(result.healthy).toBe(false);
     expect(result.healthy === false && result.reason).toMatch(/SUPABASE_URL/);
   });
+
+  it("is unhealthy when the auth secret key is not a secret API key", () => {
+    const result = checkHealth({ ...validEnv, SUPABASE_AUTH_SECRET_KEY: "eyJhbGciOi.legacy" });
+
+    expect(result.healthy).toBe(false);
+    expect(result.healthy === false && result.reason).toMatch(/SUPABASE_AUTH_SECRET_KEY/);
+  });
+
+  it("is healthy with a valid auth secret key, and without one (it is optional)", () => {
+    expect(checkHealth({ ...validEnv, SUPABASE_AUTH_SECRET_KEY: "sb_secret_abc" })).toEqual({
+      healthy: true,
+    });
+    expect(checkHealth(validEnv)).toEqual({ healthy: true });
+  });
 });

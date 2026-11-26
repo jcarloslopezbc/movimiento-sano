@@ -1,0 +1,41 @@
+export type LoginState =
+  | { step: "email"; email?: string; error?: string }
+  | { step: "code"; email: string; error?: string; notice?: string }
+  | { step: "password"; email?: string; error?: string };
+
+export const INITIAL_LOGIN_STATE: LoginState = { step: "email" };
+
+export const LOGIN_MESSAGES = {
+  invalidEmail: "Escribe un correo válido, por ejemplo nombre@correo.com.",
+  invalidCode: "El código no es válido o ya venció. Revisa el último correo o pide uno nuevo.",
+  rateLimited: "Pediste varios códigos seguidos. Espera un minuto y vuelve a intentarlo.",
+  unavailable: "No pudimos conectar con el servidor. Inténtalo de nuevo en unos minutos.",
+  // Same text whether the code was sent, throttled or the email has no account.
+  resent: "Si tu correo tiene una cuenta, te enviamos un código nuevo. Si no llega en un minuto, vuelve a pedirlo.",
+  invalidLink: "El enlace no es válido o ya venció. Pide un código nuevo para entrar.",
+  invalidCredentials:
+    "Correo o contraseña incorrectos. Si nunca creaste una contraseña, entra con un código.",
+} as const;
+
+export type PasswordFormState = {
+  status: "idle" | "updated" | "code_sent" | "error";
+  message?: string;
+  // Shows the verification-code field (session older than 24 h).
+  needsCode?: boolean;
+};
+
+export const PASSWORD_MESSAGES = {
+  updated: "Listo. Ya puedes entrar con tu correo y esta contraseña.",
+  mismatch: "Las contraseñas no coinciden.",
+  tooShort: "Usa al menos 8 caracteres.",
+  // The limit is 72 bytes: accents and emoji count double or more.
+  tooLong: "Usa una contraseña más corta: máximo 72 caracteres, o menos si usa acentos o emojis.",
+  weak: "Esa contraseña es muy fácil de adivinar. Prueba con una frase más larga.",
+  unavailable: "No pudimos guardar tu contraseña. Inténtalo de nuevo en unos minutos.",
+  sessionExpired: "Tu sesión terminó. Vuelve a entrar para cambiar tu contraseña.",
+  codeRequired:
+    "Por seguridad, te enviamos un código a tu correo. Escríbelo para guardar tu contraseña.",
+  codeResent: "Te enviamos un código nuevo.",
+  invalidCode: "El código no es correcto o ya venció. Revisa tu correo o pide otro.",
+  rateLimited: "Pediste varios códigos seguidos. Espera un minuto y vuelve a intentarlo.",
+} as const;

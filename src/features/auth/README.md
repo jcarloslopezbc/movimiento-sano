@@ -1,0 +1,12 @@
+# auth
+
+Email login for students and coaches: one email with a magic link and a 6-digit code.
+
+- `domain/`: input parsing (`parseEmail`, `parseLoginCode`, `parseNewPassword`), `safeNextPath` (same-site redirects only) and `guardRoute` (who may open `/app` and `/login`).
+- `application/`: use cases over the `AuthGateway` port. Unknown emails get the same answer as known ones, and no sooner than 500 ms (`withMinimumDuration`), so response time does not reveal accounts either.
+- `infrastructure/`: Supabase adapter, built on `createAuthServerSupabase` (forwards the student's IP when `SUPABASE_AUTH_SECRET_KEY` is set). `signInWithOtp` never creates users (`shouldCreateUser: false`).
+- `ui/`: server actions and the two-step login form.
+
+Routes: `src/app/login` (code or password), `src/app/auth/confirm` (email link), `src/app/app` (protected), `src/app/app/cuenta` (optional password; sessions older than 24 h confirm it with an emailed code). The proxy calls `guardRoute` in `src/shared/infrastructure/supabase/session.ts`.
+
+See `docs/technical-spec.md` §3.6.

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:24px;background:#fff8f5;font-family:Arial,Helvetica,sans-serif;color:#1b1530;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:24px;">
+      <tr>
+        <td style="padding:32px 28px;text-align:center;">
+          <p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#d4003a;">Movimiento Sano</p>
+          <h1 style="margin:0 0 16px;font-size:24px;">Tu acceso a la Guía Anual</h1>
+          <p style="margin:0 0 24px;font-size:16px;line-height:1.5;color:#4a4560;">Toca el botón para entrar. Si estás en la app instalada, escribe este código:</p>
+          <p style="margin:0 0 24px;font-size:32px;font-weight:bold;letter-spacing:8px;color:#1b1530;">{{ .Token }}</p>
+          <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email" style="display:inline-block;padding:14px 32px;border-radius:999px;background:#e6003d;color:#ffffff;font-weight:bold;font-size:16px;text-decoration:none;">Entrar a Movimiento Sano</a>
+          <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#4a4560;">El enlace y el código vencen en 1 hora. Si no pediste este correo, puedes ignorarlo.</p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

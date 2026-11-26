@@ -1,26 +1,121 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+/* Light theme only: shadcn's dark: classes apply under a .dark ancestor (never set),
+   not under the phone's prefers-color-scheme. */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Movimiento Sano design tokens.
+ * Source: lauravizcaya.com :root variables and the Movimiento Sano logos.
+ * Brand red #ff0a45 fails WCAG AA for white text (3.9:1), so filled buttons use
+ * #e6003d (4.74:1) and red text uses the site's own hover red #d4003a (5.18:1).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Raw brand palette */
+  --brand: #ff0a45;
+  --brand-strong: #e6003d;
+  --brand-dark: #d4003a;
+  --brand-soft: #ffe3ea;
+  --brand-night: #0a0619;
+  --cream: #fff8f5;
+  --ink: #1b1530;
+  --ink-soft: #4a4560;
+  --line: #f1e4e0;
+  --rainbow: linear-gradient(90deg, #3b82f6, #22c55e, #facc15, #fb923c, #ff0a45, #a855f7);
+
+  /* shadcn semantic tokens */
+  --radius: 0.875rem; /* 14px, cards and inputs */
+  --background: var(--cream);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--brand-strong);
+  --primary-hover: var(--brand-dark);
+  --primary-foreground: #ffffff;
+  --secondary: var(--brand-soft);
+  --secondary-foreground: var(--brand-dark);
+  --muted: #f8ede9;
+  --muted-foreground: var(--ink-soft);
+  --accent: var(--brand-soft);
+  --accent-foreground: var(--brand-dark);
+  --destructive: #b42318;
+  --border: var(--line);
+  --input: #e4d3ce;
+  --ring: var(--brand);
+
+  --elevation-card: 0 4px 20px #1b15300f;
+  --elevation-raised: 0 20px 50px #1b153024;
+  --elevation-brand: 0 8px 24px #ff0a454d;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-night: var(--brand-night);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.72); /* 24px, large cards */
+
+  --shadow-card: var(--elevation-card);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-brand: var(--elevation-brand);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold tracking-[-0.02em] text-balance;
+    line-height: 1.1;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility eyebrow {
+  @apply font-display text-xs font-bold tracking-[0.06em] text-brand-dark uppercase;
+}
+
+@utility rainbow-bar {
+  background: var(--rainbow);
+  border-radius: 9999px;
 }

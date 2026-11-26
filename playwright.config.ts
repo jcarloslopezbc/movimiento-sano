@@ -29,6 +29,10 @@ export default defineConfig({
           SUPABASE_URL: process.env.SUPABASE_URL ?? "http://127.0.0.1:54321",
           SUPABASE_PUBLISHABLE_KEY:
             process.env.SUPABASE_PUBLISHABLE_KEY ?? "e2e-placeholder-key",
+          // Auth e2e also run the IP-forwarding path (local Supabase ignores the header).
+          ...(process.env.SUPABASE_SECRET_KEY
+            ? { SUPABASE_AUTH_SECRET_KEY: process.env.SUPABASE_SECRET_KEY }
+            : {}),
         },
       },
 });

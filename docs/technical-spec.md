@@ -141,6 +141,37 @@ Required before production:
 - Disaster recovery runbook: recreate the app on a new VPS from GHCR image + env vars (target < 1 h). The app is stateless; data lives in Supabase Cloud.
 - Recommended for the existing workloads (out of scope but same server): configure an S3 destination (Cloudflare R2 / Backblaze B2) for the CRM and Umami databases; consider disabling Supabase `analytics` and `vector` services on the CRM instance if unused, to reduce baseline CPU.
 
+### 3.6 Design system, PWA shell and login (E1)
+
+Design system (`src/app/globals.css`, `src/shared/ui/primitives/`):
+
+- Tokens come from lauravizcaya.com and the Movimiento Sano logos: cream background `#fff8f5`, ink `#1b1530`, brand red `#ff0a45`, soft red `#ffe3ea`, radius 14/24 px, soft shadows. Fonts: Quicksand (headings, buttons) and Source Sans 3 (body), via `next/font`.
+- Accessibility: white text on `#ff0a45` is 3.9:1 (fails WCAG AA), so filled buttons use `#e6003d` (4.74:1) and red text uses `#d4003a`. `#ff0a45` stays for the logo, focus ring and decoration.
+- shadcn/ui (style `base-nova`, Base UI primitives) with components under `@/shared/ui/primitives`. Light theme only: `dark:` classes apply only under a `.dark` ancestor, never from the phone's dark mode.
+
+PWA shell:
+
+- `src/app/manifest.ts` (es-MX, standalone, cream theme) and icons in `public/icons/` generated from the logo mark (192, 512, maskable 512, apple-touch 180).
+- Service worker source `src/app/sw.ts` (Serwist). `pnpm build` runs `scripts/build-sw.ts` after `next build` and writes `public/sw.js` (generated, not committed). The Serwist route-handler integration was dropped because its prerender was intermittent.
+- `/sw.js` is served with `Cache-Control: no-cache, no-store, must-revalidate` and `Content-Security-Policy: script-src 'self'`.
+- Caching: precache of the app shell, `/~offline` fallback for documents, Serwist `defaultCache` for public assets. Private paths (`/app`, `/login`, `/auth/*`) and other origins (Supabase API) are network-only, so a shared phone never shows another student's data from cache.
+
+Login (`src/features/auth`):
+
+- No public sign-up: accounts are created on purchase (§5.1) or by the coach. `signInWithOtp` runs with `shouldCreateUser: false`, and the form answers the same for unknown emails (no account enumeration).
+- One email carries a magic link and a 6-digit code (template `supabase/templates/magic_link.html`). The link goes to `/auth/confirm?token_hash=…&type=email`. The code is typed on `/login`; this covers installed iOS apps (which do not share Safari's session) and email scanners that consume links.
+- Optional password: a signed-in student can create or change it at `/app/cuenta` (8 characters minimum, counted as characters; spaces inside count, leading and trailing blanks do not; 72 bytes maximum, bcrypt's limit). Supabase enforces the same minimum (`minimum_password_length = 8`). `/login` offers "Entrar con contraseña". A wrong password, an account without a password and an unknown email all get the same message. Every password change emails the student a notice (`supabase/templates/password_changed_notification.html`) and ends their other sessions (Supabase default).
+- Sign-out is global (revokes the student's sessions on every device); if that API call fails, it falls back to clearing this device's cookies.
+- No enumeration: resending a code right away shows the same text whether or not the email has an account (Supabase only throttles existing accounts). Public sign-up is off (`[auth] enable_signup = false`); `[auth.email] enable_signup` must stay true, since false disables email login entirely.
+- `/app/**` requires a session; the proxy (`src/proxy.ts`) redirects to `/login?next=…`. `next` accepts only same-site paths: it is parsed like a browser would (tab, CR and LF removed, `\` read as `/`) and must keep the app's origin.
+- Error codes from Supabase Auth: unknown email → `otp_disabled` (422); wrong or expired code/link → `otp_expired` (403); wrong password, no password or unknown email on password sign-in → `invalid_credentials` (400); public sign-up → `signup_disabled` (422); rate limits → `over_email_send_rate_limit` / `over_request_rate_limit` (429).
+- Hosted projects (T5): disable public sign-up in Authentication settings, keep the email provider on, set the minimum password length to 8, enable "Secure password change" with the reauthentication template, enable IP forwarding (`security_sb_forwarded_for_enabled`) and give the app a dedicated secret key as `SUPABASE_AUTH_SECRET_KEY`, enable the password-changed notification with the same template, and consider leaked-password protection.
+- Reauthentication (`secure_password_change = true`): a session older than 24 h must enter the code Supabase emails (`reauthenticate()`, template `supabase/templates/reauthentication.html`) to create or change the password; `/app/cuenta` keeps the typed passwords, accepts the code and offers "Enviar otro código" (one per minute). Recent sessions change it directly.
+- Timing: Supabase answers faster for emails without an account (about 9 ms vs 66 ms for password sign-in), so asking for a code and password sign-in answer no sooner than 500 ms (`withMinimumDuration`). Supabase calls slower than that still differ.
+- Per-IP limits: Auth calls go through the app server, so Supabase would count every student as the server's IP. With `SUPABASE_AUTH_SECRET_KEY` (a dedicated secret API key) the auth client (`createAuthServerSupabase`: login, codes, password, `/auth/confirm`) and the proxy's session refresh send the student's IP in `sb-forwarded-for`, and the hosted project must enable `security_sb_forwarded_for_enabled`. The IP is the last `X-Forwarded-For` entry, the one our reverse proxy (Traefik) appends; Next only sets that header when it is missing. If a CDN is ever put in front, read its client-IP header instead. Data queries never use this key (it bypasses RLS). A malformed key falls back to the publishable key (no forwarding) and makes `/api/health` unhealthy; a revoked key makes Auth calls fail, so rotate it by creating the new key first, or unset the variable to return to the publishable key. Local Supabase cannot enable forwarding (it ignores the header); the per-student limit is verified in staging (T5).
+- Hosted projects need custom SMTP before real users: the built-in sender allows 2 emails per hour and only team addresses. Staging/production: Resend SMTP, the same template, Site URL = the app URL, and `/auth/confirm` in the redirect allow list.
+- Local testing: `supabase start`, then e2e with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` and `MAILPIT_URL` from `supabase status -o env`. The reauthentication test ages sessions through `docker exec` on the database container (`SUPABASE_DB_CONTAINER`, default `supabase_db_movimiento-sano`). Without `SUPABASE_SECRET_KEY` the auth e2e tests are skipped. CI runs them: the e2e job installs the Supabase CLI (same version as local), runs `supabase start` without unused services and exports the same variables from `supabase status -o json`.
+
 ## 4. Data model
 
 Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tables are coach-editable; log tables are student-owned.
