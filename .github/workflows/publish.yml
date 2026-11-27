@@ -44,9 +44,36 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  migrate-staging:
+    name: Apply migrations to staging (Supabase)
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Session pooler connection string of the staging project, copied from the dashboard
+      # (Connect → Session pooler; IPv4, since runners cannot reach the IPv6-only direct host),
+      # with the database password filled in.
+      STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check configuration
+        run: |
+          if [ -z "$STAGING_DB_URL" ]; then
+            echo "::error::Missing configuration: STAGING_DB_URL"
+            exit 1
+          fi
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.120.0
+      # Applies only the migrations staging has not recorded yet; schema changes never go through Studio.
+      - name: Push migrations
+        run: supabase db push --db-url "$STAGING_DB_URL"
+
   deploy-staging:
     name: Deploy to staging (Coolify)
-    needs: publish
+    # The new image may rely on the new schema, so migrations go first.
+    needs: [publish, migrate-staging]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
