@@ -72,6 +72,12 @@ describe("requireStaff", () => {
     expect(await redirectTarget()).toBe("/login");
   });
 
+  it("sends a visitor without a session (no claims, no error) to login", async () => {
+    getClaims.mockResolvedValue({ data: null, error: null });
+
+    expect(await redirectTarget()).toBe("/login");
+  });
+
   it("fails loudly when the profile cannot be read, instead of letting anyone in", async () => {
     signedIn();
     maybeSingle.mockResolvedValue({ data: null, error: { message: "connection refused" } });
