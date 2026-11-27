@@ -15,8 +15,8 @@ Branch: `feat/e1-roles` · Delivery: `ask-on-risk`, local work-unit commits, pus
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1 S2 S3 | inline | done (L3) | see L3 |
-| T2 | S2 S4 | inline | pending | |
+| T1 | S1 S2 S3 | inline | done (L3-L4) | 83ed08e, 5f3254b |
+| T2 | S2 S4 | inline | done (L5) | see L5 |
 | T3 | S5 | inline | pending | |
 | T4 | S1-S5 | inline | pending | |
 
@@ -33,3 +33,4 @@ Route evidence: sequential tasks sharing the schema; no parallel units, no write
 - L2 (2026-11-26, user, on where the role is read): "Tabla profiles (Recommended)" — RLS and app read `profiles` via a security definer helper; immediate role changes; no JWT hook.
 - L3: T1 done. Migration `profiles_and_roles`: `app_role` enum, `profiles` (FK auth.users on delete cascade, display name ≤ 80, IANA time zone checked by trigger, default America/Mexico_City), `handle_new_user` trigger (display name from sign-up metadata), backfill of existing users, `has_role()` and admin-only `set_role()` (security definer, empty search_path), RLS + column grants (no anon access; students read own row and update only display_name/timezone; coach/admin read all). RED: `supabase test db` planned 20, ran 0 (no table). GREEN: pgTAP 20/20, unit 128/128, e2e 39/39 (users created through the admin API get a profile), typecheck, lint; local check: 465 auth users, 465 profiles. CI runs `supabase test db` after `supabase start`. Risk: items 1-2 (schema, permissions).
 - L4: Review of 83ed08e (lenses risk/reliability, lineage review-05d781c0a9a833b0) approved and acknowledged. Fixed R3-display-name-length-blocks-user-creation (WARNING: a sign-up display name over 80 characters would make the profile insert fail inside the auth.users trigger and block creating the user): `handle_new_user` truncates to 80. Added tests from R3 suggestions: 80/81-character boundary, `set_role` on an unknown user (P0002). Left: R3-timezone-trigger-cost (pg_timezone_names read per insert/timezone update; negligible at this volume). RED not observed for the truncation (fixed before running; the reviewer's scenario is now a test). GREEN: pgTAP 24/24 after `supabase db reset` (migration unpublished, edited in place).
+- L5: T2 done. Feature `profiles` (domain `Role`/`parseRole`/`isStaff`, `readOwnRole`, `requireStaff()`), `/admin` placeholder "Panel de coach", `guardRoute` protects `/admin` too (session only; Next 16 auth guide: no database checks in the proxy, check near the data). The role check runs inside `Suspense` (cacheComponents refuses runtime data outside it): a top-level await failed the build, and content outside the boundary would reach students. RED: unit (2 guard cases, role module missing), e2e 3/3 failing (anon, student and coach all reached /admin). GREEN: unit 143/143, e2e 42/42 (student → /app and the response has no panel text; coach sees the panel and loses it right after the role changes back, without signing in again), typecheck, lint. Docs: features/profiles README, auth README. Risk: item 2 (authorization).

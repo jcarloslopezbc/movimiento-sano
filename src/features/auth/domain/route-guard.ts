@@ -1,10 +1,14 @@
 import { safeNextPath } from "./credentials";
 
 export const LOGIN_PATH = "/login";
-const PROTECTED_PREFIX = "/app";
+// Areas that need a session. The admin area also needs a staff role, checked by its pages
+// (src/features/profiles/ui/require-staff.ts), since the role lives in the database.
+const PROTECTED_PREFIXES = ["/app", "/admin"];
 
 function isProtected(pathname: string): boolean {
-  return pathname === PROTECTED_PREFIX || pathname.startsWith(`${PROTECTED_PREFIX}/`);
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 }
 
 // Returns where to redirect, or null to let the request through.

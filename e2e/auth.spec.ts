@@ -537,6 +537,52 @@ test("changing the password ends the session on other devices", async ({ browser
   await laptop.close();
 });
 
+test("a signed-out visitor of the admin area is sent to login", async ({ page }) => {
+  await page.goto("/admin");
+
+  await expect(page).toHaveURL("/login?next=%2Fadmin");
+});
+
+test("a new account is a student and cannot open the admin area", async ({ page }) => {
+  const email = uniqueEmail("rol-alumna");
+  await createStudent(email);
+  await signInWithCode(page, email);
+
+  await page.goto("/admin");
+
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Tu Guía Anual" })).toBeVisible();
+
+  // The staff panel is never sent to a student, not even before the redirect.
+  const body = await (await page.request.get("/admin", { maxRedirects: 0 })).text();
+  expect(body).not.toContain("Pronto podrás administrar");
+});
+
+test("a coach opens the admin area, and loses it as soon as the role is removed", async ({ page }) => {
+  const email = uniqueEmail("rol-coach");
+  await createStudent(email);
+  runSqlForEmail(
+    `update public.profiles set role = 'coach'
+      where user_id = (select id from auth.users where email = :'email');`,
+    email,
+  );
+  await signInWithCode(page, email);
+
+  await page.goto("/admin");
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("heading", { level: 1, name: "Panel de coach" })).toBeVisible();
+  await expect(page.getByText(`Entraste como ${email} (coach).`)).toBeVisible();
+
+  // The role is read from profiles on every request: no new sign-in needed.
+  runSqlForEmail(
+    `update public.profiles set role = 'student'
+      where user_id = (select id from auth.users where email = :'email');`,
+    email,
+  );
+  await page.goto("/admin");
+  await expect(page).toHaveURL("/app");
+});
+
 // Runs SQL on the local database as postgres. The email travels as a psql variable
 // (`:'email'`), never inside the SQL text.
 function runSqlForEmail(sql: string, email: string) {
