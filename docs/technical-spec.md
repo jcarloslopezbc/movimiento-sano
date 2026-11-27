@@ -120,7 +120,7 @@ Rules:
 CI/CD pipeline (GitHub Actions):
 
 1. On PR: typecheck, lint, unit, integration against local Supabase, Playwright e2e.
-2. On merge to `main` (`.github/workflows/publish.yml`): build the multi-stage `Dockerfile` and push `ghcr.io/<owner>/movimiento-sano:main` and `:sha-<short>` to GHCR. Then job `deploy-staging` calls the Coolify API (`POST /api/v1/deploy?uuid=…`), waits for the deployment to finish and checks `$STAGING_URL/api/health`. Configuration: repository variables `COOLIFY_URL`, `COOLIFY_STAGING_APP_UUID`, `STAGING_URL` and secret `COOLIFY_TOKEN` (Coolify API token with `read` + `deploy` permissions: `deploy` alone returns 403 when polling the deployment status; ideally scoped to the staging app). Pending: apply migrations to staging. The VPS needs a `docker login ghcr.io` with a read-only token because the package is private.
+2. On merge to `main` (`.github/workflows/publish.yml`): build the multi-stage `Dockerfile` and push `ghcr.io/<owner>/movimiento-sano:main` and `:sha-<short>` to GHCR. Then job `migrate-staging` runs `supabase db push --db-url "$STAGING_DB_URL"` (repository secret: the staging session pooler connection string from the dashboard, Connect → Session pooler, with the database password), and only after it job `deploy-staging` calls the Coolify API (`POST /api/v1/deploy?uuid=…`), waits for the deployment to finish and checks `$STAGING_URL/api/health`. Configuration: repository variables `COOLIFY_URL`, `COOLIFY_STAGING_APP_UUID`, `STAGING_URL` and secret `COOLIFY_TOKEN` (Coolify API token with `read` + `deploy` permissions: `deploy` alone returns 403 when polling the deployment status; ideally scoped to the staging app). The VPS needs a `docker login ghcr.io` with a read-only token because the package is private.
 3. On release tag: promote the same image digest to production, apply migrations to production, trigger the Coolify production webhook.
 4. Never build on the VPS: 2 vCPU with ~35% baseline load from other workloads (measured 2026-11-17..24).
 
@@ -218,6 +218,9 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 - Log tables: students `select/insert/update` where `user_id = auth.uid()`; coach `select` all.
 - `payments`, `alerts`: coach/admin only (student sees own enrollment status via a view).
 - RLS tests are mandatory in CI (pgTAP or Supabase test helpers).
+- Roles (`supabase/migrations/*_profiles_and_roles.sql`): every auth user gets a `profiles` row (trigger on `auth.users`, role `student`, display name from sign-up metadata cut to 80 characters, time zone `America/Mexico_City`). Policies read the role with `has_role(role)` (security definer, reads `profiles`), so a role change applies on the next request; there is no role claim in the JWT. Users read their own profile and update only `display_name` and `timezone` (column grants); coach and admin read every profile; only an admin changes roles, with `set_role(user_id, role)`. No anonymous access. Tests: `supabase/tests/*.test.sql`, run by `supabase test db` in CI.
+- First admin of a project: `set_role` needs an admin, so the first one is set once as `postgres` (SQL editor or `psql`): `update public.profiles set role = 'admin' where user_id = (select id from auth.users where email = '…');`. Later role changes go through `set_role`.
+- App: `/admin` needs a session (proxy) and a staff role, checked in each page with `requireStaff()` (`src/features/profiles`), inside `Suspense`, so students are redirected to `/app` without receiving the panel.
 
 ## 5. Key flows
 
