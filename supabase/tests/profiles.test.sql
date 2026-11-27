@@ -1,7 +1,7 @@
 -- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(30);
 
 -- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -75,6 +75,15 @@ select throws_ok(
 select throws_ok(
   $$delete from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'$$,
   '42501', null, 'a student cannot delete profiles');
+select throws_ok(
+  $$update public.profiles set user_id = '00000000-0000-0000-0000-00000000000b' where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '42501', null, 'a student cannot move their profile to another user');
+select throws_ok(
+  $$insert into public.profiles (user_id, role) values ('00000000-0000-0000-0000-00000000000a', 'admin')
+    on conflict (user_id) do update set role = 'admin'$$,
+  '42501', null, 'a student cannot upsert an admin role');
+select throws_ok('select public.handle_new_user()', '42501', null, 'the profile trigger function is not callable');
+select throws_ok('select public.profiles_check_timezone()', '42501', null, 'the time zone trigger function is not callable');
 reset role;
 select is(
   (select display_name || ' ' || timezone from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
@@ -87,10 +96,15 @@ select is(
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "role": "authenticated"}';
 select ok((select count(*)::int from public.profiles) >= 4, 'a coach sees every profile');
+update public.profiles set display_name = 'Coach edit'
+  where user_id = '00000000-0000-0000-0000-00000000000b';
 select throws_ok(
   $$update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-00000000000a'$$,
   '42501', null, 'a coach cannot change roles');
 reset role;
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000b'),
+  'Bea', 'a coach cannot edit a student''s profile');
 
 -- S2: only an admin changes roles, through set_role.
 set local role authenticated;
