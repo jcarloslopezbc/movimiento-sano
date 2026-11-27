@@ -23,7 +23,7 @@ Branch: `feat/e1-pwa-auth-design` · Delivery: `ask-on-risk`, local work-unit co
 | T2 | S1 S2 S5 | inline | done | cac2169 + fix (L10) |
 | T3 | S1 S3 S4 S5 | inline | done | ed93771, bc3762e, b8394bc |
 | T4 | S3 S4 | inline | done | c204cec + follow-up (L16) |
-| T5 | S3 | inline | blocked (needs Resend account + DNS) | |
+| T5 | S3 S6 | inline | in progress (L43-L44) | |
 | T6 | S1 | inline | done | ed93771 + T4 commit |
 | T7 | S6 | inline | done | f578d84 |
 | T8 | S7 | inline | done | c9d3b1e |
@@ -82,3 +82,5 @@ Route evidence: tasks are sequential and share `src/app/layout.tsx` and `src/pro
 - L40: Review of baee522 (lenses risk/resilience, lineage review-019e362dd678f790) approved and acknowledged; two suggestions (R1-001 ci.yml:47, R4-001 export step), no change. The decisive check for this item-5 change is the first GitHub Actions run, which needs a push (user decision); no separate verifier run, since it could only repeat the local simulation (L39).
 - L41 (2026-11-25, user: "haz push de la rama y abre el PR"; strategy answer: "Un solo PR"): delivery as one PR to main with `size:exception` (~3.4k authored lines; slices by commit: design ~415, PWA ~317, email login ~1,170, password ~750, hardening + CI ~900).
 - L42: PR #7 opened (single PR, size:exception). First CI run (45752350166): typecheck/lint/unit pass, Docker pass, e2e with local Supabase pass — 39 passed, none skipped (auth e2e now run in CI). Next: merge is the user's decision; then T5 (Resend + DNS + hosted Supabase settings, IP forwarding check behind Traefik).
+- L43 (2026-11-26, user: "cámbiate a main y empecemos con T5 ya esta el plgin de resend cofigurado"; domain answer: "mail.lauravizcaya.com"): Resend domain `mail.lauravizcaya.com` (us-east-1, open/click tracking off) created; the user added the DNS records on the Google nameservers; Resend reports all four verified. Sending-only API key `supabase-auth-smtp-staging` scoped to that domain (kept by the user, not stored in the repo).
+- L44 (user: "si", to using the logged-in Supabase CLI on movimiento-sano-staging): staging auth settings now live in `supabase/config.toml` under `[remotes.staging]` (Site URL, `/auth/confirm` redirect, Resend SMTP via `env(RESEND_SMTP_KEY)`, 30 emails/h, `max_frequency` 60 s; pooler and vector storage pinned to the hosted values so a push only touches Auth). `supabase config diff` reviewed; the user ran `supabase config push --project-ref whlwseelcddbssdxicde --yes`: 25 auth properties pushed (sign-up off, OTP 8 → 6 digits, minimum password 8, secure password change, password-changed notice, three templates, SMTP, MFA TOTP off, confirmations off). Pending: IP forwarding (Authentication → Rate Limits, not managed by config push), dedicated secret key as `SUPABASE_AUTH_SECRET_KEY` in Coolify, live login check and X-Forwarded-For check behind Traefik.
