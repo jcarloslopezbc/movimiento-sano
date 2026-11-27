@@ -71,7 +71,8 @@ insert into public.profiles (user_id)
 select id from auth.users
 on conflict (user_id) do nothing;
 
--- Only an admin changes roles.
+-- Only an admin changes roles, and the project always keeps at least one admin
+-- (otherwise the next admin can only be set with SQL as postgres).
 create function public.set_role(target uuid, new_role public.app_role)
 returns void
 language plpgsql
@@ -81,6 +82,14 @@ as $$
 begin
   if not public.has_role('admin') then
     raise exception 'only an admin can change roles' using errcode = 'insufficient_privilege';
+  end if;
+  if new_role <> 'admin' then
+    -- Lock the admin rows so two admins stepping down at once cannot both pass the check.
+    perform 1 from public.profiles where role = 'admin' for update;
+    if exists (select 1 from public.profiles where user_id = target and role = 'admin')
+       and (select count(*) from public.profiles where role = 'admin') = 1 then
+      raise exception 'the last admin cannot lose the admin role';
+    end if;
   end if;
   update public.profiles set role = new_role where user_id = target;
   if not found then

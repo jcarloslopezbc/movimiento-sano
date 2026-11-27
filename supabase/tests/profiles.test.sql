@@ -1,7 +1,7 @@
 -- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(33);
 
 -- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -119,6 +119,22 @@ select lives_ok(
 select throws_ok(
   $$select public.set_role('00000000-0000-0000-0000-0000000000ff', 'coach')$$,
   'P0002', null, 'set_role reports an unknown user');
+select throws_ok(
+  $$select public.set_role('00000000-0000-0000-0000-0000000000ad', 'student')$$,
+  'P0001', 'the last admin cannot lose the admin role', 'the last admin cannot demote themselves');
+reset role;
+update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-0000000000e1';
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000ad", "role": "authenticated"}';
+select lives_ok(
+  $$select public.set_role('00000000-0000-0000-0000-0000000000ad', 'coach')$$,
+  'an admin can step down while another admin remains');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000e1", "role": "authenticated"}';
+select throws_ok(
+  $$select public.set_role('00000000-0000-0000-0000-0000000000e1', 'student')$$,
+  'P0001', 'the last admin cannot lose the admin role', 'the remaining admin is now the last one');
 reset role;
 select is(
   (select role::text from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
