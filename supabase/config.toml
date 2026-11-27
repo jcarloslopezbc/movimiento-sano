@@ -437,6 +437,7 @@ site_url = "https://staging.lauravizcaya.com"
 additional_redirect_urls = ["https://staging.lauravizcaya.com/auth/confirm"]
 
 [remotes.staging.auth.rate_limit]
+# Supabase's default once custom SMTP is on; far above staging's login volume and Resend's free quota (100/day).
 email_sent = 30
 
 [remotes.staging.auth.email]
@@ -451,7 +452,8 @@ pass = "env(RESEND_SMTP_KEY)"
 admin_email = "no-reply@mail.lauravizcaya.com"
 sender_name = "Movimiento Sano"
 
-# Keep the hosted defaults for settings unrelated to auth (Free plan pooler sizing, no vector buckets).
+# Keep the hosted values for settings unrelated to auth (Free plan pooler sizing, no vector buckets).
+# These copy the current Free plan values: update them if the project changes plan, or a push resets them.
 [remotes.staging.db.pooler]
 default_pool_size = 15
 max_client_conn = 200
