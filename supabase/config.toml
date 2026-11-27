@@ -425,3 +425,38 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# Hosted staging project (docs/technical-spec.md §3.6). Values here override the local ones above
+# when running `supabase config push --project-ref whlwseelcddbssdxicde`.
+# Needs RESEND_SMTP_KEY (Resend sending-only key scoped to mail.lauravizcaya.com) in the environment.
+[remotes.staging]
+project_id = "whlwseelcddbssdxicde"
+
+[remotes.staging.auth]
+site_url = "https://staging.lauravizcaya.com"
+additional_redirect_urls = ["https://staging.lauravizcaya.com/auth/confirm"]
+
+[remotes.staging.auth.rate_limit]
+# Supabase's default once custom SMTP is on; far above staging's login volume and Resend's free quota (100/day).
+email_sent = 30
+
+[remotes.staging.auth.email]
+max_frequency = "60s"
+
+[remotes.staging.auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_SMTP_KEY)"
+admin_email = "no-reply@mail.lauravizcaya.com"
+sender_name = "Movimiento Sano"
+
+# Keep the hosted values for settings unrelated to auth (Free plan pooler sizing, no vector buckets).
+# These copy the current Free plan values: update them if the project changes plan, or a push resets them.
+[remotes.staging.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.staging.storage.vector]
+enabled = false
