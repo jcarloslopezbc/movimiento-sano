@@ -1,0 +1,96 @@
+-- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(20);
+
+-- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'student-a@test.local', '{}'),
+  ('00000000-0000-0000-0000-00000000000b', 'student-b@test.local', '{"display_name": "Bea"}'),
+  ('00000000-0000-0000-0000-00000000000c', 'coach@test.local', '{}'),
+  ('00000000-0000-0000-0000-0000000000ad', 'admin@test.local', '{}');
+update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-00000000000c';
+update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-0000000000ad';
+
+-- S1: every auth user gets a profile, student by default, Mexico City time zone.
+select is(
+  (select count(*)::int from public.profiles where user_id in (
+    '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b',
+    '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000ad')),
+  4, 'each new auth user gets a profile');
+select is(
+  (select role::text from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  'student', 'new profiles are students');
+select is(
+  (select timezone from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  'America/Mexico_City', 'time zone defaults to Mexico City');
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000b'),
+  'Bea', 'display name is taken from the sign-up metadata');
+select throws_ok(
+  $$update public.profiles set role = 'owner' where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '22P02', null, 'role only accepts student, coach or admin');
+select throws_ok(
+  $$update public.profiles set timezone = 'Mars/Olympus' where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '23514', null, 'time zone must be a known IANA name');
+
+-- Anonymous visitors see nothing.
+set local role anon;
+select throws_ok('select count(*) from public.profiles', '42501', null, 'anon cannot read profiles');
+reset role;
+
+-- S2: a student reads only their own profile.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated"}';
+select is((select count(*)::int from public.profiles), 1, 'a student sees only their own profile');
+select ok(public.has_role('student'), 'has_role reports the caller''s role');
+select ok(not public.has_role('coach'), 'a student is not staff');
+
+-- S2: a student changes display name and time zone, never the role.
+update public.profiles set display_name = 'Ana', timezone = 'America/Tijuana'
+  where user_id = '00000000-0000-0000-0000-00000000000a';
+select throws_ok(
+  $$update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '42501', null, 'a student cannot change their own role');
+update public.profiles set display_name = 'Hacked'
+  where user_id = '00000000-0000-0000-0000-00000000000b';
+select throws_ok(
+  $$insert into public.profiles (user_id) values ('00000000-0000-0000-0000-0000000000ff')$$,
+  '42501', null, 'a student cannot create profiles');
+select throws_ok(
+  $$delete from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '42501', null, 'a student cannot delete profiles');
+reset role;
+select is(
+  (select display_name || ' ' || timezone from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  'Ana America/Tijuana', 'a student updates their own display name and time zone');
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000b'),
+  'Bea', 'a student cannot update another student''s profile');
+
+-- S2: coach reads every profile but cannot change roles.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "role": "authenticated"}';
+select ok((select count(*)::int from public.profiles) >= 4, 'a coach sees every profile');
+select throws_ok(
+  $$update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '42501', null, 'a coach cannot change roles');
+reset role;
+
+-- S2: only an admin changes roles, through set_role.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "role": "authenticated"}';
+select throws_ok(
+  $$select public.set_role('00000000-0000-0000-0000-00000000000a', 'coach')$$,
+  '42501', null, 'set_role refuses non-admins');
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000ad", "role": "authenticated"}';
+select lives_ok(
+  $$select public.set_role('00000000-0000-0000-0000-00000000000a', 'coach')$$,
+  'an admin changes a role with set_role');
+reset role;
+select is(
+  (select role::text from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  'coach', 'the role change applies immediately');
+
+select * from finish();
+rollback;

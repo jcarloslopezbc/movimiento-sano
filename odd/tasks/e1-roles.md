@@ -1,0 +1,34 @@
+# E1 step 3: roles
+
+Objective: close E1 Foundation ("Repo, CI, Supabase project, auth, roles, design system, PWA shell", spec §11) with the `profiles` table, its roles, RLS and the CI step that applies migrations to staging.
+Branch: `feat/e1-roles` · Delivery: `ask-on-risk`, local work-unit commits, push/PR on request · Test runner: pgTAP (`supabase test db`), Vitest (unit), Playwright (e2e) against local Supabase.
+
+## Specs
+
+- S1: Spec §4.2: "`profiles` | `user_id` (auth.users), `role` (`student`, `coach`, `admin`), `display_name`, `timezone`". Every auth user gets a profile (role `student` by default; accounts are created by an admin or on purchase, sign-up is off). Assumption: `timezone` defaults to `America/Mexico_City`.
+- S2: Role source (L2, user: "Tabla profiles"): RLS and the app read the role from `profiles` through a `security definer` SQL helper; a role change applies immediately. Students can read their own profile and change only `display_name` and `timezone`, never `role`; `coach`/`admin` read all profiles (spec §4.4 "coach `select` all"); only `admin` changes roles (spec §7: "Roles: `admin` (us), `coach` (Laura and staff)").
+- S3: Spec §4.4: "RLS tests are mandatory in CI (pgTAP or Supabase test helpers)."
+- S4: App: the server reads the signed-in user's role; staff-only routes (`/admin`, placeholder for the E2 CMS) send students back to `/app` and anonymous users to `/login`.
+- S5: Spec §3.x deployment: "Migrations live in `supabase/migrations`, are applied by CI to staging on merge to `main` … Never edit schemas from Studio in staging or production." (Pending item: "apply migrations to staging".)
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | S1 S2 S3 | inline | done (L3) | see L3 |
+| T2 | S2 S4 | inline | pending | |
+| T3 | S5 | inline | pending | |
+| T4 | S1-S5 | inline | pending | |
+
+- T1: First migration: `app_role` enum, `profiles`, trigger on `auth.users` insert, `has_role()` helper, RLS + column grants; pgTAP tests; CI runs `supabase test db`. Risk: items 1-2 (schema, permissions).
+- T2: Feature `profiles` or extension of `auth` (domain role, gateway reading the own profile), `/admin` placeholder gated by role, unit + e2e. Risk: item 2.
+- T3: `publish.yml` applies migrations to staging (`supabase db push`) before deploy; needs repository secrets from the user (access token, staging DB password). Risk: items 1 and 5.
+- T4: Docs: spec §4.2/§4.4/§11 notes, README of the feature, `.env.example` if needed.
+
+Route evidence: sequential tasks sharing the schema; no parallel units, no writer trigger → inline. Forecast ≈500 authored lines.
+
+## Log
+
+- L1 (2026-11-26, user): "sí, empecemos con los roles"
+- L2 (2026-11-26, user, on where the role is read): "Tabla profiles (Recommended)" — RLS and app read `profiles` via a security definer helper; immediate role changes; no JWT hook.
+- L3: T1 done. Migration `profiles_and_roles`: `app_role` enum, `profiles` (FK auth.users on delete cascade, display name ≤ 80, IANA time zone checked by trigger, default America/Mexico_City), `handle_new_user` trigger (display name from sign-up metadata), backfill of existing users, `has_role()` and admin-only `set_role()` (security definer, empty search_path), RLS + column grants (no anon access; students read own row and update only display_name/timezone; coach/admin read all). RED: `supabase test db` planned 20, ran 0 (no table). GREEN: pgTAP 20/20, unit 128/128, e2e 39/39 (users created through the admin API get a profile), typecheck, lint; local check: 465 auth users, 465 profiles. CI runs `supabase test db` after `supabase start`. Risk: items 1-2 (schema, permissions).
