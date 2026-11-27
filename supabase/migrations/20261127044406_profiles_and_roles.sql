@@ -56,7 +56,8 @@ set search_path = ''
 as $$
 begin
   insert into public.profiles (user_id, display_name)
-  values (new.id, nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''));
+  -- Truncated to the column limit so long metadata never blocks creating the auth user.
+  values (new.id, nullif(left(btrim(new.raw_user_meta_data ->> 'display_name'), 80), ''));
   return new;
 end;
 $$;

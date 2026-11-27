@@ -1,14 +1,15 @@
 -- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(24);
 
 -- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'student-a@test.local', '{}'),
   ('00000000-0000-0000-0000-00000000000b', 'student-b@test.local', '{"display_name": "Bea"}'),
   ('00000000-0000-0000-0000-00000000000c', 'coach@test.local', '{}'),
-  ('00000000-0000-0000-0000-0000000000ad', 'admin@test.local', '{}');
+  ('00000000-0000-0000-0000-0000000000ad', 'admin@test.local', '{}'),
+  ('00000000-0000-0000-0000-0000000000e1', 'long-name@test.local', jsonb_build_object('display_name', repeat('x', 120)));
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-00000000000c';
 update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-0000000000ad';
 
@@ -16,8 +17,18 @@ update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-00
 select is(
   (select count(*)::int from public.profiles where user_id in (
     '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b',
-    '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000ad')),
-  4, 'each new auth user gets a profile');
+    '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000ad',
+    '00000000-0000-0000-0000-0000000000e1')),
+  5, 'each new auth user gets a profile');
+select is(
+  (select char_length(display_name) from public.profiles where user_id = '00000000-0000-0000-0000-0000000000e1'),
+  80, 'a display name longer than 80 characters in the metadata is truncated, not rejected');
+select throws_ok(
+  $$update public.profiles set display_name = repeat('y', 81) where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '23514', null, 'display name is at most 80 characters');
+select lives_ok(
+  $$update public.profiles set display_name = repeat('y', 80) where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  'display name accepts exactly 80 characters');
 select is(
   (select role::text from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
   'student', 'new profiles are students');
@@ -87,6 +98,9 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000ad", 
 select lives_ok(
   $$select public.set_role('00000000-0000-0000-0000-00000000000a', 'coach')$$,
   'an admin changes a role with set_role');
+select throws_ok(
+  $$select public.set_role('00000000-0000-0000-0000-0000000000ff', 'coach')$$,
+  'P0002', null, 'set_role reports an unknown user');
 reset role;
 select is(
   (select role::text from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
