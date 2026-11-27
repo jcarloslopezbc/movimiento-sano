@@ -1,7 +1,7 @@
 -- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 -- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -9,7 +9,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000b', 'student-b@test.local', '{"display_name": "Bea"}'),
   ('00000000-0000-0000-0000-00000000000c', 'coach@test.local', '{}'),
   ('00000000-0000-0000-0000-0000000000ad', 'admin@test.local', '{}'),
-  ('00000000-0000-0000-0000-0000000000e1', 'long-name@test.local', jsonb_build_object('display_name', repeat('x', 120)));
+  ('00000000-0000-0000-0000-0000000000e1', 'long-name@test.local', jsonb_build_object('display_name', repeat('x', 120))),
+  ('00000000-0000-0000-0000-0000000000e2', 'space-cut@test.local', jsonb_build_object('display_name', repeat('x', 79) || ' tail'));
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-00000000000c';
 update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-0000000000ad';
 
@@ -18,8 +19,11 @@ select is(
   (select count(*)::int from public.profiles where user_id in (
     '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b',
     '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000ad',
-    '00000000-0000-0000-0000-0000000000e1')),
-  5, 'each new auth user gets a profile');
+    '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e2')),
+  6, 'each new auth user gets a profile');
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-0000000000e2'),
+  repeat('x', 79), 'a name cut at a space keeps no trailing blank');
 select is(
   (select char_length(display_name) from public.profiles where user_id = '00000000-0000-0000-0000-0000000000e1'),
   80, 'a display name longer than 80 characters in the metadata is truncated, not rejected');
