@@ -1,7 +1,7 @@
 -- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(49);
 
 -- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -81,6 +81,9 @@ select is(
 select is(
   has_function_privilege('anon', 'public.normalize_display_name(text)', 'execute'),
   false, 'anonymous users cannot call normalize_display_name');
+select is(
+  has_function_privilege('authenticated', 'public.normalize_display_name(text)', 'execute'),
+  true, 'signed-in users can call normalize_display_name (the write trigger runs as them)');
 select is(
   public.normalize_display_name((chr(133) || E'\u2028\u1680Ana' || chr(133)) collate "C"),
   'Ana', 'next line, line separator and Ogham space are trimmed whatever the collation');
