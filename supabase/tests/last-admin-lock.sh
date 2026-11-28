@@ -25,11 +25,12 @@ psql_db() {
 
 out_a="$(mktemp)"
 out_b="$(mktemp)"
+out_hold="$(mktemp)"
 pid_hold=""
 cleanup() {
   psql_db -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name like 'lock-%';" >/dev/null || true
   if [ -n "$pid_hold" ]; then wait "$pid_hold" 2>/dev/null || true; fi
-  rm -f "$out_a" "$out_b"
+  rm -f "$out_a" "$out_b" "$out_hold"
   psql_db -c "delete from auth.users where id in ('$ADMIN_A', '$ADMIN_B');" >/dev/null
 }
 trap cleanup EXIT
@@ -58,13 +59,13 @@ wait_for() {
 
 fail() {
   echo "::error::$1"
-  cat "$out_a" "$out_b"
+  cat "$out_hold" "$out_a" "$out_b"
   exit 1
 }
 
 # Controller: holds the advisory lock until the script terminates it (60 s at most).
 docker exec -i -e PGAPPNAME=lock-hold "$DB_CONTAINER" \
-  psql -U postgres -tA -v ON_ERROR_STOP=1 -v key="$HOLD_KEY" >/dev/null 2>&1 <<'SQL' &
+  psql -U postgres -tA -v ON_ERROR_STOP=1 -v key="$HOLD_KEY" >"$out_hold" 2>&1 <<'SQL' &
 select pg_advisory_lock(:key);
 select pg_sleep(60);
 SQL
