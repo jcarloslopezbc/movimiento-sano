@@ -1,7 +1,7 @@
 -- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(49);
 
 -- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -56,6 +56,43 @@ select is(
 select throws_ok(
   $$update public.profiles set display_name = '  Zoe  ', timezone = 'Nope/Zone' where user_id = '00000000-0000-0000-0000-00000000000a'$$,
   '23514', 'unknown time zone: Nope/Zone', 'trimming the name does not skip the time zone check');
+-- Tabs, line breaks and Unicode spaces (no-break, ideographic, zero-width) are trimmed too.
+update public.profiles set display_name = E'\t Ana \n' where user_id = '00000000-0000-0000-0000-00000000000a';
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  'Ana', 'tabs and line breaks around a display name are trimmed');
+update public.profiles set display_name = E'\u00a0\u3000\u200b\ufeff' where user_id = '00000000-0000-0000-0000-00000000000a';
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  null, 'a display name made only of Unicode spaces is stored as no name');
+update public.profiles set display_name = E'\u2003Ana\u00a0María\u202f' where user_id = '00000000-0000-0000-0000-00000000000a';
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  E'Ana\u00a0María', 'only the ends are trimmed: spaces inside the name are kept');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e3', 'unicode-pad@test.local', jsonb_build_object('display_name', E'\u00a0\t Lía \u3000')),
+  ('00000000-0000-0000-0000-0000000000e4', 'unicode-cut@test.local', jsonb_build_object('display_name', repeat('x', 79) || E'\u3000tail'));
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-0000000000e3'),
+  'Lía', 'sign-up metadata padded with Unicode spaces is trimmed');
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-0000000000e4'),
+  repeat('x', 79), 'a sign-up name cut at a Unicode space keeps no trailing blank');
+select is(
+  has_function_privilege('anon', 'public.normalize_display_name(text)', 'execute'),
+  false, 'anonymous users cannot call normalize_display_name');
+select is(
+  has_function_privilege('authenticated', 'public.normalize_display_name(text)', 'execute'),
+  true, 'signed-in users can call normalize_display_name (the write trigger runs as them)');
+select is(
+  public.normalize_display_name((chr(133) || E'\u2028\u1680Ana' || chr(133)) collate "C"),
+  'Ana', 'next line, line separator and Ogham space are trimmed whatever the collation');
+select is(
+  public.normalize_display_name(E' \U0001F468\u200D\U0001F469\u200D\U0001F467 '),
+  E'\U0001F468\u200D\U0001F469\u200D\U0001F467', 'joiners inside an emoji sequence are kept');
+select is(
+  public.normalize_display_name(E'\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645'),
+  E'\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645', 'a name with a zero-width non-joiner is unchanged');
 select is(
   (select role::text from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
   'student', 'new profiles are students');
