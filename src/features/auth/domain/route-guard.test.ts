@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { guardRoute } from "./route-guard";
 
 describe("guardRoute", () => {
-  it.each(["/app", "/app/cuenta"])("sends a signed-out visitor of %s to login", (path) => {
+  it.each(["/app", "/app/cuenta", "/admin", "/admin/contenido"])("sends a signed-out visitor of %s to login", (path) => {
     expect(guardRoute({ pathname: path, search: "", signedIn: false })).toBe(
       `/login?next=${encodeURIComponent(path)}`,
     );
@@ -13,6 +13,14 @@ describe("guardRoute", () => {
     expect(guardRoute({ pathname: "/app/cuenta", search: "?tab=2", signedIn: false })).toBe(
       "/login?next=%2Fapp%2Fcuenta%3Ftab%3D2",
     );
+  });
+
+  it("does not treat look-alike paths as protected", () => {
+    expect(guardRoute({ pathname: "/administrar", search: "", signedIn: false })).toBeNull();
+  });
+
+  it("lets a signed-in user reach the admin area (the page checks the role)", () => {
+    expect(guardRoute({ pathname: "/admin", search: "", signedIn: true })).toBeNull();
   });
 
   it("lets a signed-in student into the app", () => {

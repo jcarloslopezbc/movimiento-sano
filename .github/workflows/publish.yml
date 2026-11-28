@@ -44,9 +44,44 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  migrate-staging:
+    name: Apply migrations to staging (Supabase)
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Runs one at a time: the workflow-level concurrency group queues later merges.
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned to a commit (v3.2.0): this job handles the staging database password.
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: 2.120.0
+      # STAGING_DB_URL: session pooler connection string of the staging project, copied from the
+      # dashboard (Connect → Session pooler; IPv4, since runners cannot reach the IPv6-only direct
+      # host), with the database password filled in. Only these steps see it.
+      - name: List pending migrations
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          if [ -z "$STAGING_DB_URL" ]; then
+            echo "::error::Missing configuration: STAGING_DB_URL"
+            exit 1
+          fi
+          supabase db push --db-url "$STAGING_DB_URL" --dry-run
+      # Applies only the migrations staging has not recorded yet; schema changes never go through
+      # Studio. One retry absorbs a pooler hiccup; each migration runs in its own transaction.
+      - name: Push migrations
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          supabase db push --db-url "$STAGING_DB_URL" --yes \
+            || { echo "::warning::db push failed, retrying once in 15 s"; sleep 15; supabase db push --db-url "$STAGING_DB_URL" --yes; }
+
   deploy-staging:
     name: Deploy to staging (Coolify)
-    needs: publish
+    # The new image may rely on the new schema, so migrations go first.
+    needs: [publish, migrate-staging]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
