@@ -2,7 +2,8 @@
 -- spaces (odd/tasks/e1-roles.md L22). One function holds the rule; the sign-up trigger and
 -- the write trigger both use it.
 
--- Trims every kind of whitespace from both ends: \s (space, tab, line breaks), no-break
+-- Trims every kind of whitespace from both ends: \s (space, tab, line breaks), next line
+-- (listed explicitly: \s only covers it in some locales), no-break
 -- space, Ogham space, the U+2000-U+200A spaces, line/paragraph separators, narrow no-break,
 -- math and ideographic spaces, plus the invisible zero-width space and BOM. Spaces inside
 -- the name are kept. A blank result is null (no name).
@@ -15,7 +16,7 @@ as $$
   select nullif(
     pg_catalog.regexp_replace(
       name,
-      '^[\s   -​    　﻿]+|[\s   -​    　﻿]+$',
+      '^[\s\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\s\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$',
       '', 'g'),
     '');
 $$;

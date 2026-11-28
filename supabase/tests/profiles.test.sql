@@ -1,7 +1,7 @@
 -- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(48);
 
 -- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -81,6 +81,15 @@ select is(
 select is(
   has_function_privilege('anon', 'public.normalize_display_name(text)', 'execute'),
   false, 'anonymous users cannot call normalize_display_name');
+select is(
+  public.normalize_display_name((chr(133) || E'\u2028\u1680Ana' || chr(133)) collate "C"),
+  'Ana', 'next line, line separator and Ogham space are trimmed whatever the collation');
+select is(
+  public.normalize_display_name(E' \U0001F468\u200D\U0001F469\u200D\U0001F467 '),
+  E'\U0001F468\u200D\U0001F469\u200D\U0001F467', 'joiners inside an emoji sequence are kept');
+select is(
+  public.normalize_display_name(E'\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645'),
+  E'\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645', 'a name with a zero-width non-joiner is unchanged');
 select is(
   (select role::text from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
   'student', 'new profiles are students');
