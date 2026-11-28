@@ -51,6 +51,9 @@ jobs:
         run: supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: Database tests (RLS, pgTAP)
         run: supabase test db
+      # Two psql sessions: the row lock in set_role keeps the last admin (pgTAP has one session).
+      - name: Last-admin lock (two sessions)
+        run: supabase/tests/last-admin-lock.sh
       - name: Export local Supabase settings for the tests
         # Local development keys printed by the CLI; they are not secrets.
         run: |

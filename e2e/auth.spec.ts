@@ -556,6 +556,7 @@ test("a new account is a student and cannot open the admin area", async ({ page 
   // The staff panel is never sent to a student, not even before the redirect.
   const body = await (await page.request.get("/admin", { maxRedirects: 0 })).text();
   expect(body).not.toContain("Pronto podrás administrar");
+  expect(body).not.toContain("Panel de coach");
 });
 
 test("a coach opens the admin area, and loses it as soon as the role is removed", async ({ page }) => {

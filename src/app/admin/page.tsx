@@ -7,8 +7,10 @@ import { requireStaff } from "@/features/profiles/ui/require-staff";
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
+// Static metadata reaches every visitor, students included (before the redirect), so the
+// title names the area, not the staff panel.
 export const metadata: Metadata = {
-  title: "Panel de coach",
+  title: "Equipo",
 };
 
 // Placeholder for the coach panel (E2: content CMS). Everything inside the panel renders
