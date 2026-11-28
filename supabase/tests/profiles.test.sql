@@ -1,7 +1,7 @@
 -- Profiles and roles (docs/technical-spec.md §4.2, §4.4; odd/tasks/e1-roles.md S1-S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(35);
 
 -- Fixtures: one user per role. Inserting into auth.users fires the profile trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -33,6 +33,14 @@ select throws_ok(
 select lives_ok(
   $$update public.profiles set display_name = repeat('y', 80) where user_id = '00000000-0000-0000-0000-00000000000a'$$,
   'display name accepts exactly 80 characters');
+update public.profiles set display_name = '   ' where user_id = '00000000-0000-0000-0000-00000000000a';
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  null, 'a whitespace-only display name set by update is stored as no name');
+update public.profiles set display_name = '  Ana  ' where user_id = '00000000-0000-0000-0000-00000000000a';
+select is(
+  (select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
+  'Ana', 'a display name set by update is trimmed');
 select is(
   (select role::text from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
   'student', 'new profiles are students');
