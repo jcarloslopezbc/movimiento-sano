@@ -1,0 +1,89 @@
+import type { SaveResult } from "@/features/program/application/edit-program";
+import type { FieldProblem } from "@/features/program/domain/program";
+
+// What a CMS form shows after its Server Action: an overall message, one message per field and
+// the values the coach typed (React resets the form after an action, so they come back here).
+export type FormState = {
+  status: "idle" | "saved" | "error";
+  message?: string;
+  fieldErrors?: Record<string, string>;
+  values?: Record<string, string>;
+};
+
+export const IDLE: FormState = { status: "idle" };
+
+type Entity = "program" | "block" | "week";
+
+const REQUIRED = "Este campo es obligatorio.";
+const CHOOSE = "Elige una opción de la lista.";
+const WHOLE_NUMBER = "Usa un número entero.";
+
+// Messages per field; `blockPosition` and `weekPosition` are the `position` of each entity.
+const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
+  slug: { invalid: "Usa minúsculas, números y guiones (por ejemplo guia-anual)." },
+  kind: { invalid: CHOOSE },
+  progressionRule: { invalid: CHOOSE },
+  durationWeeks: { invalid: WHOLE_NUMBER, out_of_range: "Debe ser al menos 1." },
+  blockPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número del 1 al 12." },
+  weekPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número del 1 al 4." },
+  rpeMin: { invalid: "Usa un número con máximo un decimal (por ejemplo 6.5).", out_of_range: "Debe estar entre 1 y 10." },
+  rpeMax: {
+    invalid: "Usa un número con máximo un decimal (por ejemplo 6.5).",
+    out_of_range: "Debe estar entre 1 y 10 y no ser menor que el RPE mínimo.",
+  },
+  rirTarget: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 0 y 10." },
+};
+
+export function fieldErrorMessage(field: string, problem: FieldProblem): string {
+  if (problem === "required") return REQUIRED;
+  return FIELD_MESSAGES[field]?.[problem] ?? "Revisa este valor.";
+}
+
+const FAILURES = {
+  forbidden: "Solo el equipo puede editar el contenido.",
+  not_found: "Ya no existe: alguien más lo borró. Recarga la página.",
+  unavailable: "No pudimos guardar. Intenta de nuevo en un momento.",
+} as const;
+
+export function toFormState(
+  result: SaveResult<Record<string, unknown>, "slug_taken" | "position_taken">,
+  values: Record<string, string>,
+  entity: Entity,
+): FormState {
+  switch (result.status) {
+    case "saved":
+      return { status: "saved", message: "Guardado." };
+    case "invalid": {
+      const fieldErrors: Record<string, string> = {};
+      for (const [field, problem] of Object.entries(result.errors)) {
+        const key = field === "position" && entity !== "program" ? `${entity}Position` : field;
+        fieldErrors[field] = fieldErrorMessage(key, problem as FieldProblem);
+      }
+      return { status: "error", message: "Revisa los campos marcados.", fieldErrors, values };
+    }
+    case "slug_taken": {
+      const message = "Ya existe un programa con ese identificador.";
+      return { status: "error", message, fieldErrors: { slug: message }, values };
+    }
+    case "position_taken": {
+      const message =
+        entity === "week" ? "Esa semana ya existe en este bloque." : "Ese número ya está ocupado en este programa.";
+      return { status: "error", message, fieldErrors: { position: message }, values };
+    }
+    default:
+      return { status: "error", message: FAILURES[result.status], values };
+  }
+}
+
+export const DELETE_MESSAGES = {
+  in_use: "No se puede borrar: hay alumnas inscritas en este programa.",
+  ...FAILURES,
+  unavailable: "No pudimos borrar. Intenta de nuevo en un momento.",
+} as const;
+
+export const MOVE_MESSAGES = {
+  stale: "Alguien más cambió el orden. Recarga la página e intenta de nuevo.",
+  invalid_move: "Ese movimiento no es posible.",
+  ...FAILURES,
+  unavailable: "No pudimos mover el bloque. Intenta de nuevo en un momento.",
+} as const;
