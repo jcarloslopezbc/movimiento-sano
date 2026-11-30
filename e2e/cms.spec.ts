@@ -1,0 +1,193 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { createUserWithPassword, runSqlForEmail, SECRET_KEY, signInWithPassword, uniqueEmail } from "./support";
+
+// Content CMS for programs, blocks and weeks (docs/technical-spec.md §7; odd/tasks/e2-content.md T3).
+test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run CMS e2e tests");
+
+const PASSWORD = "panel del equipo 2026";
+
+async function signInAsCoach(page: Page) {
+  const email = uniqueEmail("cms-coach");
+  await createUserWithPassword(email, PASSWORD);
+  runSqlForEmail(
+    `update public.profiles set role = 'coach' where user_id = (select id from auth.users where email = :'email');`,
+    email,
+  );
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page).toHaveURL("/app");
+}
+
+async function createProgram(page: Page, title: string, slug: string) {
+  await page.goto("/admin/programas");
+  const form = page.getByRole("form", { name: "Nuevo programa" });
+  await form.getByLabel("Título").fill(title);
+  await form.getByLabel("Identificador").fill(slug);
+  await form.getByLabel("Tipo").selectOption({ label: "Core sano" });
+  await form.getByLabel("Duración en semanas").fill("8");
+  await form.getByRole("button", { name: "Crear programa" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+}
+
+async function createBlock(page: Page, title: string) {
+  const form = page.getByRole("form", { name: "Nuevo bloque" });
+  await form.getByLabel("Título").fill(title);
+  await form.getByRole("button", { name: "Crear bloque" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: new RegExp(`: ${title}$`) })).toBeVisible();
+  await page.getByRole("link", { name: /^←/ }).click();
+}
+
+function blockTitles(page: Page) {
+  return page.getByRole("list", { name: "Bloques" }).getByRole("link");
+}
+
+test("a coach builds a program: invalid fields, blocks, Markdown preview, weeks, reorder and delete", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("prog").split("@")[0]!.toLowerCase();
+
+  // Field errors keep what was typed.
+  await page.goto("/admin/programas");
+  const form = page.getByRole("form", { name: "Nuevo programa" });
+  await form.getByLabel("Título").fill("Programa e2e");
+  await form.getByLabel("Identificador").fill("Con Espacios");
+  await form.getByLabel("Duración en semanas").fill("0");
+  await form.getByRole("button", { name: "Crear programa" }).click();
+  await expect(form.getByText("Usa minúsculas, números y guiones (por ejemplo guia-anual).")).toBeVisible();
+  await expect(form.getByText("Debe ser al menos 1.")).toBeVisible();
+  await expect(form.getByText("Este campo es obligatorio.")).toBeVisible(); // kind
+  await expect(form.getByLabel("Título")).toHaveValue("Programa e2e");
+
+  await createProgram(page, "Programa e2e", slug);
+  await createBlock(page, "Fundamentos");
+  await createBlock(page, "Fuerza");
+  await createBlock(page, "Potencia");
+  await expect(blockTitles(page)).toHaveText(["Bloque 1: Fundamentos", "Bloque 2: Fuerza", "Bloque 3: Potencia"]);
+
+  // A taken position is reported on its field.
+  const next = page.getByRole("form", { name: "Nuevo bloque" });
+  await next.getByLabel("Bloque", { exact: true }).fill("2");
+  await next.getByLabel("Título").fill("Repetido");
+  await next.getByRole("button", { name: "Crear bloque" }).click();
+  await expect(next.getByText("Ese número ya está ocupado en este programa.").first()).toBeVisible();
+
+  // Reorder with the buttons, then by dragging.
+  await page.getByRole("button", { name: "Bajar el bloque 1" }).click();
+  await expect(blockTitles(page)).toHaveText(["Bloque 1: Fuerza", "Bloque 2: Fundamentos", "Bloque 3: Potencia"]);
+  await blockTitles(page).nth(2).dragTo(blockTitles(page).nth(0));
+  await expect(blockTitles(page)).toHaveText(["Bloque 1: Potencia", "Bloque 2: Fuerza", "Bloque 3: Fundamentos"]);
+
+  // Block copy in Markdown with preview; raw HTML stays text.
+  await blockTitles(page).filter({ hasText: "Fuerza" }).click();
+  const block = page.getByRole("form", { name: "Datos del bloque" });
+  await block.getByRole("textbox", { name: "Objetivo", exact: true }).fill("Ganar **fuerza** base\n\n- sentadilla\n- peso muerto\n\n<script>alert(1)</script>");
+  await block.getByLabel("RPE mínimo").fill("6.5");
+  await block.getByLabel("RPE máximo").fill("7");
+  await block.getByRole("group", { name: "Modo de Objetivo" }).getByRole("button", { name: "Vista previa" }).click();
+  const preview = block.getByTestId("goalMd-preview");
+  await expect(preview.locator("strong")).toHaveText("fuerza");
+  await expect(preview.getByRole("listitem")).toHaveText(["sentadilla", "peso muerto"]);
+  await expect(preview.locator("script")).toHaveCount(0);
+  await block.getByRole("button", { name: "Guardar bloque" }).click();
+  await expect(block.getByRole("status")).toHaveText("Guardado.");
+
+  // Weeks: create week 1, then delete it.
+  const week = page.getByRole("form", { name: "Semana 1" });
+  await week.getByRole("textbox", { name: "Enfoque de la semana 1", exact: true }).fill("Control del movimiento");
+  await week.getByRole("button", { name: "Crear semana" }).click();
+  await expect(week.getByRole("button", { name: "Guardar semana" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("form", { name: "Semana 1" }).getByRole("textbox", { name: "Enfoque de la semana 1", exact: true })).toHaveValue(
+    "Control del movimiento",
+  );
+  await expect(page.getByRole("form", { name: "Datos del bloque" }).getByLabel("RPE mínimo")).toHaveValue("6.5");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar semana 1" }).click();
+  await expect(page.getByRole("form", { name: "Semana 1" }).getByRole("button", { name: "Crear semana" })).toBeVisible();
+  await expect(
+    page.getByRole("form", { name: "Semana 1" }).getByRole("textbox", { name: "Enfoque de la semana 1", exact: true }),
+  ).toHaveValue("");
+
+  // Deleting the block returns to the program and renumbers nothing else.
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar bloque" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Programa e2e" })).toBeVisible();
+  await expect(blockTitles(page)).toHaveText(["Bloque 1: Potencia", "Bloque 3: Fundamentos"]);
+
+  // A taken slug is reported on its field.
+  await page.goto("/admin/programas");
+  const again = page.getByRole("form", { name: "Nuevo programa" });
+  await again.getByLabel("Título").fill("Otro");
+  await again.getByLabel("Identificador").fill(slug);
+  await again.getByLabel("Tipo").selectOption({ label: "Core sano" });
+  await again.getByLabel("Duración en semanas").fill("8");
+  await again.getByRole("button", { name: "Crear programa" }).click();
+  await expect(again.getByText("Ya existe un programa con ese identificador.").first()).toBeVisible();
+});
+
+test("a failed save keeps the chosen options, and the next save stores them", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("opciones").split("@")[0]!.toLowerCase();
+  await page.goto("/admin/programas");
+  const form = page.getByRole("form", { name: "Nuevo programa" });
+  await form.getByLabel("Título").fill("Opciones");
+  await form.getByLabel("Identificador").fill("Mal Slug");
+  await form.getByLabel("Tipo").selectOption({ label: "Core sano" });
+  await form.getByLabel("Duración en semanas").fill("8");
+  await form.getByRole("button", { name: "Crear programa" }).click();
+  await expect(form.getByText("Usa minúsculas, números y guiones (por ejemplo guia-anual).")).toBeVisible();
+  await expect(form.getByLabel("Tipo")).toHaveValue("core_sano");
+
+  await form.getByLabel("Identificador").fill(slug);
+  await form.getByRole("button", { name: "Crear programa" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Opciones" })).toBeVisible();
+  await createBlock(page, "Descarga");
+  await blockTitles(page).first().click();
+  const block = page.getByRole("form", { name: "Datos del bloque" });
+  await block.getByLabel("Regla de progresión").selectOption("deload");
+  await block.getByLabel("RPE mínimo").fill("abc");
+  await block.getByRole("button", { name: "Guardar bloque" }).click();
+  await expect(block.getByRole("alert")).toHaveText("Revisa los campos marcados.");
+  await expect(block.getByLabel("Regla de progresión")).toHaveValue("deload");
+  await block.getByLabel("RPE mínimo").fill("6");
+  await block.getByRole("button", { name: "Guardar bloque" }).click();
+  await expect(block.getByRole("status")).toHaveText("Guardado.");
+  await page.reload();
+  await expect(page.getByRole("form", { name: "Datos del bloque" }).getByLabel("Regla de progresión")).toHaveValue("deload");
+});
+
+test("a program with enrollments cannot be deleted, and without them it can", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("inscrito").split("@")[0]!.toLowerCase();
+  await createProgram(page, "Programa con alumnas", slug);
+  const student = uniqueEmail("cms-alumna");
+  await createUserWithPassword(student, PASSWORD);
+  runSqlForEmail(
+    `insert into public.enrollments (user_id, program_id, status, starts_on, source)
+     select u.id, p.id, 'active', current_date, 'manual'
+       from auth.users u, public.programs p
+      where u.email = :'email' and p.slug = '${slug}';`,
+    student,
+  );
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar programa" }).click();
+  await expect(page.getByText("No se puede borrar: hay alumnas inscritas en este programa.")).toBeVisible();
+
+  runSqlForEmail(`delete from public.enrollments where user_id = (select id from auth.users where email = :'email');`, student);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar programa" }).click();
+  await expect(page).toHaveURL("/admin/programas");
+  await expect(page.getByRole("link", { name: "Programa con alumnas" })).toHaveCount(0);
+});
+
+test("a student never receives the CMS", async ({ page }) => {
+  const email = uniqueEmail("cms-alumna");
+  await createUserWithPassword(email, PASSWORD);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page).toHaveURL("/app");
+
+  await page.goto("/admin/programas");
+  await expect(page).toHaveURL("/app");
+  const body = await (await page.request.get("/admin/programas", { maxRedirects: 0 })).text();
+  expect(body).not.toContain("Nuevo programa");
+});

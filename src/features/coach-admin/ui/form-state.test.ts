@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+
+import { fieldErrorMessage, toFormState } from "./form-state";
+
+describe("fieldErrorMessage", () => {
+  it.each([
+    ["title", "required", "Este campo es obligatorio."],
+    ["slug", "invalid", "Usa minúsculas, números y guiones (por ejemplo guia-anual)."],
+    ["durationWeeks", "out_of_range", "Debe ser al menos 1."],
+    ["blockPosition", "out_of_range", "Elige un número del 1 al 12."],
+    ["weekPosition", "out_of_range", "Elige un número del 1 al 4."],
+    ["rpeMin", "invalid", "Usa un número con máximo un decimal (por ejemplo 6.5)."],
+    ["rpeMin", "out_of_range", "Debe estar entre 1 y 10."],
+    ["rpeMax", "out_of_range", "Debe estar entre 1 y 10 y no ser menor que el RPE mínimo."],
+    ["rirTarget", "out_of_range", "Debe estar entre 0 y 10."],
+    ["rirTarget", "invalid", "Usa un número entero."],
+    ["kind", "invalid", "Elige una opción de la lista."],
+  ] as const)("explains %s %s", (field, problem, message) => {
+    expect(fieldErrorMessage(field, problem)).toBe(message);
+  });
+});
+
+describe("toFormState", () => {
+  const values = { title: "  " };
+
+  it("keeps what was typed and explains each invalid field", () => {
+    expect(
+      toFormState({ status: "invalid", errors: { title: "required", position: "out_of_range" } }, values, "block"),
+    ).toEqual({
+      status: "error",
+      message: "Revisa los campos marcados.",
+      fieldErrors: { title: "Este campo es obligatorio.", position: "Elige un número del 1 al 12." },
+      values,
+    });
+  });
+
+  it.each([
+    ["slug_taken", "Ya existe un programa con ese identificador.", { slug: "Ya existe un programa con ese identificador." }],
+    ["position_taken", "Ese número ya está ocupado en este programa.", { position: "Ese número ya está ocupado en este programa." }],
+  ] as const)("points %s at its field", (status, message, fieldErrors) => {
+    expect(toFormState({ status }, values, "block")).toEqual({ status: "error", message, fieldErrors, values });
+  });
+
+  it.each([
+    ["forbidden", "Solo el equipo puede editar el contenido."],
+    ["not_found", "Ya no existe: alguien más lo borró. Recarga la página."],
+    ["unavailable", "No pudimos guardar. Intenta de nuevo en un momento."],
+  ] as const)("explains %s", (status, message) => {
+    expect(toFormState({ status }, values, "program")).toEqual({ status: "error", message, values });
+  });
+
+  it("names the week position range for weeks", () => {
+    expect(toFormState({ status: "invalid", errors: { position: "out_of_range" } }, {}, "week").fieldErrors).toEqual({
+      position: "Elige un número del 1 al 4.",
+    });
+  });
+
+  it("reports a save", () => {
+    expect(toFormState({ status: "saved", id: "x" }, values, "program")).toEqual({ status: "saved", message: "Guardado." });
+  });
+});

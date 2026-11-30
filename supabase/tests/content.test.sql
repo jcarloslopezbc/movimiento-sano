@@ -181,8 +181,13 @@ reset role;
 -- S3: coach and admin read and write everything.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000001c0", "role": "authenticated"}';
-select is((select count(*)::int from public.programs), 2, 'a coach sees unpublished programs');
-select is((select count(*)::int from public.blocks), 5, 'a coach sees every block');
+-- Counted within the fixtures: other rows (e.g. left by e2e runs on a local database) do not matter.
+select is((select count(*)::int from public.programs
+  where id in ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000a002')), 2,
+  'a coach sees unpublished programs');
+select is((select count(*)::int from public.blocks
+  where program_id in ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000a002')), 5,
+  'a coach sees every block');
 select lives_ok(
   $$insert into public.blocks (program_id, position, title) values ('00000000-0000-0000-0000-00000000a002', 2, 'Core 2')$$,
   'a coach creates content');

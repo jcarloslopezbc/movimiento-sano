@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "Equipo",
 };
 
-// Placeholder for the coach panel (E2: content CMS). Everything inside the panel renders
+// Coach panel home (E2: content CMS). Everything inside the panel renders
 // only after requireStaff(): students are redirected to /app and receive none of it.
 async function StaffPanel() {
   // Per-request content: the role is read from the database on every visit.
@@ -27,7 +27,9 @@ async function StaffPanel() {
         <p className="text-muted-foreground">
           Entraste como <strong className="text-foreground">{email}</strong> ({role}).
         </p>
-        <p className="text-muted-foreground">Pronto podrás administrar aquí el contenido.</p>
+        <Link href="/admin/programas" className={buttonVariants({ size: "lg" })}>
+          Programas
+        </Link>
         <Link href="/app" className={buttonVariants({ variant: "secondary", size: "lg" })}>
           Ir a la app
         </Link>

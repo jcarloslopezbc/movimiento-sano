@@ -113,6 +113,17 @@ describe("moveBlock", () => {
     expect(repository.setBlockOrder).toHaveBeenCalledWith("p1", ["b1", "b3", "b2"]);
   });
 
+  it("refuses a move made on a list that no longer matches the stored order", async () => {
+    const repository = fakeRepository({ getProgramOutline: vi.fn(async () => outline) });
+    expect(await moveBlock(repository, "p1", "b1", 2, ["b2", "b1", "b3"])).toEqual({ status: "stale" });
+    expect(repository.setBlockOrder).not.toHaveBeenCalled();
+  });
+
+  it("moves when the list the coach saw matches the stored order", async () => {
+    const repository = fakeRepository({ getProgramOutline: vi.fn(async () => outline) });
+    expect(await moveBlock(repository, "p1", "b1", 2, ["b1", "b2", "b3"])).toEqual({ status: "moved" });
+  });
+
   it("reports a block that is no longer in the program as stale", async () => {
     const repository = fakeRepository({ getProgramOutline: vi.fn(async () => outline) });
     expect(await moveBlock(repository, "p1", "gone", 0)).toEqual({ status: "stale" });
