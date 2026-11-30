@@ -207,14 +207,18 @@ end;
 $$;
 
 -- Drip (§5.2): current_block = floor(days since starts_on / 28) + 1, plus the coach override,
--- capped at 12 (0 means nothing unlocked yet). Pure, so the UI can show the same number.
+-- capped at 12 (0 means nothing unlocked yet, including before starts_on). Pure, so the UI can
+-- show the same number.
 create function public.enrollment_current_block(starts_on date, unlock_offset integer, today date)
 returns integer
 language sql
 immutable
 set search_path = ''
 as $$
-  select greatest(0, least(12, (today - starts_on) / 28 + 1 + unlock_offset));
+  select case
+    when today < starts_on then 0
+    else greatest(0, least(12, (today - starts_on) / 28 + 1 + unlock_offset))
+  end;
 $$;
 
 -- "Today" in the user's time zone (profiles.timezone), so access starts and ends at local midnight.

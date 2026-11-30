@@ -2,7 +2,7 @@
 -- odd/tasks/e2-content.md S1-S4).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(59);
+select plan(64);
 
 -- Fixtures (as postgres). Students: s1 active in P (day 30, so blocks 1-2), s2 expired,
 -- s3 never enrolled, s4 active status but past its end date, s5 active in P from today.
@@ -94,6 +94,9 @@ select is(public.enrollment_current_block(current_date - 27, 0, current_date), 1
 select is(public.enrollment_current_block(current_date - 28, 0, current_date), 2, 'day 28 starts block 2');
 select is(public.enrollment_current_block(current_date - 1000, 0, current_date), 12, 'the current block is capped at 12');
 select is(public.enrollment_current_block(current_date - 30, 1, current_date), 3, 'unlock_offset moves the current block');
+select is(public.enrollment_current_block(current_date, 11, current_date), 12, 'the override is capped at 12 too');
+select is(public.enrollment_current_block(current_date + 1, 0, current_date), 0, 'an enrollment starting tomorrow has no block yet');
+select is(public.enrollment_current_block(current_date + 365, 0, current_date), 0, 'an enrollment starting next year has no block yet');
 
 -- S1: positions can be swapped inside one transaction (drag-and-drop ordering), duplicates cannot stay.
 update public.blocks set position = 2 where id = '00000000-0000-0000-0000-00000000b001';
@@ -142,6 +145,16 @@ select is(count(*)::int, 0, 'a student cannot change their own enrollment') from
 reset role;
 
 -- S3: no active enrollment, no content.
+update public.enrollments set status = 'paused' where user_id = '00000000-0000-0000-0000-000000000105';
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000105", "role": "authenticated"}';
+select is((select count(*)::int from public.blocks), 0, 'a paused enrollment shows no blocks');
+reset role;
+update public.enrollments set status = 'pending' where user_id = '00000000-0000-0000-0000-000000000105';
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000105", "role": "authenticated"}';
+select is((select count(*)::int from public.blocks), 0, 'a pending enrollment shows no blocks');
+reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000102", "role": "authenticated"}';
 select is((select count(*)::int from public.blocks), 0, 'an expired enrollment shows no blocks');
