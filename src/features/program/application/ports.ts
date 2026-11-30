@@ -1,0 +1,29 @@
+import type { BlockInput, Program, ProgramInput, ProgramOutline, WeekInput } from "../domain/program";
+
+// What the CMS needs from content storage (Supabase in production, with RLS: only staff write).
+// Reads throw when storage fails; writes report an outcome the use cases translate.
+export type WriteOutcome<T = undefined> =
+  | { status: "ok"; value: T }
+  // A unique value is taken (program slug, block or week position).
+  | { status: "conflict" }
+  // Other rows still reference it (a program with enrollments).
+  | { status: "in_use" }
+  // The order no longer matches the stored rows (someone else changed them).
+  | { status: "stale" }
+  | { status: "forbidden" }
+  | { status: "not_found" }
+  | { status: "unavailable" };
+
+export interface ContentRepository {
+  listPrograms(): Promise<Program[]>;
+  getProgramOutline(programId: string): Promise<ProgramOutline | null>;
+  // Creates when `id` is missing, otherwise updates. Returns the row id.
+  saveProgram(input: ProgramInput, id?: string): Promise<WriteOutcome<string>>;
+  saveBlock(programId: string, input: BlockInput, id?: string): Promise<WriteOutcome<string>>;
+  saveWeek(blockId: string, input: WeekInput, id?: string): Promise<WriteOutcome<string>>;
+  deleteProgram(id: string): Promise<WriteOutcome>;
+  deleteBlock(id: string): Promise<WriteOutcome>;
+  deleteWeek(id: string): Promise<WriteOutcome>;
+  // Renumbers every block of the program 1..n in this order, atomically.
+  setBlockOrder(programId: string, orderedBlockIds: string[]): Promise<WriteOutcome>;
+}
