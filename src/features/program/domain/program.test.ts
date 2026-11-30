@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+
+import { parseBlockInput, parseProgramInput, parseWeekInput, reorder } from "./program";
+
+describe("parseProgramInput", () => {
+  const valid = { slug: " Guia-Anual ", title: " Guía anual ", kind: "annual_guide", durationWeeks: "48" };
+
+  it("normalizes a valid program", () => {
+    expect(parseProgramInput({ ...valid, isPublished: "on" })).toEqual({
+      ok: true,
+      value: { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: true },
+    });
+  });
+
+  it("leaves a program unpublished unless asked", () => {
+    const parsed = parseProgramInput(valid);
+    expect(parsed.ok && parsed.value.isPublished).toBe(false);
+  });
+
+  it.each([
+    ["slug", { slug: "" }, "required"],
+    ["slug", { slug: "guía anual" }, "invalid"],
+    ["slug", { slug: "-guia" }, "invalid"],
+    ["title", { title: "   " }, "required"],
+    ["kind", { kind: "yoga" }, "invalid"],
+    ["durationWeeks", { durationWeeks: "0" }, "out_of_range"],
+    ["durationWeeks", { durationWeeks: "4.5" }, "invalid"],
+    ["durationWeeks", { durationWeeks: "" }, "required"],
+    ["durationWeeks", { durationWeeks: "3000000000" }, "out_of_range"],
+  ])("rejects %s %o as %s", (field, patch, problem) => {
+    expect(parseProgramInput({ ...valid, ...patch })).toEqual({ ok: false, errors: { [field]: problem } });
+  });
+});
+
+describe("parseBlockInput", () => {
+  const valid = { position: "3", title: "Block 3", progressionRule: "weekly_wave" };
+
+  it("keeps optional copy and intensity empty as null", () => {
+    expect(parseBlockInput({ ...valid, quote: "  ", rpeMin: "", rirTarget: "" })).toEqual({
+      ok: true,
+      value: {
+        position: 3,
+        title: "Block 3",
+        quote: null,
+        goalMd: null,
+        guidelinesMd: null,
+        rpeMin: null,
+        rpeMax: null,
+        rirTarget: null,
+        progressionRule: "weekly_wave",
+      },
+    });
+  });
+
+  it("accepts RPE with one decimal and RIR", () => {
+    const parsed = parseBlockInput({ ...valid, rpeMin: "6.5", rpeMax: "7", rirTarget: "2", goalMd: " Fuerza " });
+    expect(parsed.ok && parsed.value).toMatchObject({ rpeMin: 6.5, rpeMax: 7, rirTarget: 2, goalMd: "Fuerza" });
+  });
+
+  it.each([
+    ["position", { position: "0" }, "out_of_range"],
+    ["position", { position: "13" }, "out_of_range"],
+    ["title", { title: "" }, "required"],
+    ["rpeMin", { rpeMin: "0.5" }, "out_of_range"],
+    ["rpeMax", { rpeMax: "10.5" }, "out_of_range"],
+    ["rpeMin", { rpeMin: "6.25" }, "invalid"],
+    ["rpeMax", { rpeMin: "8", rpeMax: "7" }, "out_of_range"],
+    ["rirTarget", { rirTarget: "11" }, "out_of_range"],
+    ["progressionRule", { progressionRule: "" }, "required"],
+    ["progressionRule", { progressionRule: "random" }, "invalid"],
+  ])("rejects %s %o as %s", (field, patch, problem) => {
+    expect(parseBlockInput({ ...valid, ...patch })).toEqual({ ok: false, errors: { [field]: problem } });
+  });
+
+  it("accepts the RPE and RIR bounds the database accepts", () => {
+    expect(parseBlockInput({ ...valid, rpeMin: "1", rpeMax: "10.0", rirTarget: "0" }).ok).toBe(true);
+    expect(parseBlockInput({ ...valid, rpeMin: "6.55" })).toEqual({ ok: false, errors: { rpeMin: "invalid" } });
+    expect(parseBlockInput({ ...valid, rirTarget: "1.5" })).toEqual({ ok: false, errors: { rirTarget: "invalid" } });
+  });
+
+  it("reports every invalid field at once", () => {
+    const parsed = parseBlockInput({ position: "20", title: "", progressionRule: "x" });
+    expect(parsed).toEqual({
+      ok: false,
+      errors: { position: "out_of_range", title: "required", progressionRule: "invalid" },
+    });
+  });
+});
+
+describe("parseWeekInput", () => {
+  it("accepts weeks 1-4 with optional focus", () => {
+    expect(parseWeekInput({ position: "4", focusMd: " Consolida " })).toEqual({
+      ok: true,
+      value: { position: 4, focusMd: "Consolida" },
+    });
+  });
+
+  it("rejects week 5", () => {
+    expect(parseWeekInput({ position: "5" })).toEqual({ ok: false, errors: { position: "out_of_range" } });
+  });
+});
+
+describe("reorder", () => {
+  it("moves an item and renumbers every position from 1", () => {
+    expect(reorder(["a", "b", "c", "d"], 0, 2)).toEqual([
+      { id: "b", position: 1 },
+      { id: "c", position: 2 },
+      { id: "a", position: 3 },
+      { id: "d", position: 4 },
+    ]);
+  });
+
+  it("moves an item up", () => {
+    expect(reorder(["a", "b", "c"], 2, 0)?.map((item) => item.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("returns null for a move outside the list", () => {
+    expect(reorder(["a", "b"], 0, 2)).toBeNull();
+    expect(reorder(["a", "b"], -1, 0)).toBeNull();
+  });
+});
