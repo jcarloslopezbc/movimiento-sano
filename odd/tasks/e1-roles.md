@@ -17,7 +17,7 @@ Branch: `feat/e1-roles` · Delivery: `ask-on-risk`, local work-unit commits, pus
 | --- | --- | --- | --- | --- |
 | T1 | S1 S2 S3 | inline | done (L3-L4) | 83ed08e, 5f3254b |
 | T2 | S2 S4 | inline | done (L5) | see L5 |
-| T3 | S5 | inline | waiting on user (L7) | see L7 |
+| T3 | S5 | inline | done (L14-L15) | see L7, L15 |
 | T4 | S1-S5 | inline | done (L8) | see L8 |
 
 - T1: First migration: `app_role` enum, `profiles`, trigger on `auth.users` insert, `has_role()` helper, RLS + column grants; pgTAP tests; CI runs `supabase test db`. Risk: items 1-2 (schema, permissions).
@@ -54,3 +54,4 @@ Route evidence: sequential tasks sharing the schema; no parallel units, no write
 - L23: Independent verifier over main..1d4ab78: pass, S1-S5 hold, no blockers; no ReDoS (1 MB input in ~26 ms); ZWJ/ZWNJ inside names kept. Applied A1: next line (U+0085) was trimmed only through the locale-dependent `\s` → listed explicitly; the class is now written with ASCII `\uXXXX` escapes (it held literal characters). RED: pgTAP test 18 (NEL under `collate "C"`) FAIL; GREEN after reset 48/48 (plus emoji joiners kept, ZWNJ name unchanged). Not applied: A2 (number/object JSON in sign-up metadata stored as text through `->>`, pre-existing on main). Lock check ok. Verifier scratch /tmp/tmp.OckoYNlZkR removed.
 - L24: Review of main..65a64cb (lenses risk/reliability) approved and acknowledged (lineage review-3f6cc197753a6875). Applied R3-001: pgTAP pins that authenticated can execute normalize_display_name (the write trigger runs as the user); pgTAP 49/49.
 - L25 (2026-11-27, user: "sí, haz el merge y garda todo mañana seguimos"): PR #12 merged (8701778). Publish image run 46114173981 applied `20261128051854_profiles_trim_unicode_spaces.sql` on staging, deploy ok; CI on main green. E1 roles closed: all advisories resolved (PRs #10, #11, #12). Paused. Resume: push this branch (log only) and open a PR on request; then the next E1/E2 step per spec §11.
+- L26 (2026-11-30, user: "sí, marca T3 y abre el PR"): T3 marked done; evidence L14 (secret set) and L15 (Publish image run 46105740855 applied the first migration on staging), later runs in L19 and L25. Branch `docs/e1-roles-close` pushed, PR opened.
