@@ -78,7 +78,10 @@ export function SelectField({
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
+      {/* Keyed by the value to show: React ignores a new defaultValue on a mounted select, so after
+          a failed save the form reset would fall back to the first value it rendered. */}
       <select
+        key={valueOf(state, name, defaultValue)}
         id={id}
         name={name}
         defaultValue={valueOf(state, name, defaultValue)}

@@ -103,6 +103,9 @@ test("a coach builds a program: invalid fields, blocks, Markdown preview, weeks,
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Borrar semana 1" }).click();
   await expect(page.getByRole("form", { name: "Semana 1" }).getByRole("button", { name: "Crear semana" })).toBeVisible();
+  await expect(
+    page.getByRole("form", { name: "Semana 1" }).getByRole("textbox", { name: "Enfoque de la semana 1", exact: true }),
+  ).toHaveValue("");
 
   // Deleting the block returns to the program and renumbers nothing else.
   page.once("dialog", (dialog) => dialog.accept());
@@ -119,6 +122,37 @@ test("a coach builds a program: invalid fields, blocks, Markdown preview, weeks,
   await again.getByLabel("Duración en semanas").fill("8");
   await again.getByRole("button", { name: "Crear programa" }).click();
   await expect(again.getByText("Ya existe un programa con ese identificador.").first()).toBeVisible();
+});
+
+test("a failed save keeps the chosen options, and the next save stores them", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("opciones").split("@")[0]!.toLowerCase();
+  await page.goto("/admin/programas");
+  const form = page.getByRole("form", { name: "Nuevo programa" });
+  await form.getByLabel("Título").fill("Opciones");
+  await form.getByLabel("Identificador").fill("Mal Slug");
+  await form.getByLabel("Tipo").selectOption({ label: "Core sano" });
+  await form.getByLabel("Duración en semanas").fill("8");
+  await form.getByRole("button", { name: "Crear programa" }).click();
+  await expect(form.getByText("Usa minúsculas, números y guiones (por ejemplo guia-anual).")).toBeVisible();
+  await expect(form.getByLabel("Tipo")).toHaveValue("core_sano");
+
+  await form.getByLabel("Identificador").fill(slug);
+  await form.getByRole("button", { name: "Crear programa" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Opciones" })).toBeVisible();
+  await createBlock(page, "Descarga");
+  await blockTitles(page).first().click();
+  const block = page.getByRole("form", { name: "Datos del bloque" });
+  await block.getByLabel("Regla de progresión").selectOption("deload");
+  await block.getByLabel("RPE mínimo").fill("abc");
+  await block.getByRole("button", { name: "Guardar bloque" }).click();
+  await expect(block.getByRole("alert")).toHaveText("Revisa los campos marcados.");
+  await expect(block.getByLabel("Regla de progresión")).toHaveValue("deload");
+  await block.getByLabel("RPE mínimo").fill("6");
+  await block.getByRole("button", { name: "Guardar bloque" }).click();
+  await expect(block.getByRole("status")).toHaveText("Guardado.");
+  await page.reload();
+  await expect(page.getByRole("form", { name: "Datos del bloque" }).getByLabel("Regla de progresión")).toHaveValue("deload");
 });
 
 test("a program with enrollments cannot be deleted, and without them it can", async ({ page }) => {

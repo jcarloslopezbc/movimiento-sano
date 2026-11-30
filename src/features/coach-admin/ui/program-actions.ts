@@ -123,10 +123,16 @@ export async function deleteWeekAction(weekId: string): Promise<FormState> {
   return { status: "saved", message: "Semana borrada." };
 }
 
-export async function moveBlockAction(programId: string, blockId: string, toIndex: number): Promise<FormState> {
+export async function moveBlockAction(
+  programId: string,
+  blockId: string,
+  toIndex: number,
+  seenOrder: string[],
+): Promise<FormState> {
   const repository = await staffContentRepository();
-  if (!isUuid(programId) || !isUuid(blockId) || !Number.isInteger(toIndex)) return GONE;
-  const result = await moveBlock(repository, programId, blockId, toIndex);
+  const validOrder = Array.isArray(seenOrder) && seenOrder.length <= 12 && seenOrder.every(isUuid);
+  if (!isUuid(programId) || !isUuid(blockId) || !Number.isInteger(toIndex) || !validOrder) return GONE;
+  const result = await moveBlock(repository, programId, blockId, toIndex, seenOrder);
   if (result.status !== "moved") return { status: "error", message: MOVE_MESSAGES[result.status] };
   refresh();
   return { status: "saved", message: "Orden guardado." };

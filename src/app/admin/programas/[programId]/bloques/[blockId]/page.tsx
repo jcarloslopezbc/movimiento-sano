@@ -40,7 +40,9 @@ async function BlockEditor({ params }: { params: Params }) {
         {Array.from({ length: WEEKS_PER_BLOCK }, (_, index) => index + 1).map((position) => (
           <Card key={position}>
             <CardContent>
+              {/* Keyed by the week id: after a delete the form remounts empty, as a new week. */}
               <WeekForm
+                key={block.weeks.find((week) => week.position === position)?.id ?? `new-${position}`}
                 blockId={block.id}
                 position={position}
                 week={block.weeks.find((week) => week.position === position)}

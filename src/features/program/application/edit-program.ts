@@ -90,16 +90,21 @@ export async function deleteWeek(repository: ContentRepository, id: string): Pro
 export type MoveResult = { status: "moved" } | { status: "invalid_move" } | { status: "stale" } | Failure;
 
 // Drag-and-drop: puts the named block at the target index of the stored order. The block is found
-// by id, so a list reordered by someone else since the screen loaded never moves the wrong block.
+// by id; `seenOrder` (the list the coach was looking at) must still match the stored order, so a
+// move made on a list someone else reordered is refused as stale instead of landing elsewhere.
 export async function moveBlock(
   repository: ContentRepository,
   programId: string,
   blockId: string,
   toIndex: number,
+  seenOrder?: readonly string[],
 ): Promise<MoveResult> {
   const outline = await repository.getProgramOutline(programId);
   if (!outline) return { status: "not_found" };
   const ids = outline.blocks.map((block) => block.id);
+  if (seenOrder && (seenOrder.length !== ids.length || seenOrder.some((id, index) => id !== ids[index]))) {
+    return { status: "stale" };
+  }
   const from = ids.indexOf(blockId);
   if (from === -1) return { status: "stale" };
   const order = reorder(ids, from, toIndex);

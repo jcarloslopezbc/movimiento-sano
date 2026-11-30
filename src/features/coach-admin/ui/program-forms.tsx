@@ -147,7 +147,9 @@ export function BlockList({ programId, blocks }: { programId: string; blocks: Pr
   const [dragged, setDragged] = useState<string | null>(null);
 
   const move = (blockId: string, toIndex: number) =>
-    startTransition(async () => setState(await moveBlockAction(programId, blockId, toIndex)));
+    startTransition(async () =>
+      setState(await moveBlockAction(programId, blockId, toIndex, blocks.map((block) => block.id))),
+    );
 
   if (blocks.length === 0) return <p className="text-muted-foreground">Este programa todavía no tiene bloques.</p>;
 
