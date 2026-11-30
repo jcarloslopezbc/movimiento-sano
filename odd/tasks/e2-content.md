@@ -16,7 +16,7 @@ Branch: `feat/e2-content-schema` (T1), later slices on their own branches · Del
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1 S2 S3 S4 | inline | done (L3-L5), A1 open | afa9670, d641446 |
+| T1 | S1 S2 S3 S4 | inline | done (L3-L8) | afa9670, d641446, 98cf127 |
 | T2 | S1 S3 | inline | pending | |
 | T3 | S5 | inline | pending | |
 | T4 | S5 | inline | pending | |
@@ -41,3 +41,4 @@ Route evidence: sequential slices sharing the schema; no parallel units, no writ
 - L5: Independent verifier over a8e4586..afa9670: S1-S4 met, no blockers (probes as student/coach/anon in rolled-back transactions; 108/108, lock ok). Advisories: A1 a student can shift the drip by < 1 day through their own `profiles.timezone` (e.g. Pacific/Kiritimati shows block 2 ~20 h early; UTC-11 keeps access ~5 h after `ends_on`) → product decision for the user; A2 videos of locked days are readable (follows confirmed S3) → recorded as a T4 constraint; A3 `enrollment_current_block` returned 1 the day before `starts_on` → fixed (0 before start). Added tests: override capped at 12, start tomorrow / next year → 0, paused and pending enrollments show no blocks. RED: test 25 FAIL (start tomorrow gave 1); GREEN after reset 113/113 (64 + 49), lock ok. Informational: upsert by position cannot use the deferred unique constraints; no uniqueness on (template, weeks, day_index). Verifier scratch /tmp/tmp.Kwc4TCjEz6 removed.
 - L6: Native review of a8e4586..HEAD (lenses risk/reliability; `.atl/` excluded as untracked) approved and acknowledged (lineage review-3485e5ed43f132c5). First capture attempt failed before reviewing (zsh has no `mapfile`); the same slots were reoffered and relaunched with bash. Non-blocking advisories (text not exposed by the capture, only locations): R1-001 and R3-002 at `user_today` (migration 232-233, the time zone drip shift, A1), R3-001 at `block_templates` (140-148), R3-003 suggestion at the test enrollment fixtures (52-57). Open for the user: A1 decision.
 - L7 (2026-11-30, user, on A1: "sí, usa la hora fija de México"): `user_today(target)` replaced by `access_today()` (always America/Mexico_City); the profile time zone no longer moves unlocks or the end of access. RED: `access_today()` missing. GREEN after reset 115/115 (66 + 49), lock ok. Spec §4.4 bullet updated.
+- L8: 98cf127 assessed medium, `review_due` false (`under_budget`, 32 lines) → no native review; stays pending until a high-risk commit or the user asks. No new independent verifier: this is the correction for verifier advisory A1, pinned by the two new pgTAP tests. T1 ready for push/PR.
