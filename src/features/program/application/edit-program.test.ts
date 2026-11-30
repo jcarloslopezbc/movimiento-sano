@@ -100,27 +100,40 @@ describe("moveBlock", () => {
     blocks: [{ id: "b1" }, { id: "b2" }, { id: "b3" }],
   } as unknown as ProgramOutline;
 
-  it("stores the new order of every block", async () => {
+  it("moves the named block to the target index and stores every block's order", async () => {
     const repository = fakeRepository({ getProgramOutline: vi.fn(async () => outline) });
-    expect(await moveBlock(repository, "p1", 0, 2)).toEqual({ status: "moved" });
+    expect(await moveBlock(repository, "p1", "b1", 2)).toEqual({ status: "moved" });
     expect(repository.setBlockOrder).toHaveBeenCalledWith("p1", ["b2", "b3", "b1"]);
   });
 
-  it("refuses a move outside the list", async () => {
+  it("finds the block by id even if the stored order changed since the screen loaded", async () => {
+    const reordered = { id: "p1", blocks: [{ id: "b3" }, { id: "b1" }, { id: "b2" }] } as unknown as ProgramOutline;
+    const repository = fakeRepository({ getProgramOutline: vi.fn(async () => reordered) });
+    expect(await moveBlock(repository, "p1", "b1", 0)).toEqual({ status: "moved" });
+    expect(repository.setBlockOrder).toHaveBeenCalledWith("p1", ["b1", "b3", "b2"]);
+  });
+
+  it("reports a block that is no longer in the program as stale", async () => {
     const repository = fakeRepository({ getProgramOutline: vi.fn(async () => outline) });
-    expect(await moveBlock(repository, "p1", 0, 3)).toEqual({ status: "invalid_move" });
+    expect(await moveBlock(repository, "p1", "gone", 0)).toEqual({ status: "stale" });
+    expect(repository.setBlockOrder).not.toHaveBeenCalled();
+  });
+
+  it("refuses a target outside the list", async () => {
+    const repository = fakeRepository({ getProgramOutline: vi.fn(async () => outline) });
+    expect(await moveBlock(repository, "p1", "b1", 3)).toEqual({ status: "invalid_move" });
     expect(repository.setBlockOrder).not.toHaveBeenCalled();
   });
 
   it("reports a missing program", async () => {
-    expect(await moveBlock(fakeRepository(), "nope", 0, 1)).toEqual({ status: "not_found" });
+    expect(await moveBlock(fakeRepository(), "nope", "b1", 1)).toEqual({ status: "not_found" });
   });
 
-  it("reports an order changed by someone else", async () => {
+  it("reports an order changed by someone else while saving", async () => {
     const repository = fakeRepository({
       getProgramOutline: vi.fn(async () => outline),
       setBlockOrder: vi.fn(async () => ({ status: "stale" }) as WriteOutcome),
     });
-    expect(await moveBlock(repository, "p1", 0, 1)).toEqual({ status: "stale" });
+    expect(await moveBlock(repository, "p1", "b1", 1)).toEqual({ status: "stale" });
   });
 });

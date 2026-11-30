@@ -89,20 +89,20 @@ export async function deleteWeek(repository: ContentRepository, id: string): Pro
 
 export type MoveResult = { status: "moved" } | { status: "invalid_move" } | { status: "stale" } | Failure;
 
-// Drag-and-drop of a block from one index to another, in the order the coach sees.
+// Drag-and-drop: puts the named block at the target index of the stored order. The block is found
+// by id, so a list reordered by someone else since the screen loaded never moves the wrong block.
 export async function moveBlock(
   repository: ContentRepository,
   programId: string,
-  from: number,
-  to: number,
+  blockId: string,
+  toIndex: number,
 ): Promise<MoveResult> {
   const outline = await repository.getProgramOutline(programId);
   if (!outline) return { status: "not_found" };
-  const order = reorder(
-    outline.blocks.map((block) => block.id),
-    from,
-    to,
-  );
+  const ids = outline.blocks.map((block) => block.id);
+  const from = ids.indexOf(blockId);
+  if (from === -1) return { status: "stale" };
+  const order = reorder(ids, from, toIndex);
   if (!order) return { status: "invalid_move" };
   const outcome = await repository.setBlockOrder(
     programId,

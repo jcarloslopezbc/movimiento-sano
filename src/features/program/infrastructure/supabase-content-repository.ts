@@ -151,7 +151,7 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
   async function remove(table: Table, id: string): Promise<WriteOutcome> {
     const { data, error } = await supabase.from(table).delete().eq("id", id).select("id");
     if (error) return toFailure(error);
-    return data.length > 0 ? { status: "ok", value: undefined } : { status: "not_found" };
+    return (data ?? []).length > 0 ? { status: "ok", value: undefined } : { status: "not_found" };
   }
 
   return {
