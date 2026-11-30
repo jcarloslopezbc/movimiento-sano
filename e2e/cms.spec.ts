@@ -225,6 +225,9 @@ test("a coach builds a routine: days, block weeks and the limits of its length",
   await assign().getByRole("button", { name: "Asignar bloque" }).click();
   await expect(page.getByRole("list", { name: "Bloques que usan la rutina" })).toContainText("Bloque 1: Base → semanas 1 a 4");
   await assign().getByLabel("Bloque", { exact: true }).selectOption({ label: "Bloque 2: Carga" });
+  await assign().getByLabel("Desde la semana").fill("abc");
+  await assign().getByRole("button", { name: "Asignar bloque" }).click();
+  await expect(assign().getByText("Usa un número entero.")).toBeVisible();
   await assign().getByLabel("Desde la semana").fill("6");
   await assign().getByRole("button", { name: "Asignar bloque" }).click();
   await expect(assign().getByText("Las 4 semanas del bloque deben caber en la rutina.")).toBeVisible();

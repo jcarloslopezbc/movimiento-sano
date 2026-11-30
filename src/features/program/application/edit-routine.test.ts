@@ -97,6 +97,17 @@ describe("saveBlockMapping", () => {
     });
   });
 
+  it("does not map a block onto a 2-week routine", async () => {
+    const repository = fakeRepository({
+      getTemplate: vi.fn(async () => ({ ...template, coverWeeks: 2, days: [], blocks: [] })),
+    });
+    expect(await saveBlockMapping(repository, "t1", { blockId: "b1", weekOffset: "0" })).toEqual({
+      status: "invalid",
+      errors: { weekOffset: "out_of_range" },
+    });
+    expect(repository.saveBlockMapping).not.toHaveBeenCalled();
+  });
+
   it("refuses an offset beyond the routine", async () => {
     expect(await saveBlockMapping(withTemplate(), "t1", { blockId: "b1", weekOffset: "5" })).toEqual({
       status: "invalid",

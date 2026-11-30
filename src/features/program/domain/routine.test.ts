@@ -61,6 +61,13 @@ describe("parseBlockMappingInput", () => {
     });
   });
 
+  it("refuses any block on a routine shorter than 4 weeks", () => {
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "0" }, 3)).toEqual({
+      ok: false,
+      errors: { weekOffset: "out_of_range" },
+    });
+  });
+
   it("requires a block", () => {
     expect(parseBlockMappingInput({ blockId: "", weekOffset: "0" }, 8)).toEqual({
       ok: false,

@@ -89,8 +89,9 @@ export async function saveBlockMappingAction(templateId: string, _previous: Form
   const repository = await staffContentRepository();
   if (!isUuid(templateId)) return GONE;
   const values = read(formData, ["blockId", "firstWeek"]);
+  // Whole numbers shift by one; anything else goes through as typed so validation names it.
   const firstWeek = values.firstWeek!.trim();
-  const weekOffset = /^\d+$/.test(firstWeek) && Number(firstWeek) >= 1 ? String(Number(firstWeek) - 1) : firstWeek ? "-1" : "";
+  const weekOffset = /^-?\d+$/.test(firstWeek) ? String(Number(firstWeek) - 1) : firstWeek;
   if (values.blockId && !isUuid(values.blockId)) return GONE;
   const result = await saveBlockMapping(repository, templateId, { blockId: values.blockId, weekOffset });
   if (result.status === "saved") refresh();

@@ -8,8 +8,10 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if (select program_id from public.blocks where id = new.block_id)
-     is distinct from (select program_id from public.workout_templates where id = new.workout_template_id) then
+  -- FOR SHARE: a concurrent move of the block or routine to another program waits for this
+  -- transaction (and its own trigger then sees the mapping), so the check cannot be raced.
+  if (select program_id from public.blocks where id = new.block_id for share)
+     is distinct from (select program_id from public.workout_templates where id = new.workout_template_id for share) then
     raise exception 'a block maps only to a routine of its own program' using errcode = 'check_violation';
   end if;
   return new;

@@ -82,7 +82,8 @@ export function parseBlockMappingInput(raw: Raw<BlockMappingInput>, coverWeeks: 
   const blockField: FieldResult<string> = blockId ? { value: blockId } : { problem: "required" };
   return collect<BlockMappingInput>({
     blockId: blockField,
-    weekOffset: integer(raw.weekOffset, 0, Math.max(0, coverWeeks - WEEKS_PER_BLOCK)),
+    // A routine shorter than a block (max < 0) accepts no offset at all.
+    weekOffset: integer(raw.weekOffset, 0, coverWeeks - WEEKS_PER_BLOCK),
   });
 }
 

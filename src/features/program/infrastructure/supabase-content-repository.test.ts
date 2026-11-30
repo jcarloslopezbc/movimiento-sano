@@ -76,11 +76,13 @@ describe("toProgramOutline", () => {
 
 // Minimal stand-in for the query builder: records the table, the written row and the rpc call.
 function fakeClient(result: { data?: unknown; error?: PostgrestError | null }) {
-  const calls: { table?: string; method?: string; row?: unknown; rpc?: unknown } = {};
+  const calls: { table?: string; method?: string; row?: unknown; rpc?: unknown; filters: Array<[string, unknown]> } = {
+    filters: [],
+  };
   const chain = {
     update: (row: unknown) => ((calls.method = "update"), (calls.row = row), chain),
     insert: (row: unknown) => ((calls.method = "insert"), (calls.row = row), chain),
-    eq: () => chain,
+    eq: (column: string, value: unknown) => (calls.filters.push([column, value]), chain),
     select: () => chain,
     maybeSingle: async () => ({ data: result.data ?? null, error: result.error ?? null }),
     single: async () => ({ data: result.data ?? null, error: result.error ?? null }),
@@ -173,6 +175,16 @@ describe("routine writes", () => {
     const updated = fakeClient({ data: { id: "d1" } });
     await createSupabaseContentRepository(updated.client).saveDay("t2", { weekFrom: 1, weekTo: 4, dayIndex: 1, title: "A" }, "d1");
     expect(updated.calls.row).not.toHaveProperty("workout_template_id");
+  });
+
+  it("updates a row only under the parent it was given", async () => {
+    const days = fakeClient({ data: null });
+    const result = await createSupabaseContentRepository(days.client).saveDay("t1", { weekFrom: 1, weekTo: 4, dayIndex: 1, title: "A" }, "d9");
+    expect(days.calls.filters).toEqual([["id", "d9"], ["workout_template_id", "t1"]]);
+    expect(result).toEqual({ status: "not_found" });
+    const blocks = fakeClient({ data: { id: "b1" } });
+    await createSupabaseContentRepository(blocks.client).saveBlock("p1", block, "b1");
+    expect(blocks.calls.filters).toEqual([["id", "b1"], ["program_id", "p1"]]);
   });
 
   it("reports a block of another program as not_found", async () => {

@@ -200,18 +200,24 @@ function mappingRow(input: BlockMappingInput) {
 type Table = "programs" | "blocks" | "weeks" | "workout_templates" | "workout_days" | "block_templates";
 
 export function createSupabaseContentRepository(supabase: SupabaseClient): ContentRepository {
-  // Insert without id (with the parent), update with id (never the parent, so a row cannot move to
-  // another program or block). RLS-hidden or missing rows come back as not_found, and so does a
-  // parent deleted meanwhile (foreign key violation on insert).
+  // Insert without id (with the parent); update by id under that same parent, never writing the
+  // parent, so a row can neither move nor be edited through another parent's page. RLS-hidden,
+  // missing or foreign rows come back as not_found, and so does a parent deleted meanwhile
+  // (foreign key violation on insert).
   async function save(
     table: Table,
     row: Record<string, unknown>,
     parent: Record<string, string>,
     id?: string,
   ): Promise<WriteOutcome<string>> {
-    const query = id
-      ? supabase.from(table).update(row).eq("id", id).select("id").maybeSingle()
-      : supabase.from(table).insert({ ...row, ...parent }).select("id").single();
+    let query;
+    if (id) {
+      let update = supabase.from(table).update(row).eq("id", id);
+      for (const [column, value] of Object.entries(parent)) update = update.eq(column, value);
+      query = update.select("id").maybeSingle();
+    } else {
+      query = supabase.from(table).insert({ ...row, ...parent }).select("id").single();
+    }
     const { data, error } = await query;
     if (error?.code === "23503") return { status: "not_found" };
     // block_templates trigger: the block belongs to another program than the routine.

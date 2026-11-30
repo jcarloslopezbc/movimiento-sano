@@ -1,7 +1,7 @@
 -- Routines: a block maps only to a routine of its own program (odd/tasks/e2-content.md S1, T3b).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 insert into public.programs (id, slug, title, kind, duration_weeks) values
   ('00000000-0000-0000-0000-00000000a301', 'routines-a', 'A', 'core_sano', 8),
@@ -36,6 +36,9 @@ select throws_ok(
     where id = '00000000-0000-0000-0000-00000000b301'$$,
   '23514', 'a block mapped to routines cannot move to another program',
   'a mapped block cannot move to another program');
+select ok(
+  pg_get_functiondef('public.block_templates_check_program()'::regprocedure) ~* 'for share',
+  'the mapping check locks both parents, so a concurrent move of either waits');
 
 select * from finish();
 rollback;
