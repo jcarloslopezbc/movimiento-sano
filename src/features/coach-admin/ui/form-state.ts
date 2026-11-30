@@ -12,7 +12,7 @@ export type FormState = {
 
 export const IDLE: FormState = { status: "idle" };
 
-type Entity = "program" | "block" | "week";
+type Entity = "program" | "block" | "week" | "template" | "day" | "mapping";
 
 const REQUIRED = "Este campo es obligatorio.";
 const CHOOSE = "Elige una opción de la lista.";
@@ -32,6 +32,16 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
     out_of_range: "Debe estar entre 1 y 10 y no ser menor que el RPE mínimo.",
   },
   rirTarget: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 0 y 10." },
+  environment: { invalid: CHOOSE },
+  level: { invalid: CHOOSE },
+  coverWeeks: {
+    invalid: WHOLE_NUMBER,
+    out_of_range: "Debe ser al menos 1 y cubrir las semanas que ya usan sus días y bloques.",
+  },
+  weekFrom: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar dentro de las semanas de la rutina." },
+  weekTo: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar dentro de la rutina y no antes de la semana inicial." },
+  dayIndex: { invalid: WHOLE_NUMBER, out_of_range: "Elige un día del 1 al 5." },
+  weekOffset: { invalid: WHOLE_NUMBER, out_of_range: "Las 4 semanas del bloque deben caber en la rutina." },
 };
 
 export function fieldErrorMessage(field: string, problem: FieldProblem): string {
@@ -46,7 +56,7 @@ const FAILURES = {
 } as const;
 
 export function toFormState(
-  result: SaveResult<Record<string, unknown>, "slug_taken" | "position_taken">,
+  result: SaveResult<Record<string, unknown>, "slug_taken" | "position_taken" | "block_taken">,
   values: Record<string, string>,
   entity: Entity,
 ): FormState {
@@ -56,7 +66,7 @@ export function toFormState(
     case "invalid": {
       const fieldErrors: Record<string, string> = {};
       for (const [field, problem] of Object.entries(result.errors)) {
-        const key = field === "position" && entity !== "program" ? `${entity}Position` : field;
+        const key = field === "position" ? `${entity}Position` : field;
         fieldErrors[field] = fieldErrorMessage(key, problem as FieldProblem);
       }
       return { status: "error", message: "Revisa los campos marcados.", fieldErrors, values };
@@ -69,6 +79,10 @@ export function toFormState(
       const message =
         entity === "week" ? "Esa semana ya existe en este bloque." : "Ese número ya está ocupado en este programa.";
       return { status: "error", message, fieldErrors: { position: message }, values };
+    }
+    case "block_taken": {
+      const message = "Ese bloque ya usa esta rutina.";
+      return { status: "error", message, fieldErrors: { blockId: message }, values };
     }
     default:
       return { status: "error", message: FAILURES[result.status], values };

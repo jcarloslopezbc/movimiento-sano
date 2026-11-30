@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { createSupabaseContentRepository, toFailure, toProgramOutline } = await import("./supabase-content-repository");
+const { createSupabaseContentRepository, toFailure, toProgramOutline, toTemplate } = await import("./supabase-content-repository");
 
 const pgError = (code: string) => ({ code, message: "m", details: "", hint: "", name: "PostgrestError" }) as PostgrestError;
 
@@ -133,5 +133,58 @@ describe("createSupabaseContentRepository", () => {
     expect(order.calls.rpc).toEqual({ name: "set_block_order", args: { program: "p1", ordered: ["b1"] } });
     const save = fakeClient({ error: pgError("22023") });
     expect(await createSupabaseContentRepository(save.client).saveBlock("p1", block)).toEqual({ status: "unavailable" });
+  });
+});
+
+describe("toTemplate", () => {
+  it("maps a routine with its days by week and weekday, and its blocks by offset", () => {
+    const template = toTemplate({
+      id: "t1",
+      program_id: "p1",
+      environment: "gym",
+      level: "basic",
+      title: "Gym",
+      cover_weeks: 8,
+      workout_days: [
+        { id: "d2", workout_template_id: "t1", week_from: 5, week_to: 8, day_index: 1, title: "B", video_id: null },
+        { id: "d3", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 2, title: "C", video_id: "v1" },
+        { id: "d1", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 1, title: "A", video_id: null },
+      ],
+      block_templates: [
+        { id: "m2", block_id: "b2", workout_template_id: "t1", week_offset: 4 },
+        { id: "m1", block_id: "b1", workout_template_id: "t1", week_offset: 0 },
+      ],
+    });
+    expect(template).toMatchObject({ id: "t1", programId: "p1", coverWeeks: 8 });
+    expect(template.days.map((day) => day.id)).toEqual(["d1", "d3", "d2"]);
+    expect(template.days[1]).toEqual({ id: "d3", templateId: "t1", weekFrom: 1, weekTo: 4, dayIndex: 2, title: "C", videoId: "v1" });
+    expect(template.blocks).toEqual([
+      { id: "m1", templateId: "t1", blockId: "b1", weekOffset: 0 },
+      { id: "m2", templateId: "t1", blockId: "b2", weekOffset: 4 },
+    ]);
+  });
+});
+
+describe("routine writes", () => {
+  it("creates a day under its routine and never moves it on update", async () => {
+    const created = fakeClient({ data: { id: "d1" } });
+    await createSupabaseContentRepository(created.client).saveDay("t1", { weekFrom: 1, weekTo: 4, dayIndex: 1, title: "A" });
+    expect(created.calls).toMatchObject({ table: "workout_days", method: "insert", row: { workout_template_id: "t1", week_from: 1 } });
+    const updated = fakeClient({ data: { id: "d1" } });
+    await createSupabaseContentRepository(updated.client).saveDay("t2", { weekFrom: 1, weekTo: 4, dayIndex: 1, title: "A" }, "d1");
+    expect(updated.calls.row).not.toHaveProperty("workout_template_id");
+  });
+
+  it("reports a block of another program as not_found", async () => {
+    const { client } = fakeClient({ error: pgError("23514") });
+    const result = await createSupabaseContentRepository(client).saveBlockMapping("t1", { blockId: "b9", weekOffset: 0 });
+    expect(result).toEqual({ status: "not_found" });
+  });
+
+  it("reports a block already mapped to the routine as conflict", async () => {
+    const { client, calls } = fakeClient({ error: pgError("23505") });
+    const result = await createSupabaseContentRepository(client).saveBlockMapping("t1", { blockId: "b1", weekOffset: 0 });
+    expect(result).toEqual({ status: "conflict" });
+    expect(calls.table).toBe("block_templates");
   });
 });

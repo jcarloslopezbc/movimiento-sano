@@ -4,6 +4,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContentRepository, WriteOutcome } from "../application/ports";
 import type { Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
+import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 
 // ContentRepository over the content tables. Use the request's server client (publishable key):
 // RLS decides who writes (only coach and admin), so a student's write fails as forbidden or
@@ -127,7 +128,76 @@ function weekRow(input: WeekInput) {
   return { position: input.position, focus_md: input.focusMd };
 }
 
-type Table = "programs" | "blocks" | "weeks";
+type DayRow = {
+  id: string;
+  workout_template_id: string;
+  week_from: number;
+  week_to: number;
+  day_index: number;
+  title: string;
+  video_id: string | null;
+};
+type MappingRow = { id: string; block_id: string; workout_template_id: string; week_offset: number };
+type TemplateRow = {
+  id: string;
+  program_id: string;
+  environment: WorkoutTemplate["environment"];
+  level: WorkoutTemplate["level"];
+  title: string;
+  cover_weeks: number;
+  workout_days: DayRow[];
+  block_templates: MappingRow[];
+};
+
+const TEMPLATE_SELECT =
+  "id, program_id, environment, level, title, cover_weeks, " +
+  "workout_days(id, workout_template_id, week_from, week_to, day_index, title, video_id), " +
+  "block_templates(id, block_id, workout_template_id, week_offset)";
+
+// Days sorted by first week then weekday, mapped blocks by their routine weeks.
+export function toTemplate(row: TemplateRow): WorkoutTemplate {
+  return {
+    id: row.id,
+    programId: row.program_id,
+    environment: row.environment,
+    level: row.level,
+    title: row.title,
+    coverWeeks: row.cover_weeks,
+    days: [...row.workout_days]
+      .sort((a, b) => a.week_from - b.week_from || a.day_index - b.day_index)
+      .map((day) => ({
+        id: day.id,
+        templateId: day.workout_template_id,
+        weekFrom: day.week_from,
+        weekTo: day.week_to,
+        dayIndex: day.day_index,
+        title: day.title,
+        videoId: day.video_id,
+      })),
+    blocks: [...row.block_templates]
+      .sort((a, b) => a.week_offset - b.week_offset)
+      .map((mapping) => ({
+        id: mapping.id,
+        templateId: mapping.workout_template_id,
+        blockId: mapping.block_id,
+        weekOffset: mapping.week_offset,
+      })),
+  };
+}
+
+function templateRow(input: TemplateInput) {
+  return { environment: input.environment, level: input.level, title: input.title, cover_weeks: input.coverWeeks };
+}
+
+function dayRow(input: DayInput) {
+  return { week_from: input.weekFrom, week_to: input.weekTo, day_index: input.dayIndex, title: input.title };
+}
+
+function mappingRow(input: BlockMappingInput) {
+  return { block_id: input.blockId, week_offset: input.weekOffset };
+}
+
+type Table = "programs" | "blocks" | "weeks" | "workout_templates" | "workout_days" | "block_templates";
 
 export function createSupabaseContentRepository(supabase: SupabaseClient): ContentRepository {
   // Insert without id (with the parent), update with id (never the parent, so a row cannot move to
@@ -144,6 +214,8 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
       : supabase.from(table).insert({ ...row, ...parent }).select("id").single();
     const { data, error } = await query;
     if (error?.code === "23503") return { status: "not_found" };
+    // block_templates trigger: the block belongs to another program than the routine.
+    if (error?.code === "23514" && table === "block_templates") return { status: "not_found" };
     if (error) return toFailure(error);
     return data ? { status: "ok", value: data.id as string } : { status: "not_found" };
   }
@@ -184,5 +256,29 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
       if (error?.code === "22023") return { status: "stale" };
       return error ? toFailure(error) : { status: "ok", value: undefined };
     },
+
+    async listTemplates(programId) {
+      const { data, error } = await supabase
+        .from("workout_templates")
+        .select(TEMPLATE_SELECT)
+        .eq("program_id", programId)
+        .order("title");
+      if (error) throw new Error(`Could not list routines: ${error.message}`, { cause: error });
+      return (data as unknown as TemplateRow[]).map(toTemplate);
+    },
+
+    async getTemplate(templateId) {
+      const { data, error } = await supabase.from("workout_templates").select(TEMPLATE_SELECT).eq("id", templateId).maybeSingle();
+      if (error) throw new Error(`Could not read the routine: ${error.message}`, { cause: error });
+      return data ? toTemplate(data as unknown as TemplateRow) : null;
+    },
+
+    saveTemplate: (programId, input, id) => save("workout_templates", templateRow(input), { program_id: programId }, id),
+    saveDay: (templateId, input, id) => save("workout_days", dayRow(input), { workout_template_id: templateId }, id),
+    saveBlockMapping: (templateId, input, id) =>
+      save("block_templates", mappingRow(input), { workout_template_id: templateId }, id),
+    deleteTemplate: (id) => remove("workout_templates", id),
+    deleteDay: (id) => remove("workout_days", id),
+    deleteBlockMapping: (id) => remove("block_templates", id),
   };
 }

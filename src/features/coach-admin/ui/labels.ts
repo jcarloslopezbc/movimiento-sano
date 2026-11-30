@@ -1,4 +1,5 @@
 import type { ProgramKind, ProgressionRule } from "@/features/program/domain/program";
+import type { TrainingEnvironment, TrainingLevel } from "@/features/program/domain/routine";
 
 // Spanish names the coach sees for the database enums.
 export const PROGRAM_KIND_LABELS: Record<ProgramKind, string> = {
@@ -15,6 +16,17 @@ export const PROGRESSION_RULE_LABELS: Record<ProgressionRule, string> = {
   load_priority: "Prioridad de carga",
   volume_priority: "Prioridad de volumen",
   deload: "Descarga",
+};
+
+export const ENVIRONMENT_LABELS: Record<TrainingEnvironment, string> = {
+  gym: "Gimnasio",
+  home: "Casa",
+};
+
+export const LEVEL_LABELS: Record<TrainingLevel, string> = {
+  basic: "Básico",
+  intermediate: "Intermedio",
+  advanced: "Avanzado",
 };
 
 export function options<K extends string>(labels: Record<K, string>) {

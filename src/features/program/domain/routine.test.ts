@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+
+import { parseBlockMappingInput, parseDayInput, parseTemplateInput, weeksOfBlock } from "./routine";
+
+describe("parseTemplateInput", () => {
+  it("accepts a routine", () => {
+    expect(parseTemplateInput({ environment: "gym", level: "basic", title: " Gym básico ", coverWeeks: "8" })).toEqual({
+      ok: true,
+      value: { environment: "gym", level: "basic", title: "Gym básico", coverWeeks: 8 },
+    });
+  });
+
+  it.each([
+    ["environment", { environment: "park" }, "invalid"],
+    ["level", { level: "" }, "required"],
+    ["title", { title: " " }, "required"],
+    ["coverWeeks", { coverWeeks: "0" }, "out_of_range"],
+    ["coverWeeks", { coverWeeks: "40000" }, "out_of_range"],
+  ])("rejects %s %o as %s", (field, patch, problem) => {
+    const valid = { environment: "home", level: "advanced", title: "Casa", coverWeeks: "4" };
+    expect(parseTemplateInput({ ...valid, ...patch })).toEqual({ ok: false, errors: { [field]: problem } });
+  });
+});
+
+describe("parseDayInput", () => {
+  const valid = { weekFrom: "1", weekTo: "4", dayIndex: "2", title: "Tren inferior" };
+
+  it("accepts a day used in weeks 1-4", () => {
+    expect(parseDayInput(valid, 8)).toEqual({
+      ok: true,
+      value: { weekFrom: 1, weekTo: 4, dayIndex: 2, title: "Tren inferior" },
+    });
+  });
+
+  it.each([
+    ["dayIndex", { dayIndex: "6" }, "out_of_range"],
+    ["dayIndex", { dayIndex: "0" }, "out_of_range"],
+    ["weekFrom", { weekFrom: "0" }, "out_of_range"],
+    ["weekTo", { weekFrom: "5", weekTo: "4" }, "out_of_range"],
+    ["weekTo", { weekTo: "9" }, "out_of_range"],
+    ["title", { title: "" }, "required"],
+  ])("rejects %s %o as %s within an 8-week routine", (field, patch, problem) => {
+    expect(parseDayInput({ ...valid, ...patch }, 8)).toEqual({ ok: false, errors: { [field]: problem } });
+  });
+});
+
+describe("parseBlockMappingInput", () => {
+  const block = "00000000-0000-0000-0000-00000000b001";
+
+  it("maps a block to weeks 5-8 of an 8-week routine", () => {
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "4" }, 8)).toEqual({
+      ok: true,
+      value: { blockId: block, weekOffset: 4 },
+    });
+  });
+
+  it("refuses an offset whose 4 block weeks fall outside the routine", () => {
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "5" }, 8)).toEqual({
+      ok: false,
+      errors: { weekOffset: "out_of_range" },
+    });
+  });
+
+  it("requires a block", () => {
+    expect(parseBlockMappingInput({ blockId: "", weekOffset: "0" }, 8)).toEqual({
+      ok: false,
+      errors: { blockId: "required" },
+    });
+  });
+});
+
+describe("weeksOfBlock", () => {
+  it("names the routine weeks a mapped block uses", () => {
+    expect(weeksOfBlock(4)).toEqual({ from: 5, to: 8 });
+  });
+});

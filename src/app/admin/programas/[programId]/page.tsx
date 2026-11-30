@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { ENVIRONMENT_LABELS, LEVEL_LABELS } from "@/features/coach-admin/ui/labels";
 import { BlockForm, BlockList, DeleteProgramButton, ProgramForm } from "@/features/coach-admin/ui/program-forms";
+import { TemplateForm } from "@/features/coach-admin/ui/routine-forms";
 import { isUuid, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
 import { BLOCKS_PER_PROGRAM } from "@/features/program/domain/program";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
@@ -18,6 +20,7 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
   const { programId } = await params;
   const program = isUuid(programId) ? await repository.getProgramOutline(programId) : null;
   if (!program) notFound();
+  const templates = await repository.listTemplates(program.id);
   const usedPositions = new Set(program.blocks.map((block) => block.position));
   const nextPosition = Array.from({ length: BLOCKS_PER_PROGRAM }, (_, index) => index + 1).find(
     (position) => !usedPositions.has(position),
@@ -44,6 +47,31 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
           ) : (
             <p className="text-muted-foreground">El programa ya tiene sus {BLOCKS_PER_PROGRAM} bloques.</p>
           )}
+        </CardContent>
+      </Card>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-xl">Rutinas</h2>
+        {templates.length === 0 ? (
+          <p className="text-muted-foreground">Este programa todavía no tiene rutinas.</p>
+        ) : (
+          <ul aria-label="Rutinas" className="flex flex-col gap-2">
+            {templates.map((template) => (
+              <li key={template.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2">
+                <Link href={`/admin/programas/${program.id}/rutinas/${template.id}`} className="font-semibold underline-offset-4 hover:underline">
+                  {template.title}
+                </Link>
+                <span className="text-sm text-muted-foreground">
+                  {ENVIRONMENT_LABELS[template.environment]} · {LEVEL_LABELS[template.level]} · {template.coverWeeks} semanas
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <h2 className="text-xl">Nueva rutina</h2>
+          <TemplateForm programId={program.id} />
         </CardContent>
       </Card>
     </>

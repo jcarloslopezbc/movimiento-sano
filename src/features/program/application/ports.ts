@@ -1,4 +1,5 @@
 import type { BlockInput, Program, ProgramInput, ProgramOutline, WeekInput } from "../domain/program";
+import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 
 // What the CMS needs from content storage (Supabase in production, with RLS: only staff write).
 // Reads throw when storage fails; writes report an outcome the use cases translate.
@@ -26,4 +27,16 @@ export interface ContentRepository {
   deleteWeek(id: string): Promise<WriteOutcome>;
   // Renumbers every block of the program 1..n in this order, atomically.
   setBlockOrder(programId: string, orderedBlockIds: string[]): Promise<WriteOutcome>;
+
+  // Routines of a program with their days and block mappings.
+  listTemplates(programId: string): Promise<WorkoutTemplate[]>;
+  getTemplate(templateId: string): Promise<WorkoutTemplate | null>;
+  saveTemplate(programId: string, input: TemplateInput, id?: string): Promise<WriteOutcome<string>>;
+  saveDay(templateId: string, input: DayInput, id?: string): Promise<WriteOutcome<string>>;
+  // `conflict`: the block is already mapped to this routine; `not_found` also when the block
+  // belongs to another program.
+  saveBlockMapping(templateId: string, input: BlockMappingInput, id?: string): Promise<WriteOutcome<string>>;
+  deleteTemplate(id: string): Promise<WriteOutcome>;
+  deleteDay(id: string): Promise<WriteOutcome>;
+  deleteBlockMapping(id: string): Promise<WriteOutcome>;
 }

@@ -191,3 +191,66 @@ test("a student never receives the CMS", async ({ page }) => {
   const body = await (await page.request.get("/admin/programas", { maxRedirects: 0 })).text();
   expect(body).not.toContain("Nuevo programa");
 });
+
+test("a coach builds a routine: days, block weeks and the limits of its length", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("rutinas").split("@")[0]!.toLowerCase();
+  await createProgram(page, "Programa con rutinas", slug);
+  await createBlock(page, "Base");
+  await createBlock(page, "Carga");
+
+  const routine = page.getByRole("form", { name: "Nueva rutina" });
+  await routine.getByLabel("Título").fill("Gym básico");
+  await routine.getByLabel("Entorno").selectOption({ label: "Gimnasio" });
+  await routine.getByLabel("Nivel").selectOption({ label: "Básico" });
+  await routine.getByLabel("Duración en semanas").fill("8");
+  await routine.getByRole("button", { name: "Crear rutina" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Gym básico" })).toBeVisible();
+
+  // Days live inside the routine's weeks.
+  const day = page.getByRole("form", { name: "Nuevo día" });
+  await day.getByLabel("Título del día").fill("Tren inferior");
+  await day.getByLabel("Día (1-5)").fill("1");
+  await day.getByLabel("Hasta la semana").fill("9");
+  await day.getByRole("button", { name: "Crear día" }).click();
+  await expect(day.getByText("Debe estar dentro de la rutina y no antes de la semana inicial.")).toBeVisible();
+  await day.getByLabel("Hasta la semana").fill("4");
+  await day.getByRole("button", { name: "Crear día" }).click();
+  await expect(page.getByRole("form", { name: "Día 1, semanas 1 a 4" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Nuevo día" }).getByLabel("Título del día")).toHaveValue("");
+
+  // Each block uses 4 routine weeks, all inside the routine, once per routine.
+  const assign = () => page.getByRole("form", { name: "Asignar bloque" });
+  await assign().getByLabel("Bloque", { exact: true }).selectOption({ label: "Bloque 1: Base" });
+  await assign().getByRole("button", { name: "Asignar bloque" }).click();
+  await expect(page.getByRole("list", { name: "Bloques que usan la rutina" })).toContainText("Bloque 1: Base → semanas 1 a 4");
+  await assign().getByLabel("Bloque", { exact: true }).selectOption({ label: "Bloque 2: Carga" });
+  await assign().getByLabel("Desde la semana").fill("6");
+  await assign().getByRole("button", { name: "Asignar bloque" }).click();
+  await expect(assign().getByText("Las 4 semanas del bloque deben caber en la rutina.")).toBeVisible();
+  await assign().getByLabel("Desde la semana").fill("5");
+  await assign().getByRole("button", { name: "Asignar bloque" }).click();
+  await expect(page.getByRole("list", { name: "Bloques que usan la rutina" })).toContainText("Bloque 2: Carga → semanas 5 a 8");
+  await assign().getByLabel("Bloque", { exact: true }).selectOption({ label: "Bloque 1: Base" });
+  await assign().getByRole("button", { name: "Asignar bloque" }).click();
+  await expect(assign().getByText("Ese bloque ya usa esta rutina.").first()).toBeVisible();
+
+  // The routine cannot become shorter than the weeks its blocks use.
+  const data = page.getByRole("form", { name: "Datos de la rutina" });
+  await data.getByLabel("Duración en semanas").fill("4");
+  await data.getByRole("button", { name: "Guardar rutina" }).click();
+  await expect(data.getByText("Debe ser al menos 1 y cubrir las semanas que ya usan sus días y bloques.")).toBeVisible();
+  await expect(data.getByLabel("Entorno")).toHaveValue("gym");
+
+  // Remove a mapping and a day, then the routine.
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("list", { name: "Bloques que usan la rutina" }).getByRole("listitem").filter({ hasText: "Carga" }).getByRole("button", { name: "Quitar" }).click();
+  await expect(page.getByRole("list", { name: "Bloques que usan la rutina" }).getByRole("listitem")).toHaveCount(1);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("form", { name: "Día 1, semanas 1 a 4" }).getByRole("button", { name: "Borrar día" }).click();
+  await expect(page.getByText("Esta rutina todavía no tiene días.")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar rutina" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Programa con rutinas" })).toBeVisible();
+  await expect(page.getByText("Este programa todavía no tiene rutinas.")).toBeVisible();
+});
