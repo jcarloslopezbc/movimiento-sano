@@ -2,7 +2,7 @@
 -- odd/tasks/e2-content.md S1-S4).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(64);
+select plan(66);
 
 -- Fixtures (as postgres). Students: s1 active in P (day 30, so blocks 1-2), s2 expired,
 -- s3 never enrolled, s4 active status but past its end date, s5 active in P from today.
@@ -97,6 +97,14 @@ select is(public.enrollment_current_block(current_date - 30, 1, current_date), 3
 select is(public.enrollment_current_block(current_date, 11, current_date), 12, 'the override is capped at 12 too');
 select is(public.enrollment_current_block(current_date + 1, 0, current_date), 0, 'an enrollment starting tomorrow has no block yet');
 select is(public.enrollment_current_block(current_date + 365, 0, current_date), 0, 'an enrollment starting next year has no block yet');
+
+-- S3 (L7): "today" for access is always Mexico City, whatever time zone the student picks.
+update public.profiles set timezone = 'Pacific/Kiritimati' where user_id = '00000000-0000-0000-0000-000000000101';
+update public.profiles set timezone = 'Pacific/Pago_Pago' where user_id = '00000000-0000-0000-0000-000000000105';
+select is(public.access_today(), (now() at time zone 'America/Mexico_City')::date, 'access dates use Mexico City time');
+select ok(
+  not exists (select 1 from pg_catalog.pg_proc where proname = 'user_today' and pronamespace = 'public'::regnamespace),
+  'no access check reads the student time zone');
 
 -- S1: positions can be swapped inside one transaction (drag-and-drop ordering), duplicates cannot stay.
 update public.blocks set position = 2 where id = '00000000-0000-0000-0000-00000000b001';

@@ -221,16 +221,15 @@ as $$
   end;
 $$;
 
--- "Today" in the user's time zone (profiles.timezone), so access starts and ends at local midnight.
-create function public.user_today(target uuid)
+-- "Today" for access and drip is always Mexico City time: the student-editable profiles.timezone
+-- must not move unlocks or the end of access.
+create function public.access_today()
 returns date
 language sql
 stable
-security definer
 set search_path = ''
 as $$
-  select (now() at time zone coalesce(
-    (select timezone from public.profiles where user_id = target), 'America/Mexico_City'))::date;
+  select (now() at time zone 'America/Mexico_City')::date;
 $$;
 
 -- Enrollments that grant access today: status active, inside their dates, program published.
@@ -247,8 +246,8 @@ as $$
   where e.user_id = target
     and p.is_published
     and e.status = 'active'
-    and e.starts_on <= public.user_today(target)
-    and (e.ends_on is null or e.ends_on >= public.user_today(target));
+    and e.starts_on <= public.access_today()
+    and (e.ends_on is null or e.ends_on >= public.access_today());
 $$;
 
 create function public.is_staff()
@@ -292,7 +291,7 @@ begin
     from public.blocks b
     join public.active_enrollments(target) e on e.program_id = b.program_id
     where b.id = block
-      and b.position <= public.enrollment_current_block(e.starts_on, e.unlock_offset, public.user_today(target))
+      and b.position <= public.enrollment_current_block(e.starts_on, e.unlock_offset, public.access_today())
   );
 end;
 $$;
@@ -360,7 +359,7 @@ create policy "enrollments: students read their own" on public.enrollments
   for select to authenticated using (user_id = (select auth.uid()));
 
 revoke execute on function public.set_updated_at() from public, anon, authenticated;
-revoke execute on function public.user_today(uuid) from public, anon, authenticated;
+revoke execute on function public.access_today() from public, anon, authenticated;
 revoke execute on function public.active_enrollments(uuid) from public, anon, authenticated;
 revoke execute on function public.enrollment_current_block(date, integer, date) from public, anon;
 grant execute on function public.enrollment_current_block(date, integer, date) to authenticated;
