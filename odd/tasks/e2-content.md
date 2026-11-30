@@ -1,7 +1,7 @@
 # E2: content model + CMS
 
 Objective: E2 "Content model + CMS — Tables, RLS, admin CRUD, Bunny picker, seed scripts" (spec §11), plus a minimal `enrollments` table so the student read policies are final from the start.
-Branch: `feat/e2-content-schema` (T1), later slices on their own branches · Delivery: `ask-on-risk`, one PR per slice (≈400 lines), push/PR on request · Test runner: pgTAP (`supabase test db`), Vitest (unit), Playwright (e2e) against local Supabase.
+Branch: `feat/e2-content-schema` (T1, merged #14), `feat/e2-content-feature` (T2) · Delivery: `ask-on-risk`, one PR per slice (≈400 lines), push/PR on request · Test runner: pgTAP (`supabase test db`), Vitest (unit), Playwright (e2e) against local Supabase.
 
 ## Specs
 
@@ -17,14 +17,14 @@ Branch: `feat/e2-content-schema` (T1), later slices on their own branches · Del
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
 | T1 | S1 S2 S3 S4 | inline | done (L3-L8) | afa9670, d641446, 98cf127 |
-| T2 | S1 S3 | inline | pending | |
+| T2 | S1 S3 S5 | inline | verifying (L11) | 737e183 |
 | T3 | S5 | inline | pending | |
 | T4 | S5 | inline | pending | |
 | T5 | S6 | inline | pending | |
 | T6 | S1-S6 | inline | pending | |
 
 - T1 (E2.1): migration with the content tables, enums, `enrollments`, `updated_at` trigger, `block_unlocked()`, grants and RLS; pgTAP tests. Risk: items 1-2.
-- T2 (E2.2): feature `content` (domain, ports, Supabase adapters, use cases), unit tests.
+- T2 (E2.2): feature `program` (spec §3.3 name; was `content`): domain + validation, `ContentRepository` port, CMS use cases and Supabase adapter for programs, blocks and weeks; `set_block_order()` for drag-and-drop. Routines, days, exercises and library follow the same pattern with their CMS screens (T3). Risk: item 2 (new staff-guarded DB function).
 - T3 (E2.3): `/admin` CMS CRUD, markdown editor, drag-and-drop ordering; e2e. Risk: item 2.
 - T4 (E2.4): Bunny picker (server-side list, register in `videos`); needs Bunny secrets from the user. Constraint (L5, A2): `videos` is readable with any active enrollment, so the §5.5 signer must authorize through the day/exercise/library row the student can read, never through `videos` alone. Risk: items 2, 5.
 - T5 (E2.5): seed scripts for unambiguous content.
@@ -44,3 +44,4 @@ Route evidence: sequential slices sharing the schema; no parallel units, no writ
 - L8: 98cf127 assessed medium, `review_due` false (`under_budget`, 32 lines) → no native review; stays pending until a high-risk commit or the user asks. No new independent verifier: this is the correction for verifier advisory A1, pinned by the two new pgTAP tests. T1 ready for push/PR.
 - L9 (2026-11-30, user: "sí, haz el push y abre el PR"): pushed `feat/e2-content-schema`, opened PR #14 (single PR, ~640 lines, migration + its tests). Next: CI on the PR, merge on request, then the first `migrate-staging` run applies the migration.
 - L10 (2026-11-30, user: "sí, haz el merge"): PR #14 merged (3d52873) after CI green. Publish image run 46453705725 applied `20261130151616_content_and_enrollments.sql` on staging, deploy ok; CI on main run 46453705861 checked. Next: T2 (feature `content`).
+- L11 (2026-11-30, user: "sí, empieza con T2"). Branch `feat/e2-content-feature` (L10 rollout log cherry-picked). Feature named `program` per spec §3.3. Domain `program.ts` (enums, `parseProgramInput`/`parseBlockInput`/`parseWeekInput` reporting every field problem, `reorder`); use cases `edit-program.ts`; port `ContentRepository`; adapter `supabase-content-repository.ts`. Reordering needs one atomic statement (probe: a partial upsert fails on NOT NULL, read-then-upsert races on titles) → migration `20261130160010_content_block_order.sql`: `set_block_order(program, ordered)` security invoker, staff check, locks the program's blocks, refuses lists that do not name every block once (22023). RED: vitest module missing (domain, use cases); pgTAP `content-order.test.sql` failed (function missing). GREEN: vitest 201/201 (program 51), pgTAP 122/122 (66 + 49 + 7), typecheck and lint clean. Adapter probe against local Supabase (scratch coach/student, removed; 0 leftovers): create ok, duplicate slug/position conflict, week ok, reorder ok (outline 1:B3, 2:B1, 3:B2, RPE 6.5 kept), partial order stale, update of missing id not_found, student create/order forbidden, student update/delete not_found, delete with enrollment in_use, delete ok. Spec §4.4 note and `src/features/program/README.md` added. Commit 737e183. Independent verifier launched (item 2).
