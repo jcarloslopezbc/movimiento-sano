@@ -1,7 +1,7 @@
 -- Block reordering for the CMS (docs/technical-spec.md §7 drag-and-drop; odd/tasks/e2-content.md S5).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(10);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000201', 'student@test.local'),
@@ -41,6 +41,20 @@ select throws_ok(
     '00000000-0000-0000-0000-00000000b201', '00000000-0000-0000-0000-00000000b201', '00000000-0000-0000-0000-00000000b202']::uuid[])$$,
   '22023', 'the order must list every block of the program exactly once',
   'a repeated block is refused');
+select throws_ok(
+  $$select public.set_block_order('00000000-0000-0000-0000-00000000a201', null)$$,
+  '22023', 'the order must list every block of the program exactly once',
+  'a null order is refused');
+select throws_ok(
+  $$select public.set_block_order('00000000-0000-0000-0000-00000000a201', array[
+    null, '00000000-0000-0000-0000-00000000b201', '00000000-0000-0000-0000-00000000b202']::uuid[])$$,
+  '22023', 'the order must list every block of the program exactly once',
+  'a null element is refused');
+select throws_ok(
+  $$select public.set_block_order('00000000-0000-0000-0000-00000000a201', array[[
+    '00000000-0000-0000-0000-00000000b201', '00000000-0000-0000-0000-00000000b202', '00000000-0000-0000-0000-00000000b203']]::uuid[])$$,
+  '22023', 'the order must list every block of the program exactly once',
+  'a two-dimensional order is refused');
 reset role;
 
 set local role authenticated;

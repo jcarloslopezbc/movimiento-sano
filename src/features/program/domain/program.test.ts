@@ -26,6 +26,7 @@ describe("parseProgramInput", () => {
     ["durationWeeks", { durationWeeks: "0" }, "out_of_range"],
     ["durationWeeks", { durationWeeks: "4.5" }, "invalid"],
     ["durationWeeks", { durationWeeks: "" }, "required"],
+    ["durationWeeks", { durationWeeks: "3000000000" }, "out_of_range"],
   ])("rejects %s %o as %s", (field, patch, problem) => {
     expect(parseProgramInput({ ...valid, ...patch })).toEqual({ ok: false, errors: { [field]: problem } });
   });
@@ -69,6 +70,12 @@ describe("parseBlockInput", () => {
     ["progressionRule", { progressionRule: "random" }, "invalid"],
   ])("rejects %s %o as %s", (field, patch, problem) => {
     expect(parseBlockInput({ ...valid, ...patch })).toEqual({ ok: false, errors: { [field]: problem } });
+  });
+
+  it("accepts the RPE and RIR bounds the database accepts", () => {
+    expect(parseBlockInput({ ...valid, rpeMin: "1", rpeMax: "10.0", rirTarget: "0" }).ok).toBe(true);
+    expect(parseBlockInput({ ...valid, rpeMin: "6.55" })).toEqual({ ok: false, errors: { rpeMin: "invalid" } });
+    expect(parseBlockInput({ ...valid, rirTarget: "1.5" })).toEqual({ ok: false, errors: { rirTarget: "invalid" } });
   });
 
   it("reports every invalid field at once", () => {

@@ -11,9 +11,11 @@ begin
   if not public.is_staff() then
     raise exception 'only staff can reorder blocks' using errcode = 'insufficient_privilege';
   end if;
-  -- Lock the program's blocks so a concurrent add or delete cannot slip between check and update.
+  -- Lock the program's existing blocks: a concurrent reorder or delete waits. A concurrent insert
+  -- is not blocked, but the deferred unique (program_id, position) still refuses a duplicate.
   perform 1 from public.blocks where program_id = program for update;
-  if coalesce(cardinality(ordered), 0) <> (select count(*) from public.blocks where program_id = program)
+  if coalesce(array_ndims(ordered), 1) <> 1
+     or coalesce(cardinality(ordered), 0) <> (select count(*) from public.blocks where program_id = program)
      or coalesce(cardinality(ordered), 0) <> (select count(distinct o.block_id) from unnest(ordered) as o(block_id))
      or exists (
        select 1 from unnest(ordered) as o(block_id)

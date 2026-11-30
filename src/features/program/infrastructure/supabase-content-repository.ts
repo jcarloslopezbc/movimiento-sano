@@ -91,9 +91,6 @@ export function toFailure(error: PostgrestError): Exclude<WriteOutcome, { status
       return { status: "in_use" };
     case "42501":
       return { status: "forbidden" };
-    // set_block_order: the order does not list every block of the program exactly once.
-    case "22023":
-      return { status: "stale" };
     case "PGRST116":
       return { status: "not_found" };
     default:
@@ -133,12 +130,20 @@ function weekRow(input: WeekInput) {
 type Table = "programs" | "blocks" | "weeks";
 
 export function createSupabaseContentRepository(supabase: SupabaseClient): ContentRepository {
-  // Insert without id, update with id; RLS-hidden or missing rows come back as not_found.
-  async function save(table: Table, row: Record<string, unknown>, id?: string): Promise<WriteOutcome<string>> {
+  // Insert without id (with the parent), update with id (never the parent, so a row cannot move to
+  // another program or block). RLS-hidden or missing rows come back as not_found, and so does a
+  // parent deleted meanwhile (foreign key violation on insert).
+  async function save(
+    table: Table,
+    row: Record<string, unknown>,
+    parent: Record<string, string>,
+    id?: string,
+  ): Promise<WriteOutcome<string>> {
     const query = id
       ? supabase.from(table).update(row).eq("id", id).select("id").maybeSingle()
-      : supabase.from(table).insert(row).select("id").single();
+      : supabase.from(table).insert({ ...row, ...parent }).select("id").single();
     const { data, error } = await query;
+    if (error?.code === "23503") return { status: "not_found" };
     if (error) return toFailure(error);
     return data ? { status: "ok", value: data.id as string } : { status: "not_found" };
   }
@@ -166,15 +171,17 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
       return data ? toProgramOutline(data as ProgramRow & { blocks: BlockRow[] }) : null;
     },
 
-    saveProgram: (input, id) => save("programs", programRow(input), id),
-    saveBlock: (programId, input, id) => save("blocks", { ...blockRow(input), program_id: programId }, id),
-    saveWeek: (blockId, input, id) => save("weeks", { ...weekRow(input), block_id: blockId }, id),
+    saveProgram: (input, id) => save("programs", programRow(input), {}, id),
+    saveBlock: (programId, input, id) => save("blocks", blockRow(input), { program_id: programId }, id),
+    saveWeek: (blockId, input, id) => save("weeks", weekRow(input), { block_id: blockId }, id),
     deleteProgram: (id) => remove("programs", id),
     deleteBlock: (id) => remove("blocks", id),
     deleteWeek: (id) => remove("weeks", id),
 
     async setBlockOrder(programId, orderedBlockIds) {
       const { error } = await supabase.rpc("set_block_order", { program: programId, ordered: orderedBlockIds });
+      // 22023: the order no longer names every block of the program exactly once.
+      if (error?.code === "22023") return { status: "stale" };
       return error ? toFailure(error) : { status: "ok", value: undefined };
     },
   };

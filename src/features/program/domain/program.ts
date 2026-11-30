@@ -63,6 +63,8 @@ type FieldResult<V> = { value: V } | { problem: FieldProblem };
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const INTEGER_PATTERN = /^-?\d+$/;
 const ONE_DECIMAL_PATTERN = /^\d+(\.\d)?$/;
+// Largest value of a Postgres `integer` column.
+const MAX_INTEGER = 2_147_483_647;
 
 function text(raw: RawField): string {
   return typeof raw === "string" ? raw.trim() : "";
@@ -120,7 +122,7 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
     slug: !slug ? { problem: "required" } : SLUG_PATTERN.test(slug) ? { value: slug } : { problem: "invalid" },
     title: requiredText(raw.title),
     kind: oneOf(PROGRAM_KINDS, raw.kind),
-    durationWeeks: integer(raw.durationWeeks, 1, Number.MAX_SAFE_INTEGER),
+    durationWeeks: integer(raw.durationWeeks, 1, MAX_INTEGER),
     isPublished: { value: checked(raw.isPublished) },
   });
 }

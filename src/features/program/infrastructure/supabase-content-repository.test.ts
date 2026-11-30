@@ -1,9 +1,9 @@
-import type { PostgrestError } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { toFailure, toProgramOutline } = await import("./supabase-content-repository");
+const { createSupabaseContentRepository, toFailure, toProgramOutline } = await import("./supabase-content-repository");
 
 const pgError = (code: string) => ({ code, message: "m", details: "", hint: "", name: "PostgrestError" }) as PostgrestError;
 
@@ -12,7 +12,6 @@ describe("toFailure", () => {
     ["23505", "conflict"],
     ["23503", "in_use"],
     ["42501", "forbidden"],
-    ["22023", "stale"],
     ["PGRST116", "not_found"],
     ["57014", "unavailable"],
   ])("maps %s to %s", (code, status) => {
@@ -72,5 +71,67 @@ describe("toProgramOutline", () => {
       { id: "w1", blockId: "b2", position: 1, focusMd: "Control" },
       { id: "w2", blockId: "b2", position: 2, focusMd: null },
     ]);
+  });
+});
+
+// Minimal stand-in for the query builder: records the table, the written row and the rpc call.
+function fakeClient(result: { data?: unknown; error?: PostgrestError | null }) {
+  const calls: { table?: string; method?: string; row?: unknown; rpc?: unknown } = {};
+  const chain = {
+    update: (row: unknown) => ((calls.method = "update"), (calls.row = row), chain),
+    insert: (row: unknown) => ((calls.method = "insert"), (calls.row = row), chain),
+    eq: () => chain,
+    select: () => chain,
+    maybeSingle: async () => ({ data: result.data ?? null, error: result.error ?? null }),
+    single: async () => ({ data: result.data ?? null, error: result.error ?? null }),
+  };
+  const client = {
+    from: (table: string) => ((calls.table = table), chain),
+    rpc: async (name: string, args: unknown) => ((calls.rpc = { name, args }), { error: result.error ?? null }),
+  };
+  return { client: client as unknown as SupabaseClient, calls };
+}
+
+const block = {
+  position: 1,
+  title: "B",
+  quote: null,
+  goalMd: null,
+  guidelinesMd: null,
+  rpeMin: null,
+  rpeMax: null,
+  rirTarget: null,
+  progressionRule: "deload",
+} as const;
+
+describe("createSupabaseContentRepository", () => {
+  it("creates a block under its program", async () => {
+    const { client, calls } = fakeClient({ data: { id: "b1" } });
+    const result = await createSupabaseContentRepository(client).saveBlock("p1", block);
+    expect(result).toEqual({ status: "ok", value: "b1" });
+    expect(calls).toMatchObject({ table: "blocks", method: "insert", row: { program_id: "p1", position: 1 } });
+  });
+
+  it("never moves a block or a week to another parent on update", async () => {
+    const blocks = fakeClient({ data: { id: "b1" } });
+    await createSupabaseContentRepository(blocks.client).saveBlock("p2", block, "b1");
+    expect(blocks.calls.row).not.toHaveProperty("program_id");
+    const weeks = fakeClient({ data: { id: "w1" } });
+    await createSupabaseContentRepository(weeks.client).saveWeek("b2", { position: 1, focusMd: null }, "w1");
+    expect(weeks.calls.row).not.toHaveProperty("block_id");
+  });
+
+  it("reports a parent deleted meanwhile as not_found", async () => {
+    const { client } = fakeClient({ error: pgError("23503") });
+    expect(await createSupabaseContentRepository(client).saveBlock("gone", block)).toEqual({ status: "not_found" });
+  });
+
+  it("reads 22023 as a stale order only when reordering", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const order = fakeClient({ error: pgError("22023") });
+    expect(await createSupabaseContentRepository(order.client).setBlockOrder("p1", ["b1"])).toEqual({ status: "stale" });
+    expect(order.calls.rpc).toEqual({ name: "set_block_order", args: { program: "p1", ordered: ["b1"] } });
+    const save = fakeClient({ error: pgError("22023") });
+    expect(await createSupabaseContentRepository(save.client).saveBlock("p1", block)).toEqual({ status: "unavailable" });
   });
 });
