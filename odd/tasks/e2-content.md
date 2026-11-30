@@ -18,14 +18,18 @@ Branch: `feat/e2-content-schema` (T1, merged #14), `feat/e2-content-feature` (T2
 | --- | --- | --- | --- | --- |
 | T1 | S1 S2 S3 S4 | inline | done (L3-L8) | afa9670, d641446, 98cf127 |
 | T2 | S1 S3 S5 | inline | done (L11-L13) | 737e183, 4d627ef, 81d981c |
-| T3 | S5 | inline | pending | |
+| T3 | S5 | inline | verifying (L17) | 3b8aa28 |
+| T3b | S1 S5 | inline | pending | |
+| T3c | S1 S5 | inline | pending | |
 | T4 | S5 | inline | pending | |
 | T5 | S6 | inline | pending | |
 | T6 | S1-S6 | inline | pending | |
 
 - T1 (E2.1): migration with the content tables, enums, `enrollments`, `updated_at` trigger, `block_unlocked()`, grants and RLS; pgTAP tests. Risk: items 1-2.
 - T2 (E2.2): feature `program` (spec §3.3 name; was `content`): domain + validation, `ContentRepository` port, CMS use cases and Supabase adapter for programs, blocks and weeks; `set_block_order()` for drag-and-drop. Routines, days, exercises and library follow the same pattern with their CMS screens (T3). Risk: item 2 (new staff-guarded DB function).
-- T3 (E2.3): `/admin` CMS CRUD, markdown editor, drag-and-drop ordering; e2e. Risk: item 2.
+- T3 (E2.3): `/admin` CMS screens for programs, blocks and weeks (feature `coach-admin`, spec §3.3): list/create/edit/delete, Markdown textarea with preview (`react-markdown`, L16), block ordering by drag-and-drop plus up/down buttons; every action calls `requireStaff()`; e2e. Risk: items 2 (staff-only actions) and 5 (new dependency).
+- T3b: routines (`workout_templates`, `workout_days`, `day_exercises`, `block_templates`): domain, adapter, use cases and CMS screens, same pattern.
+- T3c: exercise catalog and library items: domain, adapter, use cases and CMS screens.
 - T4 (E2.4): Bunny picker (server-side list, register in `videos`); needs Bunny secrets from the user. Constraint (L5, A2): `videos` is readable with any active enrollment, so the §5.5 signer must authorize through the day/exercise/library row the student can read, never through `videos` alone. Risk: items 2, 5.
 - T5 (E2.5): seed scripts for unambiguous content.
 - T6: docs (spec §4.4 notes, feature README).
@@ -49,3 +53,5 @@ Route evidence: sequential slices sharing the schema; no parallel units, no writ
 - L13: Native review of 3d52873..a78d9d2 (lenses risk/reliability) approved and acknowledged (lineage review-f8734e0653cfd2be). Advisories (locations only): R3-001 WARNING `moveBlock` took indexes, so a list reordered elsewhere since the screen loaded could move the wrong block → applied: `moveBlock(programId, blockId, toIndex)` finds the block by id, a missing block is `stale`; R3-002 `remove` read `data.length` without a null guard → applied; R3-003 suggestion on `moveBlock` (covered by the R3-001 change). RED: 2 vitest tests failed; GREEN vitest 208/208, typecheck and lint clean. Commit 81d981c. T2 ready for push/PR.
 - L14 (2026-11-30, user: "sí, súbelo en un solo PR"): delivery as a single PR (user choice over a chain, ~1000 lines incl. tests).
 - L15 (2026-11-30, user: "sí, haz el merge"): PR #15 merged (01743f2) after CI green. Publish image run 46463112643 applied `20261130160010_content_block_order.sql` on staging, deploy ok; CI on main run 46463112618 green. Next: T3 (CMS screens in `/admin`).
+- L16 (2026-11-30, user: "sí, empieza con T3"; on the Markdown editor: "Textarea + vista previa"). T3 split: this slice covers programs, blocks and weeks (what T2 built); routines (T3b) and exercises/library (T3c) follow. Branch `feat/e2-cms-programs` (from the L15 rollout log). Added `react-markdown@10.1.0` (exact; no raw HTML by default). Next.js guide read (`node_modules/next/dist/docs/01-app/02-guides/server-actions.md`, `forms.md`): every Server Action authorizes on its own, `useActionState` for field errors, `revalidatePath` after writes.
+- L17: T3 written (3b8aa28). Feature `coach-admin`: routes `/admin/programas`, `/admin/programas/[programId]`, `/admin/programas/[programId]/bloques/[blockId]`; `staffContentRepository()` runs `requireStaff()` in every page and Server Action, `isUuid` filters browser ids; `form-state.ts` (Spanish field messages, keeps typed values); Markdown fields with preview (`react-markdown`, no raw HTML); block order by drag-and-drop and up/down buttons (`moveBlockAction(programId, blockId, toIndex)`); panel home links to Programas. e2e helpers moved to `e2e/support.ts` (auth.spec imports them; its staff-panel assertion now checks `/admin/programas`). RED: `form-state.test.ts` module missing (implementation written first, then moved aside to observe it); e2e main test failed: after adding block 1 the "Nuevo bloque" form still proposed position 1 (React keeps a mounted input defaultValue) → fixed with `key={nextPosition}`. pgTAP tests 57-58 counted every program/block and failed with e2e rows left on the local DB → scoped to fixtures. GREEN: vitest 227/227, e2e 45/45 (cms 3), pgTAP 125/125, typecheck 0 errors, lint clean, build ok. Risk: items 2 (staff-only Server Actions) and 5 (new dependency) → independent verifier launched.
