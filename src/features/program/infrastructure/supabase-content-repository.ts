@@ -6,6 +6,7 @@ import type { ContentRepository, WriteOutcome } from "../application/ports";
 import type { Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
+import type { LinkedVideo } from "../domain/video";
 
 // ContentRepository over the content tables. Use the request's server client (publishable key):
 // RLS decides who writes (only coach and admin), so a student's write fails as forbidden or
@@ -129,6 +130,12 @@ function weekRow(input: WeekInput) {
   return { position: input.position, focus_md: input.focusMd };
 }
 
+type VideoRow = { id: string; title: string; duration_seconds: number | null };
+
+function toLinkedVideo(row: VideoRow | null | undefined): LinkedVideo | null {
+  return row ? { id: row.id, title: row.title, durationSeconds: row.duration_seconds } : null;
+}
+
 type DayRow = {
   id: string;
   workout_template_id: string;
@@ -137,6 +144,7 @@ type DayRow = {
   day_index: number;
   title: string;
   video_id: string | null;
+  video?: VideoRow | null;
 };
 type MappingRow = { id: string; block_id: string; workout_template_id: string; week_offset: number };
 type TemplateRow = {
@@ -152,7 +160,7 @@ type TemplateRow = {
 
 const TEMPLATE_SELECT =
   "id, program_id, environment, level, title, cover_weeks, " +
-  "workout_days(id, workout_template_id, week_from, week_to, day_index, title, video_id), " +
+  "workout_days(id, workout_template_id, week_from, week_to, day_index, title, video_id, video:videos(id, title, duration_seconds)), " +
   "block_templates(id, block_id, workout_template_id, week_offset)";
 
 // Days sorted by first week then weekday, mapped blocks by their routine weeks.
@@ -174,6 +182,7 @@ export function toTemplate(row: TemplateRow): WorkoutTemplate {
         dayIndex: day.day_index,
         title: day.title,
         videoId: day.video_id,
+        video: toLinkedVideo(day.video),
       })),
     blocks: [...row.block_templates]
       .sort((a, b) => a.week_offset - b.week_offset)
@@ -202,18 +211,21 @@ type ExerciseRow = {
   id: string;
   name: string;
   demo_video_id: string | null;
+  demo_video?: VideoRow | null;
   cues_md: string | null;
   muscle_groups: string[];
   equipment: string[];
 };
 
-const EXERCISE_COLUMNS = "id, name, demo_video_id, cues_md, muscle_groups, equipment";
+const EXERCISE_COLUMNS =
+  "id, name, demo_video_id, cues_md, muscle_groups, equipment, demo_video:videos(id, title, duration_seconds)";
 
 export function toExercise(row: ExerciseRow): Exercise {
   return {
     id: row.id,
     name: row.name,
     demoVideoId: row.demo_video_id,
+    demoVideo: toLinkedVideo(row.demo_video),
     cuesMd: row.cues_md,
     muscleGroups: row.muscle_groups,
     equipment: row.equipment,
@@ -320,16 +332,40 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     async listExercises() {
       const { data, error } = await supabase.from("exercises").select(EXERCISE_COLUMNS).order("name");
       if (error) throw new Error(`Could not list exercises: ${error.message}`, { cause: error });
-      return (data as ExerciseRow[]).map(toExercise);
+      return (data as unknown as ExerciseRow[]).map(toExercise);
     },
 
     async getExercise(id) {
       const { data, error } = await supabase.from("exercises").select(EXERCISE_COLUMNS).eq("id", id).maybeSingle();
       if (error) throw new Error(`Could not read the exercise: ${error.message}`, { cause: error });
-      return data ? toExercise(data as ExerciseRow) : null;
+      return data ? toExercise(data as unknown as ExerciseRow) : null;
     },
 
     saveExercise: (input, id) => save("exercises", exerciseRow(input), {}, id),
     deleteExercise: (id) => remove("exercises", id),
+
+    async registerVideo(video) {
+      const { data, error } = await supabase
+        .from("videos")
+        .upsert(
+          {
+            provider: "bunny",
+            provider_id: video.providerId,
+            library_id: video.libraryId,
+            title: video.title,
+            duration_seconds: video.durationSeconds,
+          },
+          { onConflict: "provider,provider_id" },
+        )
+        .select("id")
+        .single();
+      if (error) return toFailure(error);
+      return { status: "ok", value: data.id as string };
+    },
+
+    // A video deleted meanwhile fails the foreign key: not_found, like a deleted day.
+    setDayVideo: (templateId, dayId, videoId) =>
+      save("workout_days", { video_id: videoId }, { workout_template_id: templateId }, dayId),
+    setExerciseVideo: (exerciseId, videoId) => save("exercises", { demo_video_id: videoId }, {}, exerciseId),
   };
 }

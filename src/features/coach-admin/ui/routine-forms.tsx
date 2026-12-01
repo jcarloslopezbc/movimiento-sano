@@ -18,6 +18,8 @@ import {
   saveDayAction,
   saveTemplateAction,
 } from "./routine-actions";
+import { attachDayVideoAction, detachDayVideoAction } from "./video-actions";
+import { VideoPicker } from "./video-picker";
 
 export function TemplateForm({ programId, template }: { programId: string; template?: WorkoutTemplate }) {
   const [state, action, pending] = useActionState(saveTemplateAction.bind(null, programId, template?.id ?? null), IDLE);
@@ -76,6 +78,17 @@ export function DayForm({ templateId, day, label }: { templateId: string; day?: 
         ) : null}
       </div>
     </form>
+  );
+}
+
+export function DayVideo({ templateId, day, label }: { templateId: string; day: WorkoutDay; label: string }) {
+  return (
+    <VideoPicker
+      label={`Video del ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+      current={day.video}
+      attach={attachDayVideoAction.bind(null, templateId, day.id)}
+      detach={detachDayVideoAction.bind(null, templateId, day.id)}
+    />
   );
 }
 

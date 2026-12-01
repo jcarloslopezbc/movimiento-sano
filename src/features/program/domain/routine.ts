@@ -3,6 +3,7 @@
 // the routine weeks it uses. Pure validation, no I/O. Enums mirror the database.
 
 import { WEEKS_PER_BLOCK } from "./program";
+import type { LinkedVideo } from "./video";
 import {
   collect,
   type FieldResult,
@@ -43,7 +44,7 @@ export type BlockMappingInput = {
   weekOffset: number;
 };
 
-export type WorkoutDay = DayInput & { id: string; templateId: string; videoId: string | null };
+export type WorkoutDay = DayInput & { id: string; templateId: string; videoId: string | null; video: LinkedVideo | null };
 export type BlockMapping = BlockMappingInput & { id: string; templateId: string };
 export type WorkoutTemplate = TemplateInput & {
   id: string;

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { BlockMappings, DayForm, DeleteTemplateButton, TemplateForm } from "@/features/coach-admin/ui/routine-forms";
+import { BlockMappings, DayForm, DayVideo, DeleteTemplateButton, TemplateForm } from "@/features/coach-admin/ui/routine-forms";
 import { isUuid, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
@@ -36,13 +36,17 @@ async function RoutineEditor({ params }: { params: Params }) {
       <section className="flex flex-col gap-4">
         <h2 className="text-xl">Días</h2>
         {template.days.length === 0 ? <p className="text-muted-foreground">Esta rutina todavía no tiene días.</p> : null}
-        {template.days.map((day) => (
-          <Card key={day.id}>
-            <CardContent>
-              <DayForm templateId={template.id} day={day} label={`Día ${day.dayIndex}, semanas ${day.weekFrom} a ${day.weekTo}`} />
-            </CardContent>
-          </Card>
-        ))}
+        {template.days.map((day) => {
+          const label = `Día ${day.dayIndex}, semanas ${day.weekFrom} a ${day.weekTo}`;
+          return (
+            <Card key={day.id}>
+              <CardContent className="flex flex-col gap-4">
+                <DayForm templateId={template.id} day={day} label={label} />
+                <DayVideo templateId={template.id} day={day} label={label} />
+              </CardContent>
+            </Card>
+          );
+        })}
         <Card>
           <CardContent className="flex flex-col gap-3">
             <h3 className="text-lg">Nuevo día</h3>

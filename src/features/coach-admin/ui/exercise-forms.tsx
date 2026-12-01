@@ -9,6 +9,8 @@ import { deleteExerciseAction, saveExerciseAction } from "./exercise-actions";
 import { FormMessage, MarkdownField, TextField } from "./fields";
 import { IDLE } from "./form-state";
 import { DeleteButton } from "./program-forms";
+import { attachExerciseVideoAction, detachExerciseVideoAction } from "./video-actions";
+import { VideoPicker } from "./video-picker";
 
 const LIST_HINT = "Separa con comas (por ejemplo glúteos, isquios).";
 
@@ -40,6 +42,17 @@ export function DeleteExerciseButton({ exercise }: { exercise: Exercise }) {
       action={deleteExerciseAction.bind(null, exercise.id)}
       label="Borrar ejercicio"
       confirm={`¿Borrar "${exercise.name}" del catálogo?`}
+    />
+  );
+}
+
+export function ExerciseVideo({ exercise }: { exercise: Exercise }) {
+  return (
+    <VideoPicker
+      label="Video demostrativo"
+      current={exercise.demoVideo}
+      attach={attachExerciseVideoAction.bind(null, exercise.id)}
+      detach={detachExerciseVideoAction.bind(null, exercise.id)}
     />
   );
 }
