@@ -11,6 +11,9 @@ export type WriteOutcome<T = undefined> =
   | { status: "in_use" }
   // The order no longer matches the stored rows (someone else changed them).
   | { status: "stale" }
+  // A day or a mapped block would fall outside its routine's weeks (or a routine would end
+  // before them): storage checks this too, so a concurrent change cannot slip through.
+  | { status: "outside_routine" }
   | { status: "forbidden" }
   | { status: "not_found" }
   | { status: "unavailable" };

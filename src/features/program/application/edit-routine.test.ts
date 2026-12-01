@@ -47,6 +47,22 @@ describe("saveTemplate", () => {
     expect(repository.saveTemplate).not.toHaveBeenCalled();
   });
 
+  it("does not edit a routine through another program's page", async () => {
+    const repository = withTemplate();
+    expect(await saveTemplate(repository, "p2", raw, "t1")).toEqual({ status: "not_found" });
+    expect(repository.saveTemplate).not.toHaveBeenCalled();
+  });
+
+  it("refuses to shorten a routine when storage finds rows beyond the new length", async () => {
+    const repository = withTemplate({
+      saveTemplate: vi.fn(async () => ({ status: "outside_routine" }) as WriteOutcome<string>),
+    });
+    expect(await saveTemplate(repository, "p1", raw, "t1")).toEqual({
+      status: "invalid",
+      errors: { coverWeeks: "out_of_range" },
+    });
+  });
+
   it("reports a routine deleted meanwhile", async () => {
     expect(await saveTemplate(fakeRepository(), "p1", raw, "gone")).toEqual({ status: "not_found" });
   });
@@ -70,6 +86,14 @@ describe("saveDay", () => {
   it("refuses weeks beyond the routine", async () => {
     const raw = { weekFrom: "5", weekTo: "9", dayIndex: "1", title: "X" };
     expect(await saveDay(withTemplate(), "t1", raw)).toEqual({ status: "invalid", errors: { weekTo: "out_of_range" } });
+  });
+
+  it("refuses a day that storage finds beyond a routine shortened meanwhile", async () => {
+    const repository = withTemplate({
+      saveDay: vi.fn(async () => ({ status: "outside_routine" }) as WriteOutcome<string>),
+    });
+    const raw = { weekFrom: "5", weekTo: "8", dayIndex: "1", title: "X" };
+    expect(await saveDay(repository, "t1", raw)).toEqual({ status: "invalid", errors: { weekTo: "out_of_range" } });
   });
 
   it("reports a missing routine", async () => {
@@ -106,6 +130,16 @@ describe("saveBlockMapping", () => {
       errors: { weekOffset: "out_of_range" },
     });
     expect(repository.saveBlockMapping).not.toHaveBeenCalled();
+  });
+
+  it("refuses a mapping that storage finds beyond a routine shortened meanwhile", async () => {
+    const repository = withTemplate({
+      saveBlockMapping: vi.fn(async () => ({ status: "outside_routine" }) as WriteOutcome<string>),
+    });
+    expect(await saveBlockMapping(repository, "t1", { blockId: "b1", weekOffset: "4" })).toEqual({
+      status: "invalid",
+      errors: { weekOffset: "out_of_range" },
+    });
   });
 
   it("refuses an offset beyond the routine", async () => {

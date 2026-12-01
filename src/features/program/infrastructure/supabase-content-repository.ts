@@ -220,8 +220,10 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     }
     const { data, error } = await query;
     if (error?.code === "23503") return { status: "not_found" };
-    // block_templates trigger: the block belongs to another program than the routine.
-    if (error?.code === "23514" && table === "block_templates") return { status: "not_found" };
+    // Routine triggers (migration 20261130190000): RT001 the block belongs to another program
+    // than the routine; RT002 a day or mapped block falls outside the routine's weeks.
+    if (error?.code === "RT001") return { status: "not_found" };
+    if (error?.code === "RT002") return { status: "outside_routine" };
     if (error) return toFailure(error);
     return data ? { status: "ok", value: data.id as string } : { status: "not_found" };
   }

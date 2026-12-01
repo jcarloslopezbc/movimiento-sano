@@ -188,9 +188,25 @@ describe("routine writes", () => {
   });
 
   it("reports a block of another program as not_found", async () => {
-    const { client } = fakeClient({ error: pgError("23514") });
+    const { client } = fakeClient({ error: pgError("RT001") });
     const result = await createSupabaseContentRepository(client).saveBlockMapping("t1", { blockId: "b9", weekOffset: 0 });
     expect(result).toEqual({ status: "not_found" });
+  });
+
+  it("does not read a table check violation on a mapping as not_found", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { client } = fakeClient({ error: pgError("23514") });
+    const result = await createSupabaseContentRepository(client).saveBlockMapping("t1", { blockId: "b1", weekOffset: -1 });
+    expect(result).toEqual({ status: "unavailable" });
+  });
+
+  it("reports rows beyond the routine's weeks as outside_routine", async () => {
+    const repository = (error: string) => createSupabaseContentRepository(fakeClient({ error: pgError(error) }).client);
+    const day = { weekFrom: 5, weekTo: 8, dayIndex: 1, title: "A" };
+    expect(await repository("RT002").saveDay("t1", day)).toEqual({ status: "outside_routine" });
+    expect(await repository("RT002").saveBlockMapping("t1", { blockId: "b1", weekOffset: 4 })).toEqual({ status: "outside_routine" });
+    const routine = { environment: "gym", level: "basic", title: "Gym", coverWeeks: 4 } as const;
+    expect(await repository("RT002").saveTemplate("p1", routine, "t1")).toEqual({ status: "outside_routine" });
   });
 
   it("reports a block already mapped to the routine as conflict", async () => {

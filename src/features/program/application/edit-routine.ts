@@ -15,8 +15,15 @@ import type { ContentRepository, WriteOutcome } from "./ports";
 // routine's length, which is read from storage.
 
 // No unique column in routines or days: an unexpected conflict is reported as unavailable.
-function savedWithoutConflict(outcome: WriteOutcome<string>): SaveResult<never, never> {
+// Storage refuses rows outside the routine's weeks even when the length changed after it was
+// read here; that refusal is reported on the field that set those weeks.
+function savedWithoutConflict<T>(outcome: WriteOutcome<string>, weeksField: keyof T): SaveResult<T, never> {
+  if (outcome.status === "outside_routine") return outOfRange(weeksField);
   return outcome.status === "ok" ? { status: "saved", id: outcome.value } : failure(outcome);
+}
+
+function outOfRange<T>(field: keyof T): SaveResult<T, never> {
+  return { status: "invalid", errors: { [field]: "out_of_range" } as Partial<Record<keyof T, "out_of_range">> };
 }
 
 export async function saveTemplate(
@@ -29,16 +36,17 @@ export async function saveTemplate(
   if (!input.ok) return { status: "invalid", errors: input.errors };
   if (id) {
     const current = await repository.getTemplate(id);
-    if (!current) return { status: "not_found" };
+    // Edits go through the routine's own program page only.
+    if (!current || current.programId !== programId) return { status: "not_found" };
     // A shorter routine must still hold every day and every mapped block.
     const usedWeeks = Math.max(
       0,
       ...current.days.map((day) => day.weekTo),
       ...current.blocks.map((mapping) => mapping.weekOffset + WEEKS_PER_BLOCK),
     );
-    if (input.value.coverWeeks < usedWeeks) return { status: "invalid", errors: { coverWeeks: "out_of_range" } };
+    if (input.value.coverWeeks < usedWeeks) return outOfRange("coverWeeks");
   }
-  return savedWithoutConflict(await repository.saveTemplate(programId, input.value, id));
+  return savedWithoutConflict(await repository.saveTemplate(programId, input.value, id), "coverWeeks");
 }
 
 export async function saveDay(
@@ -51,7 +59,7 @@ export async function saveDay(
   if (!template) return { status: "not_found" };
   const input = parseDayInput(raw, template.coverWeeks);
   if (!input.ok) return { status: "invalid", errors: input.errors };
-  return savedWithoutConflict(await repository.saveDay(templateId, input.value, id));
+  return savedWithoutConflict(await repository.saveDay(templateId, input.value, id), "weekTo");
 }
 
 export async function saveBlockMapping(
@@ -64,7 +72,8 @@ export async function saveBlockMapping(
   if (!template) return { status: "not_found" };
   const input = parseBlockMappingInput(raw, template.coverWeeks);
   if (!input.ok) return { status: "invalid", errors: input.errors };
-  return saved(await repository.saveBlockMapping(templateId, input.value, id), "block_taken");
+  const outcome = await repository.saveBlockMapping(templateId, input.value, id);
+  return outcome.status === "outside_routine" ? outOfRange("weekOffset") : saved(outcome, "block_taken");
 }
 
 export async function deleteTemplate(repository: ContentRepository, id: string): Promise<DeleteResult> {
