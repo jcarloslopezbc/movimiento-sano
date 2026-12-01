@@ -190,6 +190,11 @@ test("a student never receives the CMS", async ({ page }) => {
   await expect(page).toHaveURL("/app");
   const body = await (await page.request.get("/admin/programas", { maxRedirects: 0 })).text();
   expect(body).not.toContain("Nuevo programa");
+
+  await page.goto("/admin/ejercicios");
+  await expect(page).toHaveURL("/app");
+  const exercises = await (await page.request.get("/admin/ejercicios", { maxRedirects: 0 })).text();
+  expect(exercises).not.toContain("Nuevo ejercicio");
 });
 
 test("a coach builds a routine: days, block weeks and the limits of its length", async ({ page }) => {
@@ -256,4 +261,65 @@ test("a coach builds a routine: days, block weeks and the limits of its length",
   await page.getByRole("button", { name: "Borrar rutina" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Programa con rutinas" })).toBeVisible();
   await expect(page.getByText("Este programa todavía no tiene rutinas.")).toBeVisible();
+});
+
+test("a coach keeps the exercise catalog: lists, edits, and deletes only exercises no routine uses", async ({ page }) => {
+  await signInAsCoach(page);
+  const name = `Sentadilla goblet ${uniqueEmail("e").split("@")[0]}`;
+  await page.goto("/admin");
+  await page.getByRole("link", { name: "Ejercicios" }).click();
+  await expect(page).toHaveURL("/admin/ejercicios");
+
+  const form = page.getByRole("form", { name: "Nuevo ejercicio" });
+  // Blanks pass the browser's required check; the server trims them and refuses the name.
+  await form.getByLabel("Nombre").fill("   ");
+  await form.getByRole("button", { name: "Crear ejercicio" }).click();
+  await expect(form.getByText("Este campo es obligatorio.")).toBeVisible();
+
+  await form.getByLabel("Nombre").fill(name);
+  await form.getByLabel("Grupos musculares").fill(" cuádriceps, glúteos,, Glúteos ");
+  await form.getByLabel("Equipo").fill("mancuerna");
+  await form.getByRole("textbox", { name: "Indicaciones" }).fill("Pecho **arriba**");
+  await form.getByRole("button", { name: "Crear ejercicio" }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const data = page.getByRole("form", { name: "Datos del ejercicio" });
+  await expect(data.getByLabel("Grupos musculares")).toHaveValue("cuádriceps, glúteos");
+  await expect(data.getByRole("textbox", { name: "Indicaciones" })).toHaveValue("Pecho **arriba**");
+
+  await data.getByLabel("Equipo").fill("mancuerna, banco");
+  await data.getByRole("button", { name: "Guardar ejercicio" }).click();
+  await expect(data.getByText("Guardado.")).toBeVisible();
+
+  await page.getByRole("link", { name: "← Ejercicios" }).click();
+  const item = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").filter({ hasText: name });
+  await expect(item).toContainText("cuádriceps, glúteos · mancuerna, banco");
+  await item.getByRole("link", { name }).click();
+
+  // A routine day uses it: storage restricts the delete.
+  runSqlForEmail(
+    `with program as (
+       insert into public.programs (slug, title, kind, duration_weeks)
+       values ('ejercicio-' || substr(md5(:'email'), 1, 12), 'Programa del ejercicio', 'core_sano', 4) returning id),
+     routine as (
+       insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
+       select id, 'gym', 'basic', 'Rutina', 4 from program returning id),
+     day as (
+       insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
+       select id, 1, 4, 1, 'Pierna' from routine returning id)
+     insert into public.day_exercises (workout_day_id, position, exercise_id)
+     select day.id, 1, e.id from day, public.exercises e where e.name = :'email';`,
+    name,
+  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar ejercicio" }).click();
+  await expect(page.getByText("No se puede borrar: lo usan días de rutina.")).toBeVisible();
+
+  runSqlForEmail(
+    `delete from public.day_exercises where exercise_id = (select id from public.exercises where name = :'email');`,
+    name,
+  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar ejercicio" }).click();
+  await expect(page).toHaveURL("/admin/ejercicios");
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
 });

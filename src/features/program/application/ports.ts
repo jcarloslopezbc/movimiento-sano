@@ -1,4 +1,5 @@
 import type { BlockInput, Program, ProgramInput, ProgramOutline, WeekInput } from "../domain/program";
+import type { Exercise, ExerciseInput } from "../domain/exercise";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 
 // What the CMS needs from content storage (Supabase in production, with RLS: only staff write).
@@ -7,7 +8,7 @@ export type WriteOutcome<T = undefined> =
   | { status: "ok"; value: T }
   // A unique value is taken (program slug, block or week position).
   | { status: "conflict" }
-  // Other rows still reference it (a program with enrollments).
+  // Other rows still reference it (a program with enrollments, an exercise used by routine days).
   | { status: "in_use" }
   // The order no longer matches the stored rows (someone else changed them).
   | { status: "stale" }
@@ -42,4 +43,10 @@ export interface ContentRepository {
   deleteTemplate(id: string): Promise<WriteOutcome>;
   deleteDay(id: string): Promise<WriteOutcome>;
   deleteBlockMapping(id: string): Promise<WriteOutcome>;
+
+  // Exercise catalog, sorted by name. `in_use` on delete: routine days use the exercise.
+  listExercises(): Promise<Exercise[]>;
+  getExercise(id: string): Promise<Exercise | null>;
+  saveExercise(input: ExerciseInput, id?: string): Promise<WriteOutcome<string>>;
+  deleteExercise(id: string): Promise<WriteOutcome>;
 }

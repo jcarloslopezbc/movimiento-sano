@@ -6,6 +6,7 @@ import { requireStaff } from "@/features/profiles/ui/require-staff";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 export const PROGRAMS_PATH = "/admin/programas";
+export const EXERCISES_PATH = "/admin/ejercicios";
 
 // Content storage for a staff request. Checks the role first (students go to /app, visitors to
 // /login), so every page and Server Action of the CMS authorizes on its own; RLS checks again.

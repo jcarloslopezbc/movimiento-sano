@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { createSupabaseContentRepository, toFailure, toProgramOutline, toTemplate } = await import("./supabase-content-repository");
+const { createSupabaseContentRepository, toExercise, toFailure, toProgramOutline, toTemplate } = await import("./supabase-content-repository");
 
 const pgError = (code: string) => ({ code, message: "m", details: "", hint: "", name: "PostgrestError" }) as PostgrestError;
 
@@ -82,10 +82,13 @@ function fakeClient(result: { data?: unknown; error?: PostgrestError | null }) {
   const chain = {
     update: (row: unknown) => ((calls.method = "update"), (calls.row = row), chain),
     insert: (row: unknown) => ((calls.method = "insert"), (calls.row = row), chain),
+    delete: () => ((calls.method = "delete"), chain),
     eq: (column: string, value: unknown) => (calls.filters.push([column, value]), chain),
     select: () => chain,
     maybeSingle: async () => ({ data: result.data ?? null, error: result.error ?? null }),
     single: async () => ({ data: result.data ?? null, error: result.error ?? null }),
+    // Awaiting the chain itself (delete … select) resolves like the builder does.
+    then: (resolve: (value: unknown) => void) => resolve({ data: result.data ?? null, error: result.error ?? null }),
   };
   const client = {
     from: (table: string) => ((calls.table = table), chain),
@@ -214,5 +217,40 @@ describe("routine writes", () => {
     const result = await createSupabaseContentRepository(client).saveBlockMapping("t1", { blockId: "b1", weekOffset: 0 });
     expect(result).toEqual({ status: "conflict" });
     expect(calls.table).toBe("block_templates");
+  });
+});
+
+describe("exercises", () => {
+  it("maps columns to the domain", () => {
+    expect(
+      toExercise({
+        id: "e1",
+        name: "Remo",
+        demo_video_id: null,
+        cues_md: "Codos atrás",
+        muscle_groups: ["espalda"],
+        equipment: ["mancuerna"],
+      }),
+    ).toEqual({ id: "e1", name: "Remo", demoVideoId: null, cuesMd: "Codos atrás", muscleGroups: ["espalda"], equipment: ["mancuerna"] });
+  });
+
+  it("creates and updates an exercise without touching its demo video", async () => {
+    const input = { name: "Remo", cuesMd: null, muscleGroups: ["espalda"], equipment: [] };
+    const created = fakeClient({ data: { id: "e1" } });
+    await createSupabaseContentRepository(created.client).saveExercise(input);
+    expect(created.calls).toMatchObject({
+      table: "exercises",
+      method: "insert",
+      row: { name: "Remo", cues_md: null, muscle_groups: ["espalda"], equipment: [] },
+    });
+    expect(created.calls.row).not.toHaveProperty("demo_video_id");
+    const updated = fakeClient({ data: { id: "e1" } });
+    await createSupabaseContentRepository(updated.client).saveExercise(input, "e1");
+    expect(updated.calls.filters).toEqual([["id", "e1"]]);
+  });
+
+  it("reports an exercise that routine days use as in_use", async () => {
+    const { client } = fakeClient({ error: pgError("23503") });
+    expect(await createSupabaseContentRepository(client).deleteExercise("e1")).toEqual({ status: "in_use" });
   });
 });

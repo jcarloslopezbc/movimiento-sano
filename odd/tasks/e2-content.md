@@ -20,7 +20,8 @@ Branch: `feat/e2-content-schema` (T1, merged #14), `feat/e2-content-feature` (T2
 | T2 | S1 S3 S5 | inline | done (L11-L13) | 737e183, 4d627ef, 81d981c |
 | T3 | S5 | inline | done (L16-L18) | 3b8aa28, aa0d13a |
 | T3b | S1 S5 | inline | T3b-1 done (L22-L23, L26); T3b-2 pending | e0e3a6c, 6a09e82, d3216ae |
-| T3c | S1 S5 | inline | pending | |
+| T3c | S1 S5 | inline | written (L30-L31), verifying | |
+| T3d | S1 S5 | inline | pending (after T4, L30) | |
 | T4 | S5 | inline | pending | |
 | T5 | S6 | inline | pending | |
 | T6 | S1-S6 | inline | pending | |
@@ -29,7 +30,8 @@ Branch: `feat/e2-content-schema` (T1, merged #14), `feat/e2-content-feature` (T2
 - T2 (E2.2): feature `program` (spec §3.3 name; was `content`): domain + validation, `ContentRepository` port, CMS use cases and Supabase adapter for programs, blocks and weeks; `set_block_order()` for drag-and-drop. Routines, days, exercises and library follow the same pattern with their CMS screens (T3). Risk: item 2 (new staff-guarded DB function).
 - T3 (E2.3): `/admin` CMS screens for programs, blocks and weeks (feature `coach-admin`, spec §3.3): list/create/edit/delete, Markdown textarea with preview (`react-markdown`, L16), block ordering by drag-and-drop plus up/down buttons; every action calls `requireStaff()`; e2e. Risk: items 2 (staff-only actions) and 5 (new dependency).
 - T3b: routines. T3b-1: `workout_templates`, `workout_days`, `block_templates` (domain, adapter, use cases, CMS screens; DB triggers keep a block and its routine in the same program). T3b-2 (after T3c, needs the exercise catalog): `day_exercises` with their prescription. Day videos come with T4.
-- T3c: exercise catalog and library items: domain, adapter, use cases and CMS screens.
+- T3c: exercise catalog: domain, adapter, use cases and CMS screens (demo video linked in T4).
+- T3d: library items: domain, adapter, use cases and CMS screens; after T4 because `library_items.video_id` is not null (L30).
 - T4 (E2.4): Bunny picker (server-side list, register in `videos`); needs Bunny secrets from the user. Constraint (L5, A2): `videos` is readable with any active enrollment, so the §5.5 signer must authorize through the day/exercise/library row the student can read, never through `videos` alone. Risk: items 2, 5.
 - T5 (E2.5): seed scripts for unambiguous content.
 - T6: docs (spec §4.4 notes, feature README).
@@ -67,3 +69,5 @@ Route evidence: sequential slices sharing the schema; no parallel units, no writ
 - L27: Independent verifier over d72af30..d3216ae: claims 1-4 met, no blockers. Real two-session psql probes (day insert vs shrink, mapping insert vs shrink, both orders) never left a day or mapping outside the routine; local PostgREST forwards `RT002` and `23514` in `error.code`; trigger functions not executable by `authenticated`. Checks: typecheck, lint, vitest 279, pgTAP 139, build, e2e 47. Advisories: a two-session concurrency script and an API-level SQLSTATE test could become regression tests. Native review of 08bbd16..4f9977c (lenses risk/resilience/reliability, consent granted, lineage review-2a4a8f103b3926a9) started.
 - L28: Native review of 08bbd16..4f9977c (lenses risk/resilience/reliability) approved and acknowledged (lineage review-2a4a8f103b3926a9). Advisories (locations only), left as follow-ups: R3-001 warning `20261130190000_content_routine_weeks.sql:55-71` (routine shrink trigger); R3-002 suggestion `content-routines.test.sql:45-77`; R4-001 suggestion `supabase-content-repository.ts:223-226` (RT001/RT002 mapping). Earlier R3-003 (`content-routines.test.sql:39-41`) also still open. Next: push and open the PR on request, then T3c.
 - L29 (2026-11-30, user: "sí, haz el push y abre el PR"): pushed `feat/e2-cms-routines`; PR #17 opened (single PR, as #14-#16).
+- L30 (2026-11-30, user: "sí, sigue con T3c"). PR #17 merged (eed9f0e). Order changed within T3c: `library_items.video_id` is `not null` and videos come from the Bunny picker (T4), so library items move to T3d after T4; T3c = exercise catalog (`demo_video_id` is nullable, linked in T4). `muscle_groups` and `equipment` have no fixed values in the spec: comma-separated lists, trimmed, empty entries dropped, duplicates removed ignoring case. Branch `feat/e2-cms-exercises`. Route inline (one unit, no writer reason).
+- L31: T3c written inline. Domain `exercise.ts` (`parseExerciseInput`, list parser); use cases `edit-exercise.ts` (`saveExercise`, `deleteExercise`: `in_use` when routine days use it); port and adapter (`listExercises` by name, `getExercise`, save without touching `demo_video_id`, delete 23503 → in_use). UI: `/admin/ejercicios` (catalog, new exercise), `/admin/ejercicios/[exerciseId]` (data, delete with "No se puede borrar: lo usan días de rutina."), "Ejercicios" link on the panel home; READMEs updated (also the routine weeks migration). RED: vitest (domain 3, use cases 6, adapter 3 failed to load or failed), e2e (exercise catalog, students never receive `/admin/ejercicios`). GREEN: typecheck, lint, vitest 291, pgTAP 139, build, e2e 48. Risk: item 2 (new staff-only Server Actions) → independent verifier.
