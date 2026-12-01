@@ -19,7 +19,7 @@ const template: WorkoutTemplate = {
   level: "basic",
   title: "Gym",
   coverWeeks: 8,
-  days: [{ id: "d1", templateId: "t1", weekFrom: 5, weekTo: 8, dayIndex: 1, title: "Inferior", videoId: null }],
+  days: [{ id: "d1", templateId: "t1", weekFrom: 5, weekTo: 8, dayIndex: 1, title: "Inferior", videoId: null, video: null }],
   blocks: [{ id: "m1", templateId: "t1", blockId: "b2", weekOffset: 4 }],
 };
 

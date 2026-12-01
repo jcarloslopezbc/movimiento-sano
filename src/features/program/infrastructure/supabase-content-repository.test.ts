@@ -76,13 +76,21 @@ describe("toProgramOutline", () => {
 
 // Minimal stand-in for the query builder: records the table, the written row and the rpc call.
 function fakeClient(result: { data?: unknown; error?: PostgrestError | null }) {
-  const calls: { table?: string; method?: string; row?: unknown; rpc?: unknown; filters: Array<[string, unknown]> } = {
+  const calls: {
+    table?: string;
+    method?: string;
+    row?: unknown;
+    options?: unknown;
+    rpc?: unknown;
+    filters: Array<[string, unknown]>;
+  } = {
     filters: [],
   };
   const chain = {
     update: (row: unknown) => ((calls.method = "update"), (calls.row = row), chain),
     insert: (row: unknown) => ((calls.method = "insert"), (calls.row = row), chain),
     delete: () => ((calls.method = "delete"), chain),
+    upsert: (row: unknown, options: unknown) => ((calls.method = "upsert"), (calls.row = row), (calls.options = options), chain),
     eq: (column: string, value: unknown) => (calls.filters.push([column, value]), chain),
     select: () => chain,
     maybeSingle: async () => ({ data: result.data ?? null, error: result.error ?? null }),
@@ -162,7 +170,7 @@ describe("toTemplate", () => {
     });
     expect(template).toMatchObject({ id: "t1", programId: "p1", coverWeeks: 8 });
     expect(template.days.map((day) => day.id)).toEqual(["d1", "d3", "d2"]);
-    expect(template.days[1]).toEqual({ id: "d3", templateId: "t1", weekFrom: 1, weekTo: 4, dayIndex: 2, title: "C", videoId: "v1" });
+    expect(template.days[1]).toEqual({ id: "d3", templateId: "t1", weekFrom: 1, weekTo: 4, dayIndex: 2, title: "C", videoId: "v1", video: null });
     expect(template.blocks).toEqual([
       { id: "m1", templateId: "t1", blockId: "b1", weekOffset: 0 },
       { id: "m2", templateId: "t1", blockId: "b2", weekOffset: 4 },
@@ -231,7 +239,7 @@ describe("exercises", () => {
         muscle_groups: ["espalda"],
         equipment: ["mancuerna"],
       }),
-    ).toEqual({ id: "e1", name: "Remo", demoVideoId: null, cuesMd: "Codos atrás", muscleGroups: ["espalda"], equipment: ["mancuerna"] });
+    ).toEqual({ id: "e1", name: "Remo", demoVideoId: null, demoVideo: null, cuesMd: "Codos atrás", muscleGroups: ["espalda"], equipment: ["mancuerna"] });
   });
 
   it("creates and updates an exercise without touching its demo video", async () => {
@@ -252,5 +260,62 @@ describe("exercises", () => {
   it("reports an exercise that routine days use as in_use", async () => {
     const { client } = fakeClient({ error: pgError("23503") });
     expect(await createSupabaseContentRepository(client).deleteExercise("e1")).toEqual({ status: "in_use" });
+  });
+});
+
+describe("videos", () => {
+  it("registers a Bunny video once per guid, refreshing its title and length", async () => {
+    const { client, calls } = fakeClient({ data: { id: "v1" } });
+    const result = await createSupabaseContentRepository(client).registerVideo({
+      providerId: "g1",
+      libraryId: "79941",
+      title: "Pierna",
+      durationSeconds: 330,
+    });
+    expect(result).toEqual({ status: "ok", value: "v1" });
+    expect(calls).toMatchObject({
+      table: "videos",
+      method: "upsert",
+      row: { provider: "bunny", provider_id: "g1", library_id: "79941", title: "Pierna", duration_seconds: 330 },
+      options: { onConflict: "provider,provider_id" },
+    });
+  });
+
+  it("links a video to a day only under its routine, and to an exercise by id", async () => {
+    const days = fakeClient({ data: { id: "d1" } });
+    expect(await createSupabaseContentRepository(days.client).setDayVideo("t1", "d1", "v1")).toEqual({ status: "ok", value: "d1" });
+    expect(days.calls).toMatchObject({ table: "workout_days", method: "update", row: { video_id: "v1" } });
+    expect(days.calls.filters).toEqual([["id", "d1"], ["workout_template_id", "t1"]]);
+    const exercises = fakeClient({ data: { id: "e1" } });
+    await createSupabaseContentRepository(exercises.client).setExerciseVideo("e1", null);
+    expect(exercises.calls).toMatchObject({ table: "exercises", method: "update", row: { demo_video_id: null } });
+  });
+
+  it("maps the linked video of a day and of an exercise", () => {
+    const video = { id: "v1", title: "Pierna", duration_seconds: 330 };
+    const template = toTemplate({
+      id: "t1",
+      program_id: "p1",
+      environment: "gym",
+      level: "basic",
+      title: "Gym",
+      cover_weeks: 4,
+      workout_days: [
+        { id: "d1", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 1, title: "A", video_id: "v1", video },
+        { id: "d2", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 2, title: "B", video_id: null, video: null },
+      ],
+      block_templates: [],
+    });
+    expect(template.days.map((day) => day.video)).toEqual([{ id: "v1", title: "Pierna", durationSeconds: 330 }, null]);
+    const exercise = toExercise({
+      id: "e1",
+      name: "Remo",
+      demo_video_id: "v1",
+      cues_md: null,
+      muscle_groups: [],
+      equipment: [],
+      demo_video: video,
+    });
+    expect(exercise.demoVideo).toEqual({ id: "v1", title: "Pierna", durationSeconds: 330 });
   });
 });

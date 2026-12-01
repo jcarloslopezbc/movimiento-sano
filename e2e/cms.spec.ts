@@ -323,3 +323,57 @@ test("a coach keeps the exercise catalog: lists, edits, and deletes only exercis
   await expect(page).toHaveURL("/admin/ejercicios");
   await expect(page.getByRole("link", { name })).toHaveCount(0);
 });
+
+test("a coach links Bunny videos to a routine day and an exercise demo", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("videos").split("@")[0]!.toLowerCase();
+  await createProgram(page, "Programa con videos", slug);
+  const routine = page.getByRole("form", { name: "Nueva rutina" });
+  await routine.getByLabel("Título").fill("Casa básico");
+  await routine.getByLabel("Entorno").selectOption({ label: "Casa" });
+  await routine.getByLabel("Nivel").selectOption({ label: "Básico" });
+  await routine.getByLabel("Duración en semanas").fill("4");
+  await routine.getByRole("button", { name: "Crear rutina" }).click();
+  const day = page.getByRole("form", { name: "Nuevo día" });
+  await day.getByLabel("Título del día").fill("Pierna");
+  await day.getByLabel("Día (1-5)").fill("1");
+  await day.getByLabel("Hasta la semana").fill("4");
+  await day.getByRole("button", { name: "Crear día" }).click();
+
+  // The picker lists the library (Bunny stand-in: e2e/bunny-mock.mjs) and searches it.
+  const dayVideo = page.getByRole("region", { name: "Video del día 1, semanas 1 a 4" });
+  await expect(dayVideo).toContainText("Sin video");
+  const routineUrl = page.url();
+  await dayVideo.getByRole("button", { name: "Elegir video" }).click();
+  const results = dayVideo.getByRole("list", { name: "Videos de la librería" });
+  await expect(results.getByRole("listitem")).toHaveCount(3);
+  await expect(results.getByRole("button", { name: "Elegir Core en proceso" })).toBeDisabled();
+  await expect(results.getByRole("listitem").filter({ hasText: "Core en proceso" })).toContainText("Procesando");
+  await dayVideo.getByLabel("Buscar en la librería").fill("glúteo");
+  await dayVideo.getByRole("button", { name: "Buscar" }).click();
+  await expect(results.getByRole("listitem")).toHaveCount(1);
+  await results.getByRole("button", { name: "Elegir Glúteo activación" }).click();
+  await expect(dayVideo).toContainText("Glúteo activación (1:05)");
+  await page.reload();
+  await expect(dayVideo).toContainText("Glúteo activación (1:05)");
+
+  // The same video as an exercise demo (registered once, linked twice).
+  await page.goto("/admin/ejercicios");
+  const exercise = page.getByRole("form", { name: "Nuevo ejercicio" });
+  const name = `Puente de glúteo ${slug}`;
+  await exercise.getByLabel("Nombre").fill(name);
+  await exercise.getByRole("button", { name: "Crear ejercicio" }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const demo = page.getByRole("region", { name: "Video demostrativo" });
+  await demo.getByRole("button", { name: "Elegir video" }).click();
+  await demo.getByRole("button", { name: "Elegir Glúteo activación" }).click();
+  await expect(demo).toContainText("Glúteo activación (1:05)");
+  page.once("dialog", (dialog) => dialog.accept());
+  await demo.getByRole("button", { name: "Quitar video" }).click();
+  await expect(demo).toContainText("Sin video");
+
+  await page.goto(routineUrl);
+  page.once("dialog", (dialog) => dialog.accept());
+  await dayVideo.getByRole("button", { name: "Quitar video" }).click();
+  await expect(dayVideo).toContainText("Sin video");
+});

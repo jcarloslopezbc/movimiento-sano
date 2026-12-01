@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { DeleteExerciseButton, ExerciseForm } from "@/features/coach-admin/ui/exercise-forms";
+import { DeleteExerciseButton, ExerciseForm, ExerciseVideo } from "@/features/coach-admin/ui/exercise-forms";
 import { EXERCISES_PATH, isUuid, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Equipo" };
 
 type Params = PageProps<"/admin/ejercicios/[exerciseId]">["params"];
 
-// One exercise of the catalog. The demo video is chosen with the Bunny picker (T4).
+// One exercise of the catalog, with its demo video chosen from the Bunny library.
 async function ExerciseEditor({ params }: { params: Params }) {
   await connection();
   const repository = await staffContentRepository();
@@ -25,6 +25,7 @@ async function ExerciseEditor({ params }: { params: Params }) {
       <Card>
         <CardContent className="flex flex-col gap-4">
           <ExerciseForm exercise={exercise} />
+          <ExerciseVideo exercise={exercise} />
           <DeleteExerciseButton exercise={exercise} />
         </CardContent>
       </Card>

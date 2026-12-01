@@ -1,6 +1,7 @@
 import type { BlockInput, Program, ProgramInput, ProgramOutline, WeekInput } from "../domain/program";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
+import type { LibraryVideo } from "../domain/video";
 
 // What the CMS needs from content storage (Supabase in production, with RLS: only staff write).
 // Reads throw when storage fails; writes report an outcome the use cases translate.
@@ -49,4 +50,19 @@ export interface ContentRepository {
   getExercise(id: string): Promise<Exercise | null>;
   saveExercise(input: ExerciseInput, id?: string): Promise<WriteOutcome<string>>;
   deleteExercise(id: string): Promise<WriteOutcome>;
+
+  // Registers a Bunny video (one row per guid: a second pick refreshes its title and length).
+  registerVideo(video: { providerId: string; libraryId: string; title: string; durationSeconds: number | null }): Promise<WriteOutcome<string>>;
+  // Links (or with null unlinks) a video: a day only under its own routine.
+  setDayVideo(templateId: string, dayId: string, videoId: string | null): Promise<WriteOutcome<string>>;
+  setExerciseVideo(exerciseId: string, videoId: string | null): Promise<WriteOutcome<string>>;
+}
+
+// The Bunny Stream library (server-side API key). Reads report Bunny failures as unavailable.
+export type LibraryRead<T> = ({ status: "ok" } & T) | { status: "unavailable" };
+
+export interface VideoLibrary {
+  readonly libraryId: string;
+  search(query: string, page: number): Promise<LibraryRead<{ videos: LibraryVideo[]; hasMore: boolean }>>;
+  get(guid: string): Promise<LibraryRead<{ video: LibraryVideo }> | { status: "not_found" }>;
 }

@@ -131,8 +131,9 @@ select set_eq(
   'only days in weeks mapped to unlocked blocks are visible');
 select is((select count(*)::int from public.day_exercises), 1, 'exercises of hidden days are hidden');
 select is((select count(*)::int from public.block_templates), 2, 'mappings of locked blocks are hidden');
-select is((select count(*)::int from public.exercises), 1, 'the exercise catalog is visible with an active enrollment');
-select is((select count(*)::int from public.videos), 1, 'videos are visible with an active enrollment');
+-- Scoped to the fixtures: e2e runs leave their own exercises and videos on a local database.
+select is((select count(*)::int from public.exercises where id = '00000000-0000-0000-0000-00000000f001'), 1, 'the exercise catalog is visible with an active enrollment');
+select is((select count(*)::int from public.videos where id = '00000000-0000-0000-0000-00000000e001'), 1, 'videos are visible with an active enrollment');
 select is((select count(*)::int from public.library_items), 1, 'the library is visible with an active enrollment');
 select is((select count(*)::int from public.enrollments), 2, 'a student sees only their own enrollments');
 select ok(not public.block_unlocked('00000000-0000-0000-0000-000000000105', '00000000-0000-0000-0000-00000000b001'), 'a student cannot probe another student''s access');

@@ -28,6 +28,9 @@ export function fakeRepository(overrides: Partial<ContentRepository> = {}): Cont
     getExercise: vi.fn(async () => null),
     saveExercise: vi.fn(created),
     deleteExercise: vi.fn(done),
+    registerVideo: vi.fn(created),
+    setDayVideo: vi.fn(created),
+    setExerciseVideo: vi.fn(created),
     ...overrides,
   };
 }

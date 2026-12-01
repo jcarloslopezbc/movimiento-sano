@@ -1,6 +1,7 @@
 // Exercise catalog (docs/technical-spec.md §4.1 `exercises`): shared by every routine day. Pure
 // validation, no I/O. Muscle groups and equipment have no fixed values: the coach types them.
 
+import type { LinkedVideo } from "./video";
 import { collect, type FieldResult, optionalText, type Raw, type RawField, requiredText, text, type Validated } from "./validation";
 
 export type ExerciseInput = {
@@ -10,8 +11,8 @@ export type ExerciseInput = {
   equipment: string[];
 };
 
-// The demo video is chosen with the Bunny picker (T4), not typed in this form.
-export type Exercise = ExerciseInput & { id: string; demoVideoId: string | null };
+// The demo video is chosen with the Bunny picker, not typed in this form.
+export type Exercise = ExerciseInput & { id: string; demoVideoId: string | null; demoVideo: LinkedVideo | null };
 
 // A list typed as text: entries split by commas or line breaks, trimmed, empty ones dropped and
 // repeats that differ only in case kept once (the first spelling wins).
