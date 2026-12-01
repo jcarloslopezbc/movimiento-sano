@@ -12,7 +12,7 @@ export type FormState = {
 
 export const IDLE: FormState = { status: "idle" };
 
-type Entity = "program" | "block" | "week" | "template" | "day" | "mapping";
+type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise";
 
 const REQUIRED = "Este campo es obligatorio.";
 const CHOOSE = "Elige una opción de la lista.";

@@ -24,6 +24,10 @@ export function fakeRepository(overrides: Partial<ContentRepository> = {}): Cont
     deleteTemplate: vi.fn(done),
     deleteDay: vi.fn(done),
     deleteBlockMapping: vi.fn(done),
+    listExercises: vi.fn(async () => []),
+    getExercise: vi.fn(async () => null),
+    saveExercise: vi.fn(created),
+    deleteExercise: vi.fn(done),
     ...overrides,
   };
 }

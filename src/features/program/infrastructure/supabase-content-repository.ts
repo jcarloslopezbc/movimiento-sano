@@ -4,6 +4,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContentRepository, WriteOutcome } from "../application/ports";
 import type { Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
+import type { Exercise, ExerciseInput } from "../domain/exercise";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 
 // ContentRepository over the content tables. Use the request's server client (publishable key):
@@ -197,7 +198,34 @@ function mappingRow(input: BlockMappingInput) {
   return { block_id: input.blockId, week_offset: input.weekOffset };
 }
 
-type Table = "programs" | "blocks" | "weeks" | "workout_templates" | "workout_days" | "block_templates";
+type ExerciseRow = {
+  id: string;
+  name: string;
+  demo_video_id: string | null;
+  cues_md: string | null;
+  muscle_groups: string[];
+  equipment: string[];
+};
+
+const EXERCISE_COLUMNS = "id, name, demo_video_id, cues_md, muscle_groups, equipment";
+
+export function toExercise(row: ExerciseRow): Exercise {
+  return {
+    id: row.id,
+    name: row.name,
+    demoVideoId: row.demo_video_id,
+    cuesMd: row.cues_md,
+    muscleGroups: row.muscle_groups,
+    equipment: row.equipment,
+  };
+}
+
+// The demo video is not written here: the Bunny picker (T4) sets it.
+function exerciseRow(input: ExerciseInput) {
+  return { name: input.name, cues_md: input.cuesMd, muscle_groups: input.muscleGroups, equipment: input.equipment };
+}
+
+type Table = "programs" | "blocks" | "weeks" | "workout_templates" | "workout_days" | "block_templates" | "exercises";
 
 export function createSupabaseContentRepository(supabase: SupabaseClient): ContentRepository {
   // Insert without id (with the parent); update by id under that same parent, never writing the
@@ -288,5 +316,20 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     deleteTemplate: (id) => remove("workout_templates", id),
     deleteDay: (id) => remove("workout_days", id),
     deleteBlockMapping: (id) => remove("block_templates", id),
+
+    async listExercises() {
+      const { data, error } = await supabase.from("exercises").select(EXERCISE_COLUMNS).order("name");
+      if (error) throw new Error(`Could not list exercises: ${error.message}`, { cause: error });
+      return (data as ExerciseRow[]).map(toExercise);
+    },
+
+    async getExercise(id) {
+      const { data, error } = await supabase.from("exercises").select(EXERCISE_COLUMNS).eq("id", id).maybeSingle();
+      if (error) throw new Error(`Could not read the exercise: ${error.message}`, { cause: error });
+      return data ? toExercise(data as ExerciseRow) : null;
+    },
+
+    saveExercise: (input, id) => save("exercises", exerciseRow(input), {}, id),
+    deleteExercise: (id) => remove("exercises", id),
   };
 }
