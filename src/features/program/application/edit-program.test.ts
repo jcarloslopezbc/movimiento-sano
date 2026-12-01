@@ -2,23 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ProgramOutline } from "../domain/program";
 import { deleteProgram, moveBlock, saveBlock, saveProgram, saveWeek } from "./edit-program";
-import type { ContentRepository, WriteOutcome } from "./ports";
-
-function fakeRepository(overrides: Partial<ContentRepository> = {}): ContentRepository {
-  const ok = async () => ({ status: "ok", value: "new-id" }) as WriteOutcome<string>;
-  return {
-    listPrograms: vi.fn(async () => []),
-    getProgramOutline: vi.fn(async () => null),
-    saveProgram: vi.fn(ok),
-    saveBlock: vi.fn(ok),
-    saveWeek: vi.fn(ok),
-    deleteProgram: vi.fn(async () => ({ status: "ok", value: undefined }) as WriteOutcome),
-    deleteBlock: vi.fn(async () => ({ status: "ok", value: undefined }) as WriteOutcome),
-    deleteWeek: vi.fn(async () => ({ status: "ok", value: undefined }) as WriteOutcome),
-    setBlockOrder: vi.fn(async () => ({ status: "ok", value: undefined }) as WriteOutcome),
-    ...overrides,
-  };
-}
+import { fakeRepository } from "./fake-repository.test-support";
+import type { WriteOutcome } from "./ports";
 
 const program = { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: "48" };
 

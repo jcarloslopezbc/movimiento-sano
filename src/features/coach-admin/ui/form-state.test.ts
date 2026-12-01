@@ -59,3 +59,26 @@ describe("toFormState", () => {
     expect(toFormState({ status: "saved", id: "x" }, values, "program")).toEqual({ status: "saved", message: "Guardado." });
   });
 });
+
+describe("routine messages", () => {
+  it.each([
+    ["environment", "invalid", "Elige una opción de la lista."],
+    ["level", "invalid", "Elige una opción de la lista."],
+    ["coverWeeks", "out_of_range", "Debe ser al menos 1 y cubrir las semanas que ya usan sus días y bloques."],
+    ["weekFrom", "out_of_range", "Debe estar dentro de las semanas de la rutina."],
+    ["weekTo", "out_of_range", "Debe estar dentro de la rutina y no antes de la semana inicial."],
+    ["dayIndex", "out_of_range", "Elige un día del 1 al 5."],
+    ["weekOffset", "out_of_range", "Las 4 semanas del bloque deben caber en la rutina."],
+  ] as const)("explains %s %s", (field, problem, message) => {
+    expect(fieldErrorMessage(field, problem)).toBe(message);
+  });
+
+  it("points a block already mapped at the block field", () => {
+    expect(toFormState({ status: "block_taken" }, {}, "mapping")).toEqual({
+      status: "error",
+      message: "Ese bloque ya usa esta rutina.",
+      fieldErrors: { blockId: "Ese bloque ya usa esta rutina." },
+      values: {},
+    });
+  });
+});

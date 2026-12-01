@@ -13,7 +13,7 @@ import type { ContentRepository, WriteOutcome } from "./ports";
 // CMS use cases for programs, blocks and weeks (docs/technical-spec.md §7). They validate the
 // form input, call storage and turn its outcome into what the screen shows.
 
-type Failure = { status: "forbidden" } | { status: "not_found" } | { status: "unavailable" };
+export type Failure = { status: "forbidden" } | { status: "not_found" } | { status: "unavailable" };
 
 export type SaveResult<T, Taken extends string> =
   | { status: "saved"; id: string }
@@ -21,18 +21,18 @@ export type SaveResult<T, Taken extends string> =
   | { status: Taken }
   | Failure;
 
-function failure(outcome: WriteOutcome<unknown>): Failure {
+export function failure(outcome: WriteOutcome<unknown>): Failure {
   if (outcome.status === "forbidden" || outcome.status === "not_found") return { status: outcome.status };
   return { status: "unavailable" };
 }
 
-function saved<Taken extends string>(outcome: WriteOutcome<string>, taken: Taken): SaveResult<never, Taken> {
+export function saved<Taken extends string>(outcome: WriteOutcome<string>, taken: Taken): SaveResult<never, Taken> {
   if (outcome.status === "ok") return { status: "saved", id: outcome.value };
   if (outcome.status === "conflict") return { status: taken };
   return failure(outcome);
 }
 
-type RawInput<T> = Partial<Record<keyof T, string | boolean | null | undefined>>;
+export type RawInput<T> = Partial<Record<keyof T, string | boolean | null | undefined>>;
 
 export async function saveProgram(
   repository: ContentRepository,
@@ -68,7 +68,7 @@ export async function saveWeek(
 
 export type DeleteResult = { status: "deleted" } | { status: "in_use" } | Failure;
 
-function deleted(outcome: WriteOutcome): DeleteResult {
+export function deleted(outcome: WriteOutcome): DeleteResult {
   if (outcome.status === "ok") return { status: "deleted" };
   if (outcome.status === "in_use") return { status: "in_use" };
   return failure(outcome);

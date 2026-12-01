@@ -1,0 +1,92 @@
+// Routines of a program (docs/technical-spec.md §4.1): a template per environment and level, its
+// training days (a day repeats over a range of routine weeks) and the mapping of each block to
+// the routine weeks it uses. Pure validation, no I/O. Enums mirror the database.
+
+import { WEEKS_PER_BLOCK } from "./program";
+import {
+  collect,
+  type FieldResult,
+  integer,
+  oneOf,
+  type Raw,
+  requiredText,
+  text,
+  type Validated,
+} from "./validation";
+
+export const TRAINING_ENVIRONMENTS = ["gym", "home"] as const;
+export type TrainingEnvironment = (typeof TRAINING_ENVIRONMENTS)[number];
+
+export const TRAINING_LEVELS = ["basic", "intermediate", "advanced"] as const;
+export type TrainingLevel = (typeof TRAINING_LEVELS)[number];
+
+export const DAYS_PER_WEEK = 5;
+// Largest value of a Postgres `smallint` column (cover_weeks, weeks, offsets).
+const MAX_SMALLINT = 32_767;
+
+export type TemplateInput = {
+  environment: TrainingEnvironment;
+  level: TrainingLevel;
+  title: string;
+  coverWeeks: number;
+};
+
+export type DayInput = {
+  weekFrom: number;
+  weekTo: number;
+  dayIndex: number;
+  title: string;
+};
+
+export type BlockMappingInput = {
+  blockId: string;
+  weekOffset: number;
+};
+
+export type WorkoutDay = DayInput & { id: string; templateId: string; videoId: string | null };
+export type BlockMapping = BlockMappingInput & { id: string; templateId: string };
+export type WorkoutTemplate = TemplateInput & {
+  id: string;
+  programId: string;
+  days: WorkoutDay[];
+  blocks: BlockMapping[];
+};
+
+export function parseTemplateInput(raw: Raw<TemplateInput>): Validated<TemplateInput> {
+  return collect<TemplateInput>({
+    environment: oneOf(TRAINING_ENVIRONMENTS, raw.environment),
+    level: oneOf(TRAINING_LEVELS, raw.level),
+    title: requiredText(raw.title),
+    coverWeeks: integer(raw.coverWeeks, 1, MAX_SMALLINT),
+  });
+}
+
+// A day repeats on its weekday from weekFrom to weekTo, inside the routine's weeks.
+export function parseDayInput(raw: Raw<DayInput>, coverWeeks: number): Validated<DayInput> {
+  const weekFrom = integer(raw.weekFrom, 1, coverWeeks);
+  let weekTo = integer(raw.weekTo, 1, coverWeeks);
+  if ("value" in weekFrom && "value" in weekTo && weekTo.value < weekFrom.value) {
+    weekTo = { problem: "out_of_range" };
+  }
+  return collect<DayInput>({
+    weekFrom,
+    weekTo,
+    dayIndex: integer(raw.dayIndex, 1, DAYS_PER_WEEK),
+    title: requiredText(raw.title),
+  });
+}
+
+// A block's 4 weeks are routine weeks weekOffset + 1 .. weekOffset + 4, all inside the routine.
+export function parseBlockMappingInput(raw: Raw<BlockMappingInput>, coverWeeks: number): Validated<BlockMappingInput> {
+  const blockId = text(raw.blockId);
+  const blockField: FieldResult<string> = blockId ? { value: blockId } : { problem: "required" };
+  return collect<BlockMappingInput>({
+    blockId: blockField,
+    // A routine shorter than a block (max < 0) accepts no offset at all.
+    weekOffset: integer(raw.weekOffset, 0, coverWeeks - WEEKS_PER_BLOCK),
+  });
+}
+
+export function weeksOfBlock(weekOffset: number): { from: number; to: number } {
+  return { from: weekOffset + 1, to: weekOffset + WEEKS_PER_BLOCK };
+}
