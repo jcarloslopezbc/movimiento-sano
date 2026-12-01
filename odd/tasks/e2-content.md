@@ -19,7 +19,7 @@ Branch: `feat/e2-content-schema` (T1, merged #14), `feat/e2-content-feature` (T2
 | T1 | S1 S2 S3 S4 | inline | done (L3-L8) | afa9670, d641446, 98cf127 |
 | T2 | S1 S3 S5 | inline | done (L11-L13) | 737e183, 4d627ef, 81d981c |
 | T3 | S5 | inline | done (L16-L18) | 3b8aa28, aa0d13a |
-| T3b | S1 S5 | inline | T3b-1 done (L22-L23, L26); T3b-2 pending | e0e3a6c, 6a09e82, (L26) |
+| T3b | S1 S5 | inline | T3b-1 done (L22-L23, L26); T3b-2 pending | e0e3a6c, 6a09e82, d3216ae |
 | T3c | S1 S5 | inline | pending | |
 | T4 | S5 | inline | pending | |
 | T5 | S6 | inline | pending | |
