@@ -3,7 +3,7 @@
 -- block a purchase starts at.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(37);
 
 -- Fixtures (as postgres): one published 12-block program with a routine mapped to blocks 3-4.
 insert into auth.users (id, email) values
@@ -26,8 +26,22 @@ insert into public.workout_templates (id, program_id, environment, level, title,
 insert into public.block_templates (block_id, workout_template_id, week_offset) values
   ('00000000-0000-0000-0000-0000000b0503', '00000000-0000-0000-0000-00000000c501', 0),
   ('00000000-0000-0000-0000-0000000b0504', '00000000-0000-0000-0000-00000000c501', 4);
-insert into public.workout_days (id, workout_template_id, week_from, week_to, day_index, title) values
-  ('00000000-0000-0000-0000-00000000d501', '00000000-0000-0000-0000-00000000c501', 1, 8, 1, 'Pierna');
+-- A second routine on block 9, locked for everyone below; each day has its own video, plus a
+-- library video and an exercise demo (shared with any active enrollment).
+insert into public.videos (id, provider, provider_id, title) values
+  ('00000000-0000-0000-0000-00000000f501', 'bunny', 'periods-open-day', 'Día abierto'),
+  ('00000000-0000-0000-0000-00000000f502', 'bunny', 'periods-locked-day', 'Día bloqueado'),
+  ('00000000-0000-0000-0000-00000000f503', 'bunny', 'periods-library', 'Biblioteca'),
+  ('00000000-0000-0000-0000-00000000f504', 'bunny', 'periods-demo', 'Demo');
+insert into public.workout_templates (id, program_id, environment, level, title, cover_weeks) values
+  ('00000000-0000-0000-0000-00000000c502', '00000000-0000-0000-0000-00000000a501', 'gym', 'basic', 'Bimestre 5', 4);
+insert into public.block_templates (block_id, workout_template_id, week_offset) values
+  ('00000000-0000-0000-0000-0000000b0509', '00000000-0000-0000-0000-00000000c502', 0);
+insert into public.workout_days (id, workout_template_id, week_from, week_to, day_index, title, video_id) values
+  ('00000000-0000-0000-0000-00000000d501', '00000000-0000-0000-0000-00000000c501', 1, 8, 1, 'Pierna', '00000000-0000-0000-0000-00000000f501'),
+  ('00000000-0000-0000-0000-00000000d502', '00000000-0000-0000-0000-00000000c502', 1, 4, 1, 'Torso', '00000000-0000-0000-0000-00000000f502');
+insert into public.library_items (video_id, category) values ('00000000-0000-0000-0000-00000000f503', 'mobility');
+insert into public.exercises (name, demo_video_id) values ('Periodos demo', '00000000-0000-0000-0000-00000000f504');
 
 -- S1: months per period.
 select is((select months_per_period from public.programs where id = '00000000-0000-0000-0000-00000000a501'), 2::smallint,
@@ -97,6 +111,12 @@ select results_eq(
   $$select title, periods, price_mxn, access_months from public.program_offers order by price_mxn$$,
   $$values ('Bimestre'::text, 1::smallint, 990.00::numeric(10,2), 6::smallint), ('Semestre', 3::smallint, 2490.00, 9::smallint), ('Año', null::smallint, 4490.00, 15::smallint)$$,
   'students read the active offers of published programs only');
+select results_eq(
+  $$select provider_id from public.videos where provider_id like 'periods-%' order by provider_id$$,
+  $$values ('periods-demo'), ('periods-library'), ('periods-open-day')$$,
+  'she reads the videos of her unlocked days, exercise demos and the library, never a locked day''s video');
+select results_eq($$select title from public.workout_templates order by title$$, $$values ('Bimestre 2')$$,
+  'she reads only the routines her unlocked blocks use');
 with changed as (update public.program_offers set price_mxn = 1 returning 1)
 select is(count(*)::int, 0, 'a student cannot change an offer') from changed;
 reset role;
@@ -113,6 +133,10 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000503", 
 select results_eq($$select position::int from public.blocks order by position$$, $$values (1), (2)$$,
   'a whole-year buyer keeps the program drip (blocks 1-2 in her second month)');
 select is(public.next_purchasable_block('00000000-0000-0000-0000-00000000a501'), null::integer, 'nothing is left to buy after the whole year');
+select is((select count(*)::int from public.workout_templates), 0,
+  'a whole-year buyer in her second month reads no routine of a block still locked');
+select is((select count(*)::int from public.videos where provider_id = 'periods-locked-day'), 0,
+  'nor the video of a locked day');
 select is((select bool_and(purchased) from public.program_outline('00000000-0000-0000-0000-00000000a501')), true,
   'the outline marks every block as bought for the whole year');
 reset role;
@@ -130,13 +154,15 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000504", 
 select is(public.next_purchasable_block('00000000-0000-0000-0000-00000000a501'), 1, 'a first purchase starts at block 1');
 select is((select count(*)::int from public.program_offers), 3, 'any signed-in user sees the offers of published programs');
 select is((select count(*)::int from public.blocks), 0, 'without an enrollment no block is readable');
+select is((select count(*)::int from public.videos), 0, 'without an enrollment no video is readable');
 reset role;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000005c0", "role": "authenticated"}';
 select lives_ok($$update public.program_offers set price_mxn = 1090 where title = 'Bimestre' and program_id = '00000000-0000-0000-0000-00000000a501'$$,
   'staff change an offer');
-select is((select count(*)::int from public.program_offers), 5, 'staff read every offer, inactive and unpublished included');
+select is((select count(*)::int from public.program_offers where program_id in ('00000000-0000-0000-0000-00000000a501', '00000000-0000-0000-0000-00000000a502')), 5,
+  'staff read every offer, inactive and unpublished included');
 reset role;
 
 set local role anon;
