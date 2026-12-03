@@ -315,7 +315,7 @@ The engine suggests only; it never changes the prescription automatically.
 2. Pull titles and durations from the Bunny API for library `79941`.
 3. Transcribe the gym routine into seed JSON (`workout_templates` → `workout_days` → `day_exercises`). Manual work plus coach validation: the PDF tables are not machine-reliable.
 4. Re-upload YouTube/Loom demos to Bunny.
-5. Seed via idempotent script (`supabase/seed/*.ts`), reviewed by Laura in a staging environment before production.
+5. Seed via idempotent script (`supabase/seed/*.ts`), reviewed by Laura in a staging environment before production. Implemented for the unambiguous content: `pnpm seed:content` (`supabase/seed/README.md`); routines and daily workout videos wait for §1.3.
 6. Existing PDF buyers are not migrated (client decision 2026-11-24): they purchase a new year. Drop `migration` from `enrollments.source`.
 
 ## 10. Testing strategy

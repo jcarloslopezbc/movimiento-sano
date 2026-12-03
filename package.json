@@ -11,7 +11,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "seed:content": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON supabase/seed/seed-content.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

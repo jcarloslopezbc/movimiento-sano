@@ -1,0 +1,133 @@
+// Seed content for the program and the video library (docs/technical-spec.md §9; odd/tasks/e2-content.md
+// S6, T5). Pure: validates the committed JSON and maps it to table rows; seed-content.ts does the I/O.
+//
+// Runs under plain Node (type stripping), so it imports nothing that needs a bundler. The enum lists
+// mirror the database and src/features/program/domain (content-plan.test.ts checks they match).
+
+import { z } from "zod";
+
+export const PROGRAM_KINDS = ["annual_guide", "core_sano", "mujer_fuerte"] as const;
+export const PROGRESSION_RULES = [
+  "single_variable",
+  "fatigue_gate",
+  "technique_first",
+  "weekly_wave",
+  "load_priority",
+  "volume_priority",
+  "deload",
+] as const;
+export const TRAINING_LEVELS = ["basic", "intermediate", "advanced"] as const;
+export const LIBRARY_CATEGORIES = ["hypopressive", "mobility", "core_girdle", "therapeutic"] as const;
+
+const BUNNY_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const rpe = z.number().min(1).max(10).nullable();
+
+const weekSchema = z.object({ position: z.number().int().min(1).max(4), focusMd: z.string().min(1).nullable() });
+
+const blockSchema = z.object({
+  position: z.number().int().min(1).max(12),
+  title: z.string().min(1),
+  quote: z.string().min(1).nullable(),
+  goalMd: z.string().min(1).nullable(),
+  guidelinesMd: z.string().min(1).nullable(),
+  rpeMin: rpe,
+  rpeMax: rpe,
+  rirTarget: z.number().int().min(0).max(10).nullable(),
+  progressionRule: z.enum(PROGRESSION_RULES),
+  // Why the chosen rule needs the coach's review; never stored.
+  reviewNote: z.string().optional(),
+  weeks: z.array(weekSchema),
+});
+
+const libraryItemSchema = z.object({
+  category: z.enum(LIBRARY_CATEGORIES),
+  guid: z.string().regex(BUNNY_GUID),
+  level: z.enum(TRAINING_LEVELS).nullable(),
+  bodyZones: z.array(z.string().min(1)),
+  conditions: z.array(z.string().min(1)),
+});
+
+const seedSchema = z.object({
+  source: z.string(),
+  program: z.object({
+    slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    title: z.string().min(1),
+    kind: z.enum(PROGRAM_KINDS),
+    durationWeeks: z.number().int().min(1),
+  }),
+  blocks: z.array(blockSchema),
+  library: z.array(libraryItemSchema),
+});
+
+export type SeedData = z.infer<typeof seedSchema>;
+export type SeedBlock = SeedData["blocks"][number];
+export type SeedWeek = SeedBlock["weeks"][number];
+export type SeedLibraryItem = SeedData["library"][number];
+
+function assertUnique<T>(items: readonly T[], key: (item: T) => string, what: string) {
+  const seen = new Set<string>();
+  for (const item of items) {
+    const k = key(item);
+    if (seen.has(k)) throw new Error(`Repeated ${what}: ${k}`);
+    seen.add(k);
+  }
+}
+
+// Throws on anything the tables would refuse, and on rows that would be seeded twice.
+export function parseSeedData(json: unknown): SeedData {
+  const data = seedSchema.parse(json);
+  assertUnique(data.blocks, (block) => String(block.position), "block positions");
+  for (const block of data.blocks) {
+    const positions = block.weeks.map((week) => week.position).sort();
+    if (positions.join() !== "1,2,3,4") throw new Error(`Block ${block.position} must have weeks 1 to 4`);
+    if (block.rpeMin !== null && block.rpeMax !== null && block.rpeMin > block.rpeMax) {
+      throw new Error(`Block ${block.position}: rpeMin is above rpeMax`);
+    }
+  }
+  assertUnique(data.library, (item) => libraryItemKey(item.guid, item.category, item.bodyZones, item.conditions), "library item");
+  return data;
+}
+
+export function blockRow(programId: string, block: SeedBlock) {
+  return {
+    program_id: programId,
+    position: block.position,
+    title: block.title,
+    quote: block.quote,
+    goal_md: block.goalMd,
+    guidelines_md: block.guidelinesMd,
+    rpe_min: block.rpeMin,
+    rpe_max: block.rpeMax,
+    rir_target: block.rirTarget,
+    progression_rule: block.progressionRule,
+  };
+}
+
+export function weekRow(blockId: string, week: SeedWeek) {
+  return { block_id: blockId, position: week.position, focus_md: week.focusMd };
+}
+
+// No position: storage places each new item last in its category, so items keep the JSON order.
+export function libraryItemRow(videoId: string, item: SeedLibraryItem) {
+  return {
+    video_id: videoId,
+    category: item.category,
+    level: item.level,
+    body_zones: item.bodyZones,
+    conditions: item.conditions,
+  };
+}
+
+// A library item has no natural key: the same video can be listed twice under different labels
+// (the guide does this), so the key is the video, the category and the labels in any order.
+export function libraryItemKey(video: string, category: string, bodyZones: readonly string[], conditions: readonly string[]): string {
+  const sorted = (values: readonly string[]) => [...values].sort().join("|");
+  return [video, category, sorted(bodyZones), sorted(conditions)].join("#");
+}
+
+// Wanted items whose key is not stored yet, in their order. The seed only adds: it never changes
+// or removes what is stored, so the coach's edits survive a second run.
+export function missing<T>(wanted: readonly T[], storedKeys: Iterable<string | number>, key: (item: T) => string): T[] {
+  const stored = new Set([...storedKeys].map(String));
+  return wanted.filter((item) => !stored.has(key(item)));
+}

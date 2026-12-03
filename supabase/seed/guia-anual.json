@@ -1,0 +1,814 @@
+{
+  "source": "Guía Anual final.pdf (Canva, 65 pp), extracted 2026-12-02; review in staging before production (spec §9.5).",
+  "program": {
+    "slug": "guia-anual",
+    "title": "Guía anual",
+    "kind": "annual_guide",
+    "durationWeeks": 48
+  },
+  "blocks": [
+    {
+      "position": 1,
+      "title": "Base y control",
+      "quote": "El progreso no se apura, se construye.",
+      "goalMd": "Este primer mes tiene como objetivo: aprender la técnica correcta de los ejercicios; crear una base de fuerza; identificar pesos adecuados; preparar el cuerpo para progresar en los siguientes bloques. No es un mes para “reventarse”, es un mes para aprender a entrenar bien.",
+      "guidelinesMd": "- Trabaja con una intensidad moderada (RPE 6–7/10)\n- Prioriza técnica y control\n- Deja 2–3 repeticiones “en reserva”\n- Mantén el mismo peso durante la semana si aún estás aprendiendo",
+      "rpeMin": 6,
+      "rpeMax": 7,
+      "rirTarget": null,
+      "progressionRule": "technique_first",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "title": "Progresión y Consistencia",
+      "quote": "La constancia es lo que convierte el esfuerzo en resultados.",
+      "goalMd": "Introducción: dar continuidad al proceso y comenzar a progresar de forma consciente: sostener la técnica bajo un poco más de demanda; identificar cuándo es momento de progresar; aplicar la sobrecarga de forma estratégica, no impulsiva. El objetivo no es entrenar más duro, sino entrenar mejor.",
+      "guidelinesMd": "- Trabaja con una intensidad moderada (RPE 6–7/10).\n- Prioriza técnica y control en cada repetición.\n- Deja 2–3 repeticiones en reserva en la mayoría de los ejercicios.\n- Mantén el mismo peso durante la semana si aún estás consolidando el movimiento.\n- Aplica sobrecarga solo cuando la ejecución sea sólida y estable.",
+      "rpeMin": 6,
+      "rpeMax": 7,
+      "rirTarget": null,
+      "progressionRule": "technique_first",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 3,
+      "title": "Progresión de Fuerza",
+      "quote": "Progresar no es hacer más, es hacerlo mejor.",
+      "goalMd": "Aumentar el estímulo de fuerza de forma controlada. Introducir sobrecarga progresiva clara. Mantener técnica bajo mayor demanda.",
+      "guidelinesMd": "- Intensidad RPE 7/10.\n- Deja 1–2 repeticiones en reserva.\n- Progresa solo una variable por semana.\n- Si la técnica se pierde, reduce carga.",
+      "rpeMin": 7,
+      "rpeMax": 7,
+      "rirTarget": null,
+      "progressionRule": "weekly_wave",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": "Semana 1: Mantén peso y mejora control."
+        },
+        {
+          "position": 2,
+          "focusMd": "Semana 2: Aumenta reps (1–2 por serie)."
+        },
+        {
+          "position": 3,
+          "focusMd": "Semana 3: Aumenta peso ligero (2–5%)."
+        },
+        {
+          "position": 4,
+          "focusMd": "Semana 4: Consolida (mantén carga, no fuerces)."
+        }
+      ]
+    },
+    {
+      "position": 4,
+      "title": "Consolidación de Fuerza",
+      "quote": "La fuerza real se nota cuando el cuerpo responde con control.",
+      "goalMd": "Consolidar las adaptaciones de fuerza logradas. Sostener cargas moderadas con mejor control. Mejorar estabilidad y eficiencia del movimiento.",
+      "guidelinesMd": "- Trabaja en un RPE 7–8/10.\n- Reduce ligeramente las repeticiones y aumenta el peso cuando sea posible.\n- Mantén 1–2 repeticiones en reserva en los ejercicios principales.\n- Prioriza estabilidad y control antes de cargar más.\n- Si la fatiga supera 8/10, conserva el peso y enfócate en técnica.",
+      "rpeMin": 7,
+      "rpeMax": 8,
+      "rirTarget": null,
+      "progressionRule": "fatigue_gate",
+      "reviewNote": "The guide also says to add load when possible (load_priority); fatigue gate 8/10 chosen.",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 5,
+      "title": "Hipertrofia – Aumento progresivo del estímulo",
+      "quote": "El músculo se construye cuando el estímulo es suficiente y constante.",
+      "goalMd": "Iniciar una fase de hipertrofia controlada, aumentando gradualmente el estímulo sin perder técnica ni recuperación. Buscamos: mayor tensión mecánica; mejor tolerancia al volumen; adaptación muscular progresiva.",
+      "guidelinesMd": "- Intensidad moderada–media (RPE 7/10).\n- Prioriza calidad de movimiento antes de subir peso.\n- Deja 1–2 repeticiones en reserva.\n- Descansos suficientes para sostener el volumen.",
+      "rpeMin": 7,
+      "rpeMax": 7,
+      "rirTarget": null,
+      "progressionRule": "volume_priority",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 6,
+      "title": "Hipertrofia Progresiva",
+      "quote": "El estímulo correcto, sostenido en el tiempo, transforma el cuerpo.",
+      "goalMd": "Aumentar el estímulo mecánico para favorecer la hipertrofia. Consolidar fuerza y volumen muscular. Aprender a tolerar cargas mayores sin perder técnica.",
+      "guidelinesMd": "- Intensidad moderada–alta (RPE 7–8/10)\n- Mantén 1–2 repeticiones en reserva\n- Técnica sólida antes de subir carga\n- Descansos completos entre series",
+      "rpeMin": 7,
+      "rpeMax": 8,
+      "rirTarget": null,
+      "progressionRule": "load_priority",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 7,
+      "title": "Intensificación Controlada",
+      "quote": "La fuerza también se construye cuando sabes exigir sin perder el control.",
+      "goalMd": "Aumentar la intensidad del estímulo. Trabajar con cargas más retadoras. Mantener técnica bajo mayor demanda. Consolidar la fuerza ganada en bloques previos.",
+      "guidelinesMd": "- Intensidad moderada–alta (RPE 7–8/10)\n- Prioriza calidad antes de cantidad\n- Deja 1–2 repeticiones en reserva\n- Descansos ligeramente más largos si es necesario\n- No entrenes al fallo de forma constante",
+      "rpeMin": 7,
+      "rpeMax": 8,
+      "rirTarget": null,
+      "progressionRule": "load_priority",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 8,
+      "title": "Intensificación Controlada",
+      "quote": "Más estímulo no significa perder el control.",
+      "goalMd": "Aumentar el estímulo mecánico para favorecer hipertrofia. Trabajar con cargas más retadoras, sin sacrificar técnica. Aprender a manejar semanas exigentes con buena recuperación.",
+      "guidelinesMd": "- Intensidad moderada–alta (RPE 7–8/10)\n- Técnica prioritaria, incluso con cargas altas\n- Deja 1–2 repeticiones en reserva\n- Descansos completos entre series principales",
+      "rpeMin": 7,
+      "rpeMax": 8,
+      "rirTarget": null,
+      "progressionRule": "load_priority",
+      "reviewNote": "The guide also has a fatigue gate at 8/10 (fatigue_gate); load_priority chosen.",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 9,
+      "title": "Intensificación Controlada",
+      "quote": "La fuerza también se construye cuando sabes dosificar.",
+      "goalMd": "Aumentar la intensidad del estímulo. Consolidar fuerza y masa muscular ganadas. Mantener técnica bajo cargas más demandantes. Evitar acumulación excesiva de fatiga.",
+      "guidelinesMd": "- RPE objetivo: 7–8/10\n- Deja 1–2 repeticiones en reserva en la mayoría de las series.",
+      "rpeMin": 7,
+      "rpeMax": 8,
+      "rirTarget": null,
+      "progressionRule": "load_priority",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 10,
+      "title": "Intensificación Controlada",
+      "quote": "La fuerza también se construye sabiendo cuándo exigir y cuándo sostener.",
+      "goalMd": "Aumentar la intensidad del estímulo sin perder técnica. Consolidar fuerza y masa muscular logradas. Aprender a entrenar pesado con control. Este bloque no busca más volumen, sino mejor calidad del esfuerzo.",
+      "guidelinesMd": "- Intensidad: RPE 8–9/10\n- Repeticiones en reserva: 1\n- No entrenes al fallo de forma constante\n- Si la fatiga semanal supera 9/10, ajusta carga",
+      "rpeMin": 8,
+      "rpeMax": 9,
+      "rirTarget": 1,
+      "progressionRule": "load_priority",
+      "reviewNote": "The guide also says to adjust load when weekly fatigue exceeds 9/10 (fatigue_gate); load_priority chosen.",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 11,
+      "title": "Consolidación y Eficiencia",
+      "quote": "No necesitas más estímulo, necesitas aprovechar el que ya construiste.",
+      "goalMd": "Consolidar fuerza y masa muscular ganada. Mejorar eficiencia del movimiento. Mantener estímulo sin aumentar fatiga.",
+      "guidelinesMd": null,
+      "rpeMin": null,
+      "rpeMax": null,
+      "rirTarget": null,
+      "progressionRule": "deload",
+      "reviewNote": "The guide allows minimal overload in key exercises, which the deload rule never suggests.",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    },
+    {
+      "position": 12,
+      "title": "Integración y Cierre del Ciclo",
+      "quote": "Cerrar un ciclo también es parte del progreso.",
+      "goalMd": "Integrar todo lo aprendido durante el año. Reducir fatiga acumulada. Dejar al cuerpo listo para un nuevo ciclo.",
+      "guidelinesMd": null,
+      "rpeMin": null,
+      "rpeMax": null,
+      "rirTarget": null,
+      "progressionRule": "deload",
+      "weeks": [
+        {
+          "position": 1,
+          "focusMd": null
+        },
+        {
+          "position": 2,
+          "focusMd": null
+        },
+        {
+          "position": 3,
+          "focusMd": null
+        },
+        {
+          "position": 4,
+          "focusMd": null
+        }
+      ]
+    }
+  ],
+  "library": [
+    {
+      "category": "hypopressive",
+      "guid": "1e6aaa8f-0871-4d91-b2b3-d4972870724a",
+      "level": "basic",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "ae6b2c22-60c4-4ec0-b4d7-fa264cc5dff0",
+      "level": "basic",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "199105d8-1855-4cf9-9941-458297ffc1af",
+      "level": "basic",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "8abcbee0-a00e-4d5f-a419-dd15ca85a03b",
+      "level": "basic",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "58138efd-7391-47f5-9834-13c5d88e2f92",
+      "level": "intermediate",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "0af37014-141d-4e12-86d3-0e5f4b254182",
+      "level": "intermediate",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "cfc107a6-8f29-4fd8-bc8b-b488e7320098",
+      "level": "intermediate",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "6a57ab2d-80fa-48cc-8b94-fd9035e49bf1",
+      "level": "advanced",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "ae6f4ac0-c71f-48e1-9b46-fa337fd436f0",
+      "level": "advanced",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "6f485f04-6b4e-4d06-a0e0-73ee3c3998bf",
+      "level": "advanced",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "c40de40f-632f-4037-8c97-1e6868930d9e",
+      "level": "advanced",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "0ef524c2-1f65-4d6f-811e-847da8a8a25e",
+      "level": "advanced",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "hypopressive",
+      "guid": "61d3ac12-0c41-4264-89c1-4316fd1af83d",
+      "level": "advanced",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "5c231304-cc95-4806-a199-aba0bab35483",
+      "level": null,
+      "bodyZones": [
+        "Cadera"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "2c4b059f-9a86-4a27-9daf-055fc6068ca6",
+      "level": null,
+      "bodyZones": [
+        "Columna"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "b230f423-5ba0-439b-a07a-6c84b8aae971",
+      "level": null,
+      "bodyZones": [
+        "Hombros"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "d38c24df-8957-435c-8605-673491eeee10",
+      "level": null,
+      "bodyZones": [
+        "Cuerpo completo"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "bed47dba-d0d7-4895-a4af-a60ee1393b58",
+      "level": null,
+      "bodyZones": [
+        "Tobillo"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "2abd2657-f2a7-4fef-92ae-8dbf9212ecd4",
+      "level": null,
+      "bodyZones": [
+        "Piernas"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "66bfeb98-948a-4e83-a128-58d6d0d54eca",
+      "level": null,
+      "bodyZones": [
+        "Columna"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "d5fa52f7-e1a7-4fbe-ae96-f22bc34e839e",
+      "level": null,
+      "bodyZones": [
+        "Cuello"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "4ddfb0fb-8b07-4124-bc98-1dbb9239d1e6",
+      "level": null,
+      "bodyZones": [
+        "Piernas"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "872fb001-e32c-46ed-b9b9-5c2cf61915dc",
+      "level": null,
+      "bodyZones": [
+        "Cuerpo completo"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "24739770-3673-4994-8f1c-1326dae4b7a1",
+      "level": null,
+      "bodyZones": [
+        "Columna"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "78a7c3a6-61c4-4b79-bc5a-1fe75d82d264",
+      "level": null,
+      "bodyZones": [
+        "Piernas"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "24706372-91bf-40a4-985c-a4eb4998aef1",
+      "level": null,
+      "bodyZones": [
+        "Cuello",
+        "Brazos"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "b230f423-5ba0-439b-a07a-6c84b8aae971",
+      "level": null,
+      "bodyZones": [
+        "Hombros",
+        "Columna"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "76162cda-69b1-4e3f-89ca-0b731f74e6b2",
+      "level": null,
+      "bodyZones": [
+        "Cuello",
+        "Hombros",
+        "Espalda"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "mobility",
+      "guid": "889e7d59-45cd-40ba-b062-20fbfee22d5c",
+      "level": null,
+      "bodyZones": [
+        "Piernas",
+        "Cadera"
+      ],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "90ca76bc-4124-433b-9b3e-0520d5c05576",
+      "level": "basic",
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "a4f039c2-3c6b-47e3-bada-c2487a0d034f",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "25fd1eeb-7fa5-4270-85a0-42f986c7a2c4",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "4c20619c-64e7-4756-b911-0e38f42cbf98",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "c3b0c029-ab69-4835-97bd-6766a55a9b3a",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "ff625af4-4a66-4f43-a1c6-f810357b72f1",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "857f8536-6454-47d8-9389-e71906ce1f09",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "d856375b-1bc3-4b64-831f-ed37876841c9",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "d7bf39e7-bc45-471c-a386-561ccf902c96",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "0c049985-5f00-41f4-948f-6acc0627172f",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "c6a851d9-e002-4e64-847c-a4bda179e2db",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "015d7bdb-1ced-40e7-a41e-0fd91591e06d",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "5ac089da-18ad-4ea3-b39b-f82af012386a",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "5b52234d-c50b-4aed-9bc7-4f442b123188",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "266044b1-abbc-4e9c-b90d-7f375bbda590",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "a24b391d-8881-4b75-9686-4dc797d877de",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "core_girdle",
+      "guid": "caf80719-6221-4a1a-8cbc-93a9d725a50f",
+      "level": null,
+      "bodyZones": [],
+      "conditions": []
+    },
+    {
+      "category": "therapeutic",
+      "guid": "7d6d5d05-5eb2-41e2-889c-494c59773969",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Dolor lumbar"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "002a997a-297b-44c9-ac92-52d11068e3fe",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Valgo de rodilla"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "3bc841f6-859b-48de-9d2e-86e1eb830e4f",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Rodilla"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "4026cf9e-5795-4847-a731-6df5cb8119ba",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "SX piramidal"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "b3f8de34-9ed3-4a81-bb14-80d67a12f8ab",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Dolor lumbar"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "7d6d5d05-5eb2-41e2-889c-494c59773969",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Dolor de espalda"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "e2b89ef4-0ed0-4d3a-82b5-a02465697a7e",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Tobillo"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "35d48cea-0715-4c6d-b9ae-bc89a674b16b",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Fascitis plantar"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "cfa32f28-2ee3-492a-92bc-cb78cd885493",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Mano y muñeca"
+      ]
+    },
+    {
+      "category": "therapeutic",
+      "guid": "6f5951a0-25e8-43e2-bc92-17f5b3afad44",
+      "level": null,
+      "bodyZones": [],
+      "conditions": [
+        "Hipercifosis"
+      ]
+    }
+  ]
+}
