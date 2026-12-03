@@ -1,5 +1,6 @@
 import type { BlockInput, Program, ProgramInput, ProgramOutline, WeekInput } from "../domain/program";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
+import type { LibraryCategory, LibraryItem, LibraryItemInput } from "../domain/library";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 import type { LibraryVideo } from "../domain/video";
 
@@ -56,6 +57,17 @@ export interface ContentRepository {
   // Links (or with null unlinks) a video: a day only under its own routine.
   setDayVideo(templateId: string, dayId: string, videoId: string | null): Promise<WriteOutcome<string>>;
   setExerciseVideo(exerciseId: string, videoId: string | null): Promise<WriteOutcome<string>>;
+
+  // Video library: every item with its video, by category and then position. A new item, or one
+  // moved to another category, goes last in its category (storage decides the position).
+  listLibraryItems(): Promise<LibraryItem[]>;
+  getLibraryItem(id: string): Promise<LibraryItem | null>;
+  createLibraryItem(input: LibraryItemInput, videoId: string): Promise<WriteOutcome<string>>;
+  updateLibraryItem(id: string, input: LibraryItemInput): Promise<WriteOutcome<string>>;
+  deleteLibraryItem(id: string): Promise<WriteOutcome>;
+  setLibraryItemVideo(id: string, videoId: string): Promise<WriteOutcome<string>>;
+  // Renumbers every item of the category 1..n in this order, atomically.
+  setLibraryOrder(category: LibraryCategory, orderedItemIds: string[]): Promise<WriteOutcome>;
 }
 
 // The Bunny Stream library (server-side API key). Reads report Bunny failures as unavailable.

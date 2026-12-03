@@ -1,4 +1,5 @@
 import type { ProgramKind, ProgressionRule } from "@/features/program/domain/program";
+import type { LibraryCategory } from "@/features/program/domain/library";
 import type { TrainingEnvironment, TrainingLevel } from "@/features/program/domain/routine";
 
 // Spanish names the coach sees for the database enums.
@@ -27,6 +28,13 @@ export const LEVEL_LABELS: Record<TrainingLevel, string> = {
   basic: "Básico",
   intermediate: "Intermedio",
   advanced: "Avanzado",
+};
+
+export const LIBRARY_CATEGORY_LABELS: Record<LibraryCategory, string> = {
+  hypopressive: "Hipopresivos",
+  mobility: "Movilidad articular",
+  core_girdle: "Faja abdominal y suelo pélvico",
+  therapeutic: "Terapéuticos",
 };
 
 export function options<K extends string>(labels: Record<K, string>) {

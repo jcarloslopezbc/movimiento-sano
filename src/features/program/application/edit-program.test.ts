@@ -91,6 +91,17 @@ describe("moveBlock", () => {
     expect(repository.setBlockOrder).toHaveBeenCalledWith("p1", ["b2", "b3", "b1"]);
   });
 
+  it("reports a failed read of the program as unavailable instead of throwing", async () => {
+    const repository = fakeRepository({
+      getProgramOutline: vi.fn(async () => {
+        throw new Error("Could not read the program");
+      }),
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await moveBlock(repository, "p1", "b1", 1)).toEqual({ status: "unavailable" });
+    expect(repository.setBlockOrder).not.toHaveBeenCalled();
+  });
+
   it("finds the block by id even if the stored order changed since the screen loaded", async () => {
     const reordered = { id: "p1", blocks: [{ id: "b3" }, { id: "b1" }, { id: "b2" }] } as unknown as ProgramOutline;
     const repository = fakeRepository({ getProgramOutline: vi.fn(async () => reordered) });

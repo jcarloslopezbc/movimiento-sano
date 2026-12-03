@@ -1,21 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { LibraryVideo } from "../domain/video";
 import { attachVideo, detachVideo, searchVideos } from "./edit-video";
-import { fakeRepository } from "./fake-repository.test-support";
-import type { VideoLibrary, WriteOutcome } from "./ports";
-
-const GUID = "eb1c4f77-0cda-46be-b47d-1118ad7c2ffe";
-const ready: LibraryVideo = { guid: GUID, title: "Pierna día 1", durationSeconds: 330, ready: true };
-
-function fakeLibrary(overrides: Partial<VideoLibrary> = {}): VideoLibrary {
-  return {
-    libraryId: "79941",
-    search: vi.fn(async (): ReturnType<VideoLibrary["search"]> => ({ status: "ok", videos: [ready], hasMore: false })),
-    get: vi.fn(async (): ReturnType<VideoLibrary["get"]> => ({ status: "ok", video: ready })),
-    ...overrides,
-  };
-}
+import { fakeLibrary, fakeRepository, GUID, ready } from "./fake-repository.test-support";
+import type { WriteOutcome } from "./ports";
 
 const day = { kind: "day", templateId: "t1", dayId: "d1" } as const;
 const exercise = { kind: "exercise", exerciseId: "e1" } as const;
@@ -56,6 +43,12 @@ describe("attachVideo", () => {
     const repository = fakeRepository({ registerVideo: vi.fn(async () => ({ status: "ok", value: "v1" }) as WriteOutcome<string>) });
     expect(await attachVideo(repository, fakeLibrary(), exercise, GUID)).toEqual({ status: "attached" });
     expect(repository.setExerciseVideo).toHaveBeenCalledWith("e1", "v1");
+  });
+
+  it("changes the video of a library item", async () => {
+    const repository = fakeRepository({ registerVideo: vi.fn(async () => ({ status: "ok", value: "v1" }) as WriteOutcome<string>) });
+    expect(await attachVideo(repository, fakeLibrary(), { kind: "library", itemId: "l1" }, GUID)).toEqual({ status: "attached" });
+    expect(repository.setLibraryItemVideo).toHaveBeenCalledWith("l1", "v1");
   });
 
   it("refuses an id that is not a Bunny guid without asking Bunny", async () => {

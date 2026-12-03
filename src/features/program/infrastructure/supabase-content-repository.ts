@@ -5,6 +5,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { ContentRepository, WriteOutcome } from "../application/ports";
 import type { Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
+import { LIBRARY_CATEGORIES, type LibraryItem, type LibraryItemInput } from "../domain/library";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 import type { LinkedVideo } from "../domain/video";
 
@@ -237,7 +238,60 @@ function exerciseRow(input: ExerciseInput) {
   return { name: input.name, cues_md: input.cuesMd, muscle_groups: input.muscleGroups, equipment: input.equipment };
 }
 
-type Table = "programs" | "blocks" | "weeks" | "workout_templates" | "workout_days" | "block_templates" | "exercises";
+type LibraryItemRow = {
+  id: string;
+  category: LibraryItem["category"];
+  position: number;
+  level: LibraryItem["level"];
+  body_zones: string[];
+  conditions: string[];
+  when_to_use_md: string | null;
+  video: VideoRow;
+};
+
+const LIBRARY_COLUMNS =
+  "id, category, position, level, body_zones, conditions, when_to_use_md, video:videos(id, title, duration_seconds)";
+
+function toLibraryItem(row: LibraryItemRow): LibraryItem {
+  return {
+    id: row.id,
+    category: row.category,
+    position: row.position,
+    level: row.level,
+    bodyZones: row.body_zones,
+    conditions: row.conditions,
+    whenToUseMd: row.when_to_use_md,
+    video: toLinkedVideo(row.video)!,
+  };
+}
+
+// By category (in the order of LIBRARY_CATEGORIES) and then position; equal positions keep the
+// order the query returned (oldest first).
+export function toLibraryItems(rows: LibraryItemRow[]): LibraryItem[] {
+  const rank = (item: LibraryItem) => LIBRARY_CATEGORIES.indexOf(item.category);
+  return rows.map(toLibraryItem).sort((a, b) => rank(a) - rank(b) || a.position - b.position);
+}
+
+// Neither the video (the picker sets it) nor the position (storage and set_library_order do).
+function libraryItemRow(input: LibraryItemInput) {
+  return {
+    category: input.category,
+    level: input.level,
+    body_zones: input.bodyZones,
+    conditions: input.conditions,
+    when_to_use_md: input.whenToUseMd,
+  };
+}
+
+type Table =
+  | "programs"
+  | "blocks"
+  | "weeks"
+  | "workout_templates"
+  | "workout_days"
+  | "block_templates"
+  | "exercises"
+  | "library_items";
 
 export function createSupabaseContentRepository(supabase: SupabaseClient): ContentRepository {
   // Insert without id (with the parent); update by id under that same parent, never writing the
@@ -367,5 +421,35 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     setDayVideo: (templateId, dayId, videoId) =>
       save("workout_days", { video_id: videoId }, { workout_template_id: templateId }, dayId),
     setExerciseVideo: (exerciseId, videoId) => save("exercises", { demo_video_id: videoId }, {}, exerciseId),
+
+    async listLibraryItems() {
+      const { data, error } = await supabase
+        .from("library_items")
+        .select(LIBRARY_COLUMNS)
+        .order("position")
+        .order("created_at")
+        .order("id");
+      if (error) throw new Error(`Could not list the library: ${error.message}`, { cause: error });
+      return toLibraryItems(data as unknown as LibraryItemRow[]);
+    },
+
+    async getLibraryItem(id) {
+      const { data, error } = await supabase.from("library_items").select(LIBRARY_COLUMNS).eq("id", id).maybeSingle();
+      if (error) throw new Error(`Could not read the library item: ${error.message}`, { cause: error });
+      return data ? toLibraryItem(data as unknown as LibraryItemRow) : null;
+    },
+
+    // A video deleted meanwhile fails the foreign key: not_found.
+    createLibraryItem: (input, videoId) => save("library_items", { ...libraryItemRow(input), video_id: videoId }, {}),
+    updateLibraryItem: (id, input) => save("library_items", libraryItemRow(input), {}, id),
+    deleteLibraryItem: (id) => remove("library_items", id),
+    setLibraryItemVideo: (id, videoId) => save("library_items", { video_id: videoId }, {}, id),
+
+    async setLibraryOrder(category, orderedItemIds) {
+      const { error } = await supabase.rpc("set_library_order", { category, ordered: orderedItemIds });
+      // 22023: the order no longer names every item of the category exactly once.
+      if (error?.code === "22023") return { status: "stale" };
+      return error ? toFailure(error) : { status: "ok", value: undefined };
+    },
   };
 }

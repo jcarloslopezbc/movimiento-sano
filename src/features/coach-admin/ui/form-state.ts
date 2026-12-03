@@ -12,7 +12,7 @@ export type FormState = {
 
 export const IDLE: FormState = { status: "idle" };
 
-type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise";
+type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise" | "library";
 
 const REQUIRED = "Este campo es obligatorio.";
 const CHOOSE = "Elige una opción de la lista.";
@@ -22,6 +22,7 @@ const WHOLE_NUMBER = "Usa un número entero.";
 const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   slug: { invalid: "Usa minúsculas, números y guiones (por ejemplo guia-anual)." },
   kind: { invalid: CHOOSE },
+  category: { invalid: CHOOSE },
   progressionRule: { invalid: CHOOSE },
   durationWeeks: { invalid: WHOLE_NUMBER, out_of_range: "Debe ser al menos 1." },
   blockPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número del 1 al 12." },
@@ -45,6 +46,7 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
 };
 
 export function fieldErrorMessage(field: string, problem: FieldProblem): string {
+  if (field === "video" && problem === "required") return "Elige un video de la librería.";
   if (problem === "required") return REQUIRED;
   return FIELD_MESSAGES[field]?.[problem] ?? "Revisa este valor.";
 }
@@ -100,4 +102,11 @@ export const MOVE_MESSAGES = {
   invalid_move: "Ese movimiento no es posible.",
   ...FAILURES,
   unavailable: "No pudimos mover el bloque. Intenta de nuevo en un momento.",
+} as const;
+
+// Why a video picked in the Bunny picker cannot be used (attach, or a new library item).
+export const VIDEO_PROBLEM_MESSAGES = {
+  not_configured: "La librería de videos no está configurada en el servidor (falta BUNNY_STREAM_API_KEY).",
+  video_not_found: "Ese video ya no está en la librería de Bunny.",
+  not_ready: "Bunny todavía está procesando ese video. Intenta más tarde.",
 } as const;

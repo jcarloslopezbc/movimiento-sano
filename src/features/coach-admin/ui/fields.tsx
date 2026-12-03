@@ -72,7 +72,8 @@ export function SelectField({
   state,
   defaultValue,
   options,
-}: FieldProps & { options: ReadonlyArray<{ value: string; label: string }> }) {
+  emptyLabel = "Elige…",
+}: FieldProps & { options: ReadonlyArray<{ value: string; label: string }>; emptyLabel?: string }) {
   const id = useId();
   const error = state.fieldErrors?.[name];
   return (
@@ -89,7 +90,7 @@ export function SelectField({
         aria-describedby={error ? `${id}-message` : undefined}
         className="h-11 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
       >
-        <option value="">Elige…</option>
+        <option value="">{emptyLabel}</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

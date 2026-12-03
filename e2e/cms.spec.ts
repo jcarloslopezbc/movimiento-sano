@@ -195,6 +195,11 @@ test("a student never receives the CMS", async ({ page }) => {
   await expect(page).toHaveURL("/app");
   const exercises = await (await page.request.get("/admin/ejercicios", { maxRedirects: 0 })).text();
   expect(exercises).not.toContain("Nuevo ejercicio");
+
+  await page.goto("/admin/biblioteca");
+  await expect(page).toHaveURL("/app");
+  const library = await (await page.request.get("/admin/biblioteca", { maxRedirects: 0 })).text();
+  expect(library).not.toContain("Nuevo video");
 });
 
 test("a coach builds a routine: days, block weeks and the limits of its length", async ({ page }) => {
@@ -376,4 +381,82 @@ test("a coach links Bunny videos to a routine day and an exercise demo", async (
   page.once("dialog", (dialog) => dialog.accept());
   await dayVideo.getByRole("button", { name: "Quitar video" }).click();
   await expect(dayVideo).toContainText("Sin video");
+});
+
+test("a coach keeps the video library: a video is required, order per category, category and video changes, delete", async ({ page }) => {
+  // The library is shared by every run: start without the items made from the Bunny stand-in's
+  // videos (e2e/bunny-mock.mjs), so real videos on a local database are left alone.
+  runSqlForEmail(
+    `delete from public.library_items where video_id in (select id from public.videos
+       where provider = 'bunny' and provider_id in ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'));`,
+    "unused@test.local",
+  );
+  await signInAsCoach(page);
+  await page.goto("/admin");
+  await page.getByRole("link", { name: "Biblioteca" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Biblioteca" })).toBeVisible();
+
+  const form = page.getByRole("form", { name: "Nuevo video de la biblioteca" });
+  await form.getByRole("button", { name: "Agregar a la biblioteca" }).click();
+  await expect(form).toContainText("Elige un video de la librería.");
+  await expect(form).toContainText("Este campo es obligatorio.");
+
+  async function addVideo(title: string, duration: string, category: string) {
+    const picker = form.getByRole("region", { name: "Video" });
+    await picker.getByRole("button", { name: /^(Elegir|Cambiar) video$/ }).click();
+    await expect(picker.getByRole("button", { name: "Elegir Core en proceso" })).toBeDisabled();
+    await picker.getByRole("button", { name: `Elegir ${title}` }).click();
+    await expect(picker).toContainText(`${title} (${duration})`);
+    await form.getByLabel("Categoría").selectOption({ label: category });
+    await form.getByRole("button", { name: "Agregar a la biblioteca" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  }
+
+  await addVideo("Pierna día 1", "5:30", "Movilidad articular");
+  const details = page.getByRole("form", { name: "Datos del video" });
+  await details.getByLabel("Nivel").selectOption({ label: "Básico" });
+  await details.getByLabel("Zonas del cuerpo").fill("cadera, Columna,, columna");
+  await details.getByRole("button", { name: "Guardar" }).click();
+  await expect(details).toContainText("Guardado.");
+  await page.reload();
+  await expect(details.getByLabel("Zonas del cuerpo")).toHaveValue("cadera, Columna");
+  await expect(details.getByLabel("Nivel")).toHaveValue("basic");
+  await page.getByRole("link", { name: "← Biblioteca" }).click();
+  await addVideo("Glúteo activación", "1:05", "Movilidad articular");
+  await page.getByRole("link", { name: "← Biblioteca" }).click();
+
+  // New items go last in their category; the arrows reorder it and the order is stored.
+  const mobility = page.getByRole("list", { name: "Movilidad articular" }).getByRole("link");
+  await expect(mobility).toHaveText(["Pierna día 1", "Glúteo activación"]);
+  await page.getByRole("button", { name: "Subir Glúteo activación" }).click();
+  await expect(mobility).toHaveText(["Glúteo activación", "Pierna día 1"]);
+  await page.reload();
+  await expect(mobility).toHaveText(["Glúteo activación", "Pierna día 1"]);
+
+  // Moving an item to another category takes it out of this list.
+  await mobility.filter({ hasText: "Glúteo activación" }).click();
+  await page.getByRole("form", { name: "Datos del video" }).getByLabel("Categoría").selectOption({ label: "Terapéuticos" });
+  await page.getByRole("form", { name: "Datos del video" }).getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("form", { name: "Datos del video" })).toContainText("Guardado.");
+  await page.getByRole("link", { name: "← Biblioteca" }).click();
+  await expect(mobility).toHaveText(["Pierna día 1"]);
+  await expect(page.getByRole("list", { name: "Terapéuticos" }).getByRole("link")).toHaveText(["Glúteo activación"]);
+
+  // The video can be changed, never removed.
+  await mobility.click();
+  const video = page.getByRole("region", { name: "Video" });
+  await expect(video.getByRole("button", { name: "Quitar video" })).toHaveCount(0);
+  await video.getByRole("button", { name: "Cambiar video" }).click();
+  await video.getByRole("button", { name: "Elegir Glúteo activación" }).click();
+  await expect(video).toContainText("Video guardado.");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Glúteo activación" })).toBeVisible();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Quitar de la biblioteca" }).click();
+  await expect(page).toHaveURL("/admin/biblioteca");
+  // Only this test's items are checked: a local database may hold other library videos.
+  await expect(page.getByRole("heading", { level: 1, name: "Biblioteca" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Movilidad articular" }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Terapéuticos" }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(1);
 });
