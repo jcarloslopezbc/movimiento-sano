@@ -47,7 +47,8 @@ export type ProgramInput = {
   kind: ProgramKind;
   durationWeeks: number;
   isPublished: boolean;
-  // Months (blocks) per sale period (odd/tasks/e2-sale-periods.md S1); blank in a form = 2.
+  // Months (blocks) per sale period (odd/tasks/e2-sale-periods.md S1); required, so a form that
+  // omits it never resets a program to the default (the new-program form starts at 2).
   monthsPerPeriod: number;
 };
 
@@ -82,7 +83,7 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
     kind: oneOf(PROGRAM_KINDS, raw.kind),
     durationWeeks: integer(raw.durationWeeks, 1, MAX_INTEGER),
     isPublished: { value: checked(raw.isPublished) },
-    monthsPerPeriod: text(raw.monthsPerPeriod) ? integer(raw.monthsPerPeriod, 1, BLOCKS_PER_PROGRAM) : { value: DEFAULT_MONTHS_PER_PERIOD },
+    monthsPerPeriod: integer(raw.monthsPerPeriod, 1, BLOCKS_PER_PROGRAM),
   });
 }
 

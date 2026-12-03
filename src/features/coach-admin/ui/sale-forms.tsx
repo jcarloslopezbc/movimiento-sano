@@ -15,7 +15,9 @@ const MONEY = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN
 // What an offer sells, in the coach's words: "3 periodos (bloques 1 a 6)" or the whole program.
 export function offerScope(offer: Pick<Offer, "periods">, monthsPerPeriod: number): string {
   const total = periodCount(monthsPerPeriod);
-  if (offer.periods === null || offer.periods >= total) return `Todo el programa (${total} periodos)`;
+  if (offer.periods === null) return `Todo el programa (${total} periodos)`;
+  // Months per period changed after the offer was saved: it no longer fits the year.
+  if (offer.periods >= total) return `${offer.periods} periodos: no cabe en un año de ${total} periodos, revisa esta oferta`;
   const blocks = offer.periods * monthsPerPeriod;
   return `${offer.periods} ${offer.periods === 1 ? "periodo" : "periodos"} (${blocks} ${blocks === 1 ? "bloque" : "bloques"})`;
 }

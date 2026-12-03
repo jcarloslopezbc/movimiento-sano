@@ -5,7 +5,7 @@ import { deleteProgram, moveBlock, saveBlock, saveProgram, saveWeek } from "./ed
 import { fakeRepository } from "./fake-repository.test-support";
 import type { WriteOutcome } from "./ports";
 
-const program = { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: "48" };
+const program = { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: "48", monthsPerPeriod: "2" };
 
 describe("saveProgram", () => {
   it("saves a valid program and returns its id", async () => {

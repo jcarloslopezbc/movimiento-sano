@@ -572,10 +572,16 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await offer.getByLabel("Precio (MXN)").fill("-5");
   await offer.getByLabel("Acceso (meses desde la compra)").fill("6");
   await offer.getByRole("button", { name: "Agregar oferta" }).click();
-  await expect(offer).toContainText("Elige de 1 a 12 periodos, o déjalo vacío para todo el programa.");
+  await expect(offer).toContainText("Elige menos periodos de los que tiene el año, o déjalo vacío para todo el programa.");
   await expect(offer).toContainText("Usa un precio en pesos con máximo dos decimales");
-  await offer.getByLabel("Periodos que incluye").fill("1");
+  // The whole year is the empty field: an offer of 6 periods (all of them) is refused.
+  await offer.getByLabel("Periodos que incluye").fill("6");
   await offer.getByLabel("Precio (MXN)").fill("990");
+  await offer.getByRole("button", { name: "Agregar oferta" }).click();
+  // Wait for this answer (the price is valid now), then check the periods are still refused.
+  await expect(offer).not.toContainText("Usa un precio en pesos");
+  await expect(offer).toContainText("Elige menos periodos de los que tiene el año");
+  await offer.getByLabel("Periodos que incluye").fill("1");
   await offer.getByRole("button", { name: "Agregar oferta" }).click();
   const offers = sale.getByRole("list", { name: "Ofertas" }).getByRole("listitem");
   await expect(offers).toHaveCount(1);
