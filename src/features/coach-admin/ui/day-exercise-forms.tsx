@@ -39,7 +39,7 @@ export function DayExerciseForm({
         label="Series"
         state={state}
         defaultValue={row ? formatSetsScheme(row.setsScheme) : undefined}
-        hint="Repeticiones×series separadas con +; carga sugerida con @ (por ejemplo 15×1 @50% + 10×3)."
+        hint="Repeticiones×series separadas con +; carga sugerida con @, sin usar + en ella (por ejemplo 15×1 @50% + 10×3)."
       />
       <div className="grid grid-cols-2 gap-4">
         <TextField name="restSeconds" label="Descanso (segundos)" state={state} defaultValue={row?.restSeconds} inputMode="numeric" />

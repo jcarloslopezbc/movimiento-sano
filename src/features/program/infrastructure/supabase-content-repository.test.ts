@@ -86,6 +86,7 @@ function fakeClient(result: { data?: unknown; error?: PostgrestError | null }) {
     row?: unknown;
     options?: unknown;
     rpc?: unknown;
+    order?: string[];
     filters: Array<[string, unknown]>;
   } = {
     filters: [],
@@ -97,7 +98,7 @@ function fakeClient(result: { data?: unknown; error?: PostgrestError | null }) {
     upsert: (row: unknown, options: unknown) => ((calls.method = "upsert"), (calls.row = row), (calls.options = options), chain),
     eq: (column: string, value: unknown) => (calls.filters.push([column, value]), chain),
     select: () => chain,
-    order: () => chain,
+    order: (column: string) => ((calls.order = [...(calls.order ?? []), column]), chain),
     maybeSingle: async () => ({ data: result.data ?? null, error: result.error ?? null }),
     single: async () => ({ data: result.data ?? null, error: result.error ?? null }),
     // Awaiting the chain itself (delete … select) resolves like the builder does.
@@ -452,6 +453,25 @@ describe("day exercises", () => {
       requiresReview: true,
       notesMd: "Lento",
     });
+  });
+
+  it("reads a malformed stored sets scheme as no sets instead of failing the whole day", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const rows = toDayExercises([
+      { ...base, id: "x1", position: 1, sets_scheme: null as unknown as [] },
+      { ...base, id: "x2", position: 2, sets_scheme: { reps: 10 } as unknown as [] },
+      { ...base, id: "x3", position: 3, sets_scheme: [{ reps: 10, count: 3 }, { reps: "diez" }, null] as unknown as [] },
+    ]);
+    expect(rows.map((row) => row.setsScheme)).toEqual([[], [], [{ reps: 10, count: 3 }]]);
+  });
+
+  it("lists a day's exercises by position and throws when storage fails", async () => {
+    const listed = fakeClient({ data: [{ ...base, id: "x1", position: 1 }] });
+    const rows = await createSupabaseContentRepository(listed.client).listDayExercises("d1");
+    expect(rows.map((row) => row.id)).toEqual(["x1"]);
+    expect(listed.calls).toMatchObject({ table: "day_exercises", filters: [["workout_day_id", "d1"]], order: ["position"] });
+    const down = fakeClient({ error: pgError("57014") });
+    await expect(createSupabaseContentRepository(down.client).listDayExercises("d1")).rejects.toThrow("Could not list the day's exercises");
   });
 
   it("creates an exercise under its day, writing the sets as stored JSON and never the position", async () => {

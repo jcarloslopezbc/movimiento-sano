@@ -2,7 +2,7 @@
 -- odd/tasks/e2-content.md S5, T3b-2).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000401', 'student@test.local'),
@@ -52,6 +52,24 @@ select results_eq(
 select is(
   (select position from public.day_exercises where id = '00000000-0000-0000-0000-0000000de4f1'), 1::smallint,
   'other days keep their order');
+update public.day_exercises set workout_day_id = '00000000-0000-0000-0000-00000000d401'
+  where id = '00000000-0000-0000-0000-0000000de401';
+select is(
+  (select position from public.day_exercises where id = '00000000-0000-0000-0000-0000000de401'), 2::smallint,
+  'writing the same day again keeps the position');
+update public.day_exercises set workout_day_id = '00000000-0000-0000-0000-00000000d401'
+  where id = '00000000-0000-0000-0000-0000000de4f1';
+select results_eq(
+  $$select id::text, position::int from public.day_exercises
+    where workout_day_id = '00000000-0000-0000-0000-00000000d401' order by position$$,
+  $$values ('00000000-0000-0000-0000-0000000de403', 1),
+           ('00000000-0000-0000-0000-0000000de401', 2),
+           ('00000000-0000-0000-0000-0000000de402', 3),
+           ('00000000-0000-0000-0000-0000000de4f1', 4)$$,
+  'an exercise moved to another day goes last there');
+update public.day_exercises set workout_day_id = '00000000-0000-0000-0000-00000000d402'
+  where id = '00000000-0000-0000-0000-0000000de4f1';
+
 select throws_ok(
   $$select public.set_day_exercise_order('00000000-0000-0000-0000-00000000d401', array[
     '00000000-0000-0000-0000-0000000de401', '00000000-0000-0000-0000-0000000de402']::uuid[])$$,

@@ -305,8 +305,23 @@ type DayExerciseRow = {
 const DAY_EXERCISE_COLUMNS =
   "id, workout_day_id, position, exercise_id, superset_group, sets_scheme, rest_seconds, tempo, intensity_type, intensity_value, goal_tag, requires_review, notes_md, exercise:exercises(name)";
 
-function toSetGroup(row: SetGroupRow): SetGroup {
-  return row.load_hint ? { reps: row.reps, count: row.count, loadHint: row.load_hint } : { reps: row.reps, count: row.count };
+function isSetGroupRow(value: unknown): value is SetGroupRow {
+  if (typeof value !== "object" || value === null) return false;
+  const { reps, count, load_hint } = value as Record<string, unknown>;
+  return Number.isInteger(reps) && Number.isInteger(count) && (load_hint === undefined || typeof load_hint === "string");
+}
+
+// The CMS always writes `[{ reps, count, load_hint? }]`, but `sets_scheme` is free jsonb: a row
+// written another way (seed, SQL) shows the groups it can read instead of failing the whole day.
+function toSetsScheme(row: DayExerciseRow): SetGroup[] {
+  const stored: unknown = row.sets_scheme;
+  const groups = Array.isArray(stored) ? stored.filter(isSetGroupRow) : [];
+  if (!Array.isArray(stored) || groups.length !== stored.length) {
+    console.error("Day exercise has an unreadable sets_scheme", { id: row.id });
+  }
+  return groups.map((group) =>
+    group.load_hint ? { reps: group.reps, count: group.count, loadHint: group.load_hint } : { reps: group.reps, count: group.count },
+  );
 }
 
 // By position, whatever order the query returned.
@@ -318,7 +333,7 @@ export function toDayExercises(rows: DayExerciseRow[]): DayExercise[] {
       position: row.position,
       exerciseId: row.exercise_id,
       exerciseName: row.exercise?.name ?? "",
-      setsScheme: row.sets_scheme.map(toSetGroup),
+      setsScheme: toSetsScheme(row),
       restSeconds: row.rest_seconds,
       tempo: row.tempo,
       intensityType: row.intensity_type,
