@@ -43,6 +43,12 @@ async function RoutineEditor({ params }: { params: Params }) {
               <CardContent className="flex flex-col gap-4">
                 <DayForm templateId={template.id} day={day} label={label} />
                 <DayVideo templateId={template.id} day={day} label={label} />
+                <Link
+                  href={`/admin/programas/${program.id}/rutinas/${template.id}/dias/${day.id}`}
+                  className="self-start text-sm font-semibold underline-offset-4 hover:underline"
+                >
+                  Ejercicios del {label.charAt(0).toLowerCase()}{label.slice(1)}
+                </Link>
               </CardContent>
             </Card>
           );

@@ -39,6 +39,10 @@ export function fakeRepository(overrides: Partial<ContentRepository> = {}): Cont
     deleteLibraryItem: vi.fn(done),
     setLibraryItemVideo: vi.fn(created),
     setLibraryOrder: vi.fn(done),
+    listDayExercises: vi.fn(async () => []),
+    saveDayExercise: vi.fn(created),
+    deleteDayExercise: vi.fn(done),
+    setDayExerciseOrder: vi.fn(done),
     ...overrides,
   };
 }

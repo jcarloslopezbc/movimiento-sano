@@ -200,6 +200,10 @@ test("a student never receives the CMS", async ({ page }) => {
   await expect(page).toHaveURL("/app");
   const library = await (await page.request.get("/admin/biblioteca", { maxRedirects: 0 })).text();
   expect(library).not.toContain("Nuevo video");
+
+  const ids = "00000000-0000-4000-8000-000000000001";
+  await page.goto(`/admin/programas/${ids}/rutinas/${ids}/dias/${ids}`);
+  await expect(page).toHaveURL("/app");
 });
 
 test("a coach builds a routine: days, block weeks and the limits of its length", async ({ page }) => {
@@ -459,4 +463,94 @@ test("a coach keeps the video library: a video is required, order per category, 
   await expect(page.getByRole("heading", { level: 1, name: "Biblioteca" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Movilidad articular" }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Terapéuticos" }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(1);
+});
+
+test("a coach builds a routine day: catalog exercises, sets notation, intensity, reorder, edit and remove", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("dia").split("@")[0]!.toLowerCase();
+  const squat = `Sentadilla ${slug}`;
+  const row = `Remo ${slug}`;
+  for (const name of [squat, row]) {
+    await page.goto("/admin/ejercicios");
+    const exercise = page.getByRole("form", { name: "Nuevo ejercicio" });
+    await exercise.getByLabel("Nombre").fill(name);
+    await exercise.getByRole("button", { name: "Crear ejercicio" }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  }
+
+  await createProgram(page, "Programa con ejercicios", slug);
+  const routine = page.getByRole("form", { name: "Nueva rutina" });
+  await routine.getByLabel("Título").fill("Gimnasio básico");
+  await routine.getByLabel("Entorno").selectOption({ label: "Gimnasio" });
+  await routine.getByLabel("Nivel").selectOption({ label: "Básico" });
+  await routine.getByLabel("Duración en semanas").fill("4");
+  await routine.getByRole("button", { name: "Crear rutina" }).click();
+  const day = page.getByRole("form", { name: "Nuevo día" });
+  await day.getByLabel("Título del día").fill("Pierna");
+  await day.getByLabel("Día (1-5)").fill("1");
+  await day.getByLabel("Hasta la semana").fill("4");
+  await day.getByRole("button", { name: "Crear día" }).click();
+  await page.getByRole("link", { name: "Ejercicios del día 1, semanas 1 a 4" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna" })).toBeVisible();
+  const dayUrl = page.url();
+  await expect(page.getByText("Este día todavía no tiene ejercicios.")).toBeVisible();
+
+  // Field problems come back together and keep what the coach typed.
+  const form = page.getByRole("form", { name: "Nuevo ejercicio del día" });
+  await form.getByLabel("Series").fill("quince");
+  await form.getByLabel("Valor de intensidad").fill("7");
+  await form.getByRole("button", { name: "Agregar ejercicio" }).click();
+  await expect(form).toContainText("Revisa los campos marcados.");
+  await expect(form).toContainText("Escribe repeticiones×series separadas con +");
+  await expect(form.getByLabel("Series")).toHaveValue("quince");
+
+  await form.getByLabel("Ejercicio").selectOption({ label: squat });
+  await form.getByLabel("Series").fill("15x1 @50% + 10×3");
+  await form.getByLabel("Descanso (segundos)").fill("90");
+  await form.getByLabel("Intensidad", { exact: true }).selectOption({ label: "RIR" });
+  await form.getByLabel("Valor de intensidad").fill("2");
+  await form.getByLabel("Objetivo").selectOption({ label: "Fuerza" });
+  await form.getByLabel("Pedir video para revisión de técnica").check();
+  await form.getByRole("button", { name: "Agregar ejercicio" }).click();
+  const list = page.getByRole("list", { name: "Ejercicios del día" });
+  await expect(list.getByRole("listitem").first()).toContainText(`1. ${squat} (Fuerza)`);
+  await expect(list.getByRole("listitem").first()).toContainText("15×1 @50% + 10×3 · RIR 2 · descanso 1:30");
+
+  await form.getByLabel("Ejercicio").selectOption({ label: row });
+  await form.getByLabel("Series").fill("12×3");
+  await form.getByLabel("Superserie").fill("A");
+  await form.getByRole("button", { name: "Agregar ejercicio" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByRole("listitem").nth(1)).toContainText(`2. ${row}`);
+
+  // The arrows reorder the day and the order is stored.
+  await page.getByRole("button", { name: `Subir ${row}` }).click();
+  await expect(list.getByRole("listitem").first()).toContainText(`1. ${row}`);
+  await page.reload();
+  await expect(list.getByRole("listitem").first()).toContainText(`1. ${row}`);
+  await expect(list.getByRole("listitem").nth(1)).toContainText(`2. ${squat}`);
+
+  // Each row opens its own form with the stored values.
+  await page.getByText(`Editar ${squat}`).click();
+  const edit = page.getByRole("form", { name: `Datos de 2. ${squat}` });
+  await expect(edit.getByLabel("Series")).toHaveValue("15×1 @50% + 10×3");
+  await expect(edit.getByLabel("Pedir video para revisión de técnica")).toBeChecked();
+  await edit.getByLabel("Descanso (segundos)").fill("120");
+  await edit.getByRole("button", { name: "Guardar ejercicio" }).click();
+  await expect(edit).toContainText("Guardado.");
+  await expect(list.getByRole("listitem").nth(1)).toContainText("descanso 2:00");
+
+  // A catalog exercise a day uses cannot be deleted.
+  await page.goto("/admin/ejercicios");
+  await page.getByRole("link", { name: row }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar ejercicio" }).click();
+  await expect(page.getByText("No se puede borrar: lo usan días de rutina.")).toBeVisible();
+
+  await page.goto(dayUrl);
+  await page.getByText(`Editar ${row}`).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Quitar del día" }).first().click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(list.getByRole("listitem").first()).toContainText(`1. ${squat}`);
 });

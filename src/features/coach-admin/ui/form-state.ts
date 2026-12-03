@@ -12,7 +12,7 @@ export type FormState = {
 
 export const IDLE: FormState = { status: "idle" };
 
-type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise" | "library";
+type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise" | "library" | "dayExercise";
 
 const REQUIRED = "Este campo es obligatorio.";
 const CHOOSE = "Elige una opción de la lista.";
@@ -23,6 +23,18 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   slug: { invalid: "Usa minúsculas, números y guiones (por ejemplo guia-anual)." },
   kind: { invalid: CHOOSE },
   category: { invalid: CHOOSE },
+  exerciseId: { invalid: CHOOSE },
+  setsScheme: {
+    invalid: "Escribe repeticiones×series separadas con + (por ejemplo 15×1 @50% + 10×3).",
+    out_of_range: "Usa de 1 a 999 repeticiones y de 1 a 99 series.",
+  },
+  restSeconds: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 0 y 3600 segundos." },
+  intensityType: { invalid: CHOOSE },
+  intensityValue: {
+    invalid: "RPE admite un decimal (por ejemplo 7.5); RIR, un número entero.",
+    out_of_range: "RPE va de 1 a 10, RIR de 0 a 10 y % RM de 1 a 100.",
+  },
+  goalTag: { invalid: CHOOSE },
   progressionRule: { invalid: CHOOSE },
   durationWeeks: { invalid: WHOLE_NUMBER, out_of_range: "Debe ser al menos 1." },
   blockPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número del 1 al 12." },
