@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
-import type { ContentRepository, WriteOutcome } from "./ports";
+import type { LibraryVideo } from "../domain/video";
+import type { ContentRepository, VideoLibrary, WriteOutcome } from "./ports";
 
 // In-memory stand-in for use case tests: every write succeeds unless overridden.
 export function fakeRepository(overrides: Partial<ContentRepository> = {}): ContentRepository {
@@ -31,6 +32,26 @@ export function fakeRepository(overrides: Partial<ContentRepository> = {}): Cont
     registerVideo: vi.fn(created),
     setDayVideo: vi.fn(created),
     setExerciseVideo: vi.fn(created),
+    listLibraryItems: vi.fn(async () => []),
+    getLibraryItem: vi.fn(async () => null),
+    createLibraryItem: vi.fn(created),
+    updateLibraryItem: vi.fn(created),
+    deleteLibraryItem: vi.fn(done),
+    setLibraryItemVideo: vi.fn(created),
+    setLibraryOrder: vi.fn(done),
+    ...overrides,
+  };
+}
+
+export const GUID = "eb1c4f77-0cda-46be-b47d-1118ad7c2ffe";
+export const ready: LibraryVideo = { guid: GUID, title: "Pierna día 1", durationSeconds: 330, ready: true };
+
+// Bunny library stand-in: finds `ready` unless overridden.
+export function fakeLibrary(overrides: Partial<VideoLibrary> = {}): VideoLibrary {
+  return {
+    libraryId: "79941",
+    search: vi.fn(async (): ReturnType<VideoLibrary["search"]> => ({ status: "ok", videos: [ready], hasMore: false })),
+    get: vi.fn(async (): ReturnType<VideoLibrary["get"]> => ({ status: "ok", video: ready })),
     ...overrides,
   };
 }

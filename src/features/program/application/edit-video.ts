@@ -3,22 +3,25 @@ import { failure, type Failure } from "./edit-program";
 import type { ContentRepository, VideoLibrary } from "./ports";
 
 // The Bunny video picker of the CMS (docs/technical-spec.md §7): list the library, link a video
-// to a workout day or an exercise demo, unlink it. `library` is null when the server has no
+// to a workout day, an exercise demo or a library item, unlink it (a library item always keeps one). `library` is null when the server has no
 // Bunny API key.
 
-export type VideoTarget = { kind: "day"; templateId: string; dayId: string } | { kind: "exercise"; exerciseId: string };
+export type VideoTarget =
+  | { kind: "day"; templateId: string; dayId: string }
+  | { kind: "exercise"; exerciseId: string }
+  | { kind: "library"; itemId: string };
+// `library_items.video_id` is required: a library item's video can be changed, never removed.
+export type DetachTarget = Exclude<VideoTarget, { kind: "library" }>;
 
 export type SearchResult =
   | { status: "ok"; videos: LibraryVideo[]; page: number; hasMore: boolean }
   | { status: "not_configured" }
   | { status: "unavailable" };
 
-export type AttachResult =
-  | { status: "attached" }
-  | { status: "not_configured" }
-  | { status: "video_not_found" }
-  | { status: "not_ready" }
-  | Failure;
+// Why a picked video cannot be used.
+export type VideoProblem = { status: "not_configured" } | { status: "video_not_found" } | { status: "not_ready" };
+
+export type AttachResult = { status: "attached" } | VideoProblem | Failure;
 
 export type DetachResult = { status: "detached" } | Failure;
 
@@ -30,20 +33,25 @@ export async function searchVideos(library: VideoLibrary | null, rawQuery: unkno
   return { status: "ok", videos: result.videos, page, hasMore: result.hasMore };
 }
 
-function link(repository: ContentRepository, target: VideoTarget, videoId: string | null) {
+function link(repository: ContentRepository, target: VideoTarget, videoId: string) {
+  if (target.kind === "day") return repository.setDayVideo(target.templateId, target.dayId, videoId);
+  if (target.kind === "exercise") return repository.setExerciseVideo(target.exerciseId, videoId);
+  return repository.setLibraryItemVideo(target.itemId, videoId);
+}
+
+function unlink(repository: ContentRepository, target: DetachTarget) {
   return target.kind === "day"
-    ? repository.setDayVideo(target.templateId, target.dayId, videoId)
-    : repository.setExerciseVideo(target.exerciseId, videoId);
+    ? repository.setDayVideo(target.templateId, target.dayId, null)
+    : repository.setExerciseVideo(target.exerciseId, null);
 }
 
 // The video is read again from Bunny by its guid (never trusted from the browser): it must exist
-// and be finished. Its title and length are stored in `videos`.
-export async function attachVideo(
+// and be finished. Its title and length are stored in `videos`; returns the `videos` row id.
+export async function registerBunnyVideo(
   repository: ContentRepository,
   library: VideoLibrary | null,
-  target: VideoTarget,
   guid: unknown,
-): Promise<AttachResult> {
+): Promise<{ status: "ok"; videoId: string } | VideoProblem | Failure> {
   if (!library) return { status: "not_configured" };
   if (typeof guid !== "string" || !BUNNY_GUID_PATTERN.test(guid)) return { status: "video_not_found" };
   const read = await library.get(guid);
@@ -56,12 +64,22 @@ export async function attachVideo(
     title: read.video.title,
     durationSeconds: read.video.durationSeconds,
   });
-  if (registered.status !== "ok") return failure(registered);
-  const linked = await link(repository, target, registered.value);
+  return registered.status === "ok" ? { status: "ok", videoId: registered.value } : failure(registered);
+}
+
+export async function attachVideo(
+  repository: ContentRepository,
+  library: VideoLibrary | null,
+  target: VideoTarget,
+  guid: unknown,
+): Promise<AttachResult> {
+  const registered = await registerBunnyVideo(repository, library, guid);
+  if (registered.status !== "ok") return registered;
+  const linked = await link(repository, target, registered.videoId);
   return linked.status === "ok" ? { status: "attached" } : failure(linked);
 }
 
-export async function detachVideo(repository: ContentRepository, target: VideoTarget): Promise<DetachResult> {
-  const unlinked = await link(repository, target, null);
+export async function detachVideo(repository: ContentRepository, target: DetachTarget): Promise<DetachResult> {
+  const unlinked = await unlink(repository, target);
   return unlinked.status === "ok" ? { status: "detached" } : failure(unlinked);
 }

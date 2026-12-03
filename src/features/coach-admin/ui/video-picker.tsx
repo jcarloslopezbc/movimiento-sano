@@ -13,17 +13,21 @@ import { searchVideosAction, type VideoSearchState } from "./video-actions";
 
 // Bunny video picker (docs/technical-spec.md §7): shows the linked video, lists and searches the
 // library through a Server Action (the API key stays on the server) and links or unlinks one.
-// Videos Bunny is still processing are listed but cannot be chosen.
+// Videos Bunny is still processing are listed but cannot be chosen. Without `detach` the video
+// cannot be removed (a library item always has one). A form that saves the video itself (a new
+// library item) passes `onChoose` instead of `attach`: the choice stays in the browser.
 export function VideoPicker({
   label,
   current,
   attach,
   detach,
+  onChoose,
 }: {
   label: string;
   current: LinkedVideo | null;
-  attach: (guid: string) => Promise<FormState>;
-  detach: () => Promise<FormState>;
+  attach?: (guid: string) => Promise<FormState>;
+  detach?: () => Promise<FormState>;
+  onChoose?: (video: LibraryVideo) => void;
 }) {
   const searchId = useId();
   const [open, setOpen] = useState(false);
@@ -41,9 +45,15 @@ export function VideoPicker({
     });
   }
 
-  function choose(guid: string) {
+  function choose(video: LibraryVideo) {
+    if (onChoose) {
+      onChoose(video);
+      setOpen(false);
+      return;
+    }
+    if (!attach) return;
     startTransition(async () => {
-      const saved = await attach(guid);
+      const saved = await attach(video.guid);
       setState(saved);
       if (saved.status === "saved") setOpen(false);
     });
@@ -77,7 +87,7 @@ export function VideoPicker({
           >
             {current ? "Cambiar video" : "Elegir video"}
           </Button>
-          {current ? (
+          {current && detach ? (
             <Button
               type="button"
               size="sm"
@@ -133,7 +143,7 @@ export function VideoPicker({
                     size="sm"
                     disabled={pending || !video.ready}
                     aria-label={`Elegir ${video.title}`}
-                    onClick={() => choose(video.guid)}
+                    onClick={() => choose(video)}
                   >
                     Elegir
                   </Button>

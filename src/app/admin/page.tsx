@@ -33,6 +33,9 @@ async function StaffPanel() {
         <Link href="/admin/ejercicios" className={buttonVariants({ size: "lg" })}>
           Ejercicios
         </Link>
+        <Link href="/admin/biblioteca" className={buttonVariants({ size: "lg" })}>
+          Biblioteca
+        </Link>
         <Link href="/app" className={buttonVariants({ variant: "secondary", size: "lg" })}>
           Ir a la app
         </Link>

@@ -1,9 +1,13 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
+import type { LibraryItem, LibraryItemInput } from "../domain/library";
+
 vi.mock("server-only", () => ({}));
 
-const { createSupabaseContentRepository, toExercise, toFailure, toProgramOutline, toTemplate } = await import("./supabase-content-repository");
+const { createSupabaseContentRepository, toExercise, toFailure, toLibraryItems, toProgramOutline, toTemplate } = await import(
+  "./supabase-content-repository"
+);
 
 const pgError = (code: string) => ({ code, message: "m", details: "", hint: "", name: "PostgrestError" }) as PostgrestError;
 
@@ -93,6 +97,7 @@ function fakeClient(result: { data?: unknown; error?: PostgrestError | null }) {
     upsert: (row: unknown, options: unknown) => ((calls.method = "upsert"), (calls.row = row), (calls.options = options), chain),
     eq: (column: string, value: unknown) => (calls.filters.push([column, value]), chain),
     select: () => chain,
+    order: () => chain,
     maybeSingle: async () => ({ data: result.data ?? null, error: result.error ?? null }),
     single: async () => ({ data: result.data ?? null, error: result.error ?? null }),
     // Awaiting the chain itself (delete … select) resolves like the builder does.
@@ -317,5 +322,81 @@ describe("videos", () => {
       demo_video: video,
     });
     expect(exercise.demoVideo).toEqual({ id: "v1", title: "Pierna", durationSeconds: 330 });
+  });
+});
+
+describe("library items", () => {
+  const video = { id: "v1", title: "Hipopresivos básico 1", duration_seconds: 1500 };
+  const row = (id: string, category: LibraryItem["category"], position: number) => ({
+    id,
+    category,
+    position,
+    level: null as LibraryItem["level"],
+    body_zones: [] as string[],
+    conditions: [] as string[],
+    when_to_use_md: null as string | null,
+    video,
+  });
+
+  it("maps columns to the domain and sorts by category and then position", () => {
+    const items = toLibraryItems([
+      { ...row("t1", "therapeutic", 1), level: "basic", body_zones: ["rodilla"], conditions: ["valgo"], when_to_use_md: "Si duele" },
+      row("m2", "mobility", 2),
+      row("h1", "hypopressive", 1),
+      row("m1", "mobility", 1),
+    ]);
+    expect(items.map((item) => item.id)).toEqual(["h1", "m1", "m2", "t1"]);
+    expect(items[3]).toEqual({
+      id: "t1",
+      category: "therapeutic",
+      position: 1,
+      level: "basic",
+      bodyZones: ["rodilla"],
+      conditions: ["valgo"],
+      whenToUseMd: "Si duele",
+      video: { id: "v1", title: "Hipopresivos básico 1", durationSeconds: 1500 },
+    });
+  });
+
+  it("creates an item with its video and updates it without touching the video or the position", async () => {
+    const input: LibraryItemInput = { category: "mobility", level: null, bodyZones: ["cadera"], conditions: [], whenToUseMd: null };
+    const created = fakeClient({ data: { id: "l1" } });
+    expect(await createSupabaseContentRepository(created.client).createLibraryItem(input, "v1")).toEqual({ status: "ok", value: "l1" });
+    expect(created.calls).toMatchObject({
+      table: "library_items",
+      method: "insert",
+      row: { video_id: "v1", category: "mobility", level: null, body_zones: ["cadera"], conditions: [], when_to_use_md: null },
+    });
+    expect(created.calls.row).not.toHaveProperty("position");
+    const updated = fakeClient({ data: { id: "l1" } });
+    await createSupabaseContentRepository(updated.client).updateLibraryItem("l1", input);
+    expect(updated.calls.method).toBe("update");
+    expect(updated.calls.row).not.toHaveProperty("video_id");
+    expect(updated.calls.row).not.toHaveProperty("position");
+    expect(updated.calls.filters).toEqual([["id", "l1"]]);
+  });
+
+  it("changes the video of an item and reports a video deleted meanwhile as not_found", async () => {
+    const linked = fakeClient({ data: { id: "l1" } });
+    await createSupabaseContentRepository(linked.client).setLibraryItemVideo("l1", "v2");
+    expect(linked.calls).toMatchObject({ table: "library_items", method: "update", row: { video_id: "v2" } });
+    const gone = fakeClient({ error: pgError("23503") });
+    expect(await createSupabaseContentRepository(gone.client).createLibraryItem(
+      { category: "mobility", level: null, bodyZones: [], conditions: [], whenToUseMd: null },
+      "gone",
+    )).toEqual({ status: "not_found" });
+  });
+
+  it("reorders a category with set_library_order, reading 22023 as stale", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const order = fakeClient({ error: pgError("22023") });
+    expect(await createSupabaseContentRepository(order.client).setLibraryOrder("mobility", ["l1"])).toEqual({ status: "stale" });
+    expect(order.calls.rpc).toEqual({ name: "set_library_order", args: { category: "mobility", ordered: ["l1"] } });
+  });
+
+  it("deletes an item by id", async () => {
+    const { client, calls } = fakeClient({ data: [{ id: "l1" }] });
+    expect(await createSupabaseContentRepository(client).deleteLibraryItem("l1")).toEqual({ status: "ok", value: undefined });
+    expect(calls).toMatchObject({ table: "library_items", method: "delete", filters: [["id", "l1"]] });
   });
 });
