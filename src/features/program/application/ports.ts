@@ -1,4 +1,5 @@
 import type { BlockInput, Program, ProgramInput, ProgramOutline, WeekInput } from "../domain/program";
+import type { DayExercise, DayExerciseInput } from "../domain/day-exercise";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
 import type { LibraryCategory, LibraryItem, LibraryItemInput } from "../domain/library";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
@@ -68,6 +69,15 @@ export interface ContentRepository {
   setLibraryItemVideo(id: string, videoId: string): Promise<WriteOutcome<string>>;
   // Renumbers every item of the category 1..n in this order, atomically.
   setLibraryOrder(category: LibraryCategory, orderedItemIds: string[]): Promise<WriteOutcome>;
+
+  // Exercises of a routine day, by position, with the catalog name. A new one, or one moved to
+  // another day, goes last in its day (storage decides the position). `not_found` on save also
+  // when the day or the catalog exercise was deleted meanwhile.
+  listDayExercises(dayId: string): Promise<DayExercise[]>;
+  saveDayExercise(dayId: string, input: DayExerciseInput, id?: string): Promise<WriteOutcome<string>>;
+  deleteDayExercise(dayId: string, id: string): Promise<WriteOutcome>;
+  // Renumbers every exercise of the day 1..n in this order, atomically.
+  setDayExerciseOrder(dayId: string, orderedIds: string[]): Promise<WriteOutcome>;
 }
 
 // The Bunny Stream library (server-side API key). Reads report Bunny failures as unavailable.

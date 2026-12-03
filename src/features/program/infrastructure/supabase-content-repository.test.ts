@@ -5,7 +5,7 @@ import type { LibraryItem, LibraryItemInput } from "../domain/library";
 
 vi.mock("server-only", () => ({}));
 
-const { createSupabaseContentRepository, toExercise, toFailure, toLibraryItems, toProgramOutline, toTemplate } = await import(
+const { createSupabaseContentRepository, toDayExercises, toExercise, toFailure, toLibraryItems, toProgramOutline, toTemplate } = await import(
   "./supabase-content-repository"
 );
 
@@ -398,5 +398,105 @@ describe("library items", () => {
     const { client, calls } = fakeClient({ data: [{ id: "l1" }] });
     expect(await createSupabaseContentRepository(client).deleteLibraryItem("l1")).toEqual({ status: "ok", value: undefined });
     expect(calls).toMatchObject({ table: "library_items", method: "delete", filters: [["id", "l1"]] });
+  });
+});
+
+describe("day exercises", () => {
+  const base = {
+    workout_day_id: "d1",
+    exercise_id: "e1",
+    superset_group: null,
+    sets_scheme: [],
+    rest_seconds: null,
+    tempo: null,
+    intensity_type: null,
+    intensity_value: null,
+    goal_tag: null,
+    requires_review: false,
+    notes_md: null,
+    exercise: { name: "Remo" },
+  };
+
+  it("maps columns to the domain, sets and intensity included, sorted by position", () => {
+    const rows = toDayExercises([
+      {
+        ...base,
+        id: "x2",
+        position: 2,
+        sets_scheme: [{ reps: 15, count: 1, load_hint: "50%" }, { reps: 10, count: 3 }],
+        rest_seconds: 90,
+        tempo: "3-1-2-0",
+        intensity_type: "rpe",
+        intensity_value: "7.5",
+        goal_tag: "strength",
+        superset_group: "A",
+        requires_review: true,
+        notes_md: "Lento",
+      },
+      { ...base, id: "x1", position: 1 },
+    ]);
+    expect(rows.map((row) => row.id)).toEqual(["x1", "x2"]);
+    expect(rows[1]).toEqual({
+      id: "x2",
+      dayId: "d1",
+      position: 2,
+      exerciseId: "e1",
+      exerciseName: "Remo",
+      setsScheme: [{ reps: 15, count: 1, loadHint: "50%" }, { reps: 10, count: 3 }],
+      restSeconds: 90,
+      tempo: "3-1-2-0",
+      intensityType: "rpe",
+      intensityValue: 7.5,
+      goalTag: "strength",
+      supersetGroup: "A",
+      requiresReview: true,
+      notesMd: "Lento",
+    });
+  });
+
+  it("creates an exercise under its day, writing the sets as stored JSON and never the position", async () => {
+    const input = {
+      exerciseId: "e1",
+      setsScheme: [{ reps: 15, count: 1, loadHint: "50%" }, { reps: 10, count: 3 }],
+      restSeconds: 60,
+      tempo: null,
+      intensityType: "rir",
+      intensityValue: 2,
+      goalTag: null,
+      supersetGroup: null,
+      requiresReview: false,
+      notesMd: null,
+    } as const;
+    const created = fakeClient({ data: { id: "x1" } });
+    expect(await createSupabaseContentRepository(created.client).saveDayExercise("d1", { ...input, setsScheme: [...input.setsScheme] })).toEqual({
+      status: "ok",
+      value: "x1",
+    });
+    expect(created.calls).toMatchObject({
+      table: "day_exercises",
+      method: "insert",
+      row: {
+        workout_day_id: "d1",
+        exercise_id: "e1",
+        sets_scheme: [{ reps: 15, count: 1, load_hint: "50%" }, { reps: 10, count: 3 }],
+        rest_seconds: 60,
+        intensity_type: "rir",
+        intensity_value: 2,
+      },
+    });
+    expect(created.calls.row).not.toHaveProperty("position");
+    const updated = fakeClient({ data: { id: "x1" } });
+    await createSupabaseContentRepository(updated.client).saveDayExercise("d1", { ...input, setsScheme: [] }, "x1");
+    expect(updated.calls.row).not.toHaveProperty("workout_day_id");
+    expect(updated.calls.filters).toEqual([["id", "x1"], ["workout_day_id", "d1"]]);
+  });
+
+  it("deletes only under its day and reorders a day with set_day_exercise_order", async () => {
+    const removed = fakeClient({ data: [{ id: "x1" }] });
+    expect(await createSupabaseContentRepository(removed.client).deleteDayExercise("d1", "x1")).toEqual({ status: "ok", value: undefined });
+    expect(removed.calls).toMatchObject({ table: "day_exercises", method: "delete", filters: [["id", "x1"], ["workout_day_id", "d1"]] });
+    const order = fakeClient({ error: pgError("22023") });
+    expect(await createSupabaseContentRepository(order.client).setDayExerciseOrder("d1", ["x1"])).toEqual({ status: "stale" });
+    expect(order.calls.rpc).toEqual({ name: "set_day_exercise_order", args: { day: "d1", ordered: ["x1"] } });
   });
 });

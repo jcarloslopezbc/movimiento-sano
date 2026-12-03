@@ -4,6 +4,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContentRepository, WriteOutcome } from "../application/ports";
 import type { Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
+import type { DayExercise, DayExerciseInput, SetGroup } from "../domain/day-exercise";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
 import { LIBRARY_CATEGORIES, type LibraryItem, type LibraryItemInput } from "../domain/library";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
@@ -283,6 +284,72 @@ function libraryItemRow(input: LibraryItemInput) {
   };
 }
 
+type SetGroupRow = { reps: number; count: number; load_hint?: string };
+type DayExerciseRow = {
+  id: string;
+  workout_day_id: string;
+  position: number;
+  exercise_id: string;
+  superset_group: string | null;
+  sets_scheme: SetGroupRow[];
+  rest_seconds: number | null;
+  tempo: string | null;
+  intensity_type: DayExercise["intensityType"];
+  intensity_value: number | string | null;
+  goal_tag: DayExercise["goalTag"];
+  requires_review: boolean;
+  notes_md: string | null;
+  exercise: { name: string } | null;
+};
+
+const DAY_EXERCISE_COLUMNS =
+  "id, workout_day_id, position, exercise_id, superset_group, sets_scheme, rest_seconds, tempo, intensity_type, intensity_value, goal_tag, requires_review, notes_md, exercise:exercises(name)";
+
+function toSetGroup(row: SetGroupRow): SetGroup {
+  return row.load_hint ? { reps: row.reps, count: row.count, loadHint: row.load_hint } : { reps: row.reps, count: row.count };
+}
+
+// By position, whatever order the query returned.
+export function toDayExercises(rows: DayExerciseRow[]): DayExercise[] {
+  return rows
+    .map((row) => ({
+      id: row.id,
+      dayId: row.workout_day_id,
+      position: row.position,
+      exerciseId: row.exercise_id,
+      exerciseName: row.exercise?.name ?? "",
+      setsScheme: row.sets_scheme.map(toSetGroup),
+      restSeconds: row.rest_seconds,
+      tempo: row.tempo,
+      intensityType: row.intensity_type,
+      // numeric columns may arrive as strings depending on the PostgREST settings.
+      intensityValue: row.intensity_value === null ? null : Number(row.intensity_value),
+      goalTag: row.goal_tag,
+      supersetGroup: row.superset_group,
+      requiresReview: row.requires_review,
+      notesMd: row.notes_md,
+    }))
+    .sort((a, b) => a.position - b.position);
+}
+
+// Never the position (storage and set_day_exercise_order decide it).
+function dayExerciseRow(input: DayExerciseInput) {
+  return {
+    exercise_id: input.exerciseId,
+    sets_scheme: input.setsScheme.map((group) =>
+      group.loadHint ? { reps: group.reps, count: group.count, load_hint: group.loadHint } : { reps: group.reps, count: group.count },
+    ),
+    rest_seconds: input.restSeconds,
+    tempo: input.tempo,
+    intensity_type: input.intensityType,
+    intensity_value: input.intensityValue,
+    goal_tag: input.goalTag,
+    superset_group: input.supersetGroup,
+    requires_review: input.requiresReview,
+    notes_md: input.notesMd,
+  };
+}
+
 type Table =
   | "programs"
   | "blocks"
@@ -291,7 +358,8 @@ type Table =
   | "workout_days"
   | "block_templates"
   | "exercises"
-  | "library_items";
+  | "library_items"
+  | "day_exercises";
 
 export function createSupabaseContentRepository(supabase: SupabaseClient): ContentRepository {
   // Insert without id (with the parent); update by id under that same parent, never writing the
@@ -444,6 +512,28 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     updateLibraryItem: (id, input) => save("library_items", libraryItemRow(input), {}, id),
     deleteLibraryItem: (id) => remove("library_items", id),
     setLibraryItemVideo: (id, videoId) => save("library_items", { video_id: videoId }, {}, id),
+
+    async listDayExercises(dayId) {
+      const { data, error } = await supabase.from("day_exercises").select(DAY_EXERCISE_COLUMNS).eq("workout_day_id", dayId).order("position");
+      if (error) throw new Error(`Could not list the day's exercises: ${error.message}`, { cause: error });
+      return toDayExercises(data as unknown as DayExerciseRow[]);
+    },
+
+    // A day or a catalog exercise deleted meanwhile fails the foreign key: not_found.
+    saveDayExercise: (dayId, input, id) => save("day_exercises", dayExerciseRow(input), { workout_day_id: dayId }, id),
+
+    async deleteDayExercise(dayId, id) {
+      const { data, error } = await supabase.from("day_exercises").delete().eq("id", id).eq("workout_day_id", dayId).select("id");
+      if (error) return toFailure(error);
+      return (data ?? []).length > 0 ? { status: "ok", value: undefined } : { status: "not_found" };
+    },
+
+    async setDayExerciseOrder(dayId, orderedIds) {
+      const { error } = await supabase.rpc("set_day_exercise_order", { day: dayId, ordered: orderedIds });
+      // 22023: the order no longer names every exercise of the day exactly once.
+      if (error?.code === "22023") return { status: "stale" };
+      return error ? toFailure(error) : { status: "ok", value: undefined };
+    },
 
     async setLibraryOrder(category, orderedItemIds) {
       const { error } = await supabase.rpc("set_library_order", { category, ordered: orderedItemIds });

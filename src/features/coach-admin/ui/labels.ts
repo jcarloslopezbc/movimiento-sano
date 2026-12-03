@@ -1,4 +1,5 @@
 import type { ProgramKind, ProgressionRule } from "@/features/program/domain/program";
+import type { GoalTag, IntensityType } from "@/features/program/domain/day-exercise";
 import type { LibraryCategory } from "@/features/program/domain/library";
 import type { TrainingEnvironment, TrainingLevel } from "@/features/program/domain/routine";
 
@@ -35,6 +36,17 @@ export const LIBRARY_CATEGORY_LABELS: Record<LibraryCategory, string> = {
   mobility: "Movilidad articular",
   core_girdle: "Faja abdominal y suelo pélvico",
   therapeutic: "Terapéuticos",
+};
+
+export const INTENSITY_TYPE_LABELS: Record<IntensityType, string> = {
+  rpe: "RPE",
+  rir: "RIR",
+  pct_rm: "% RM",
+};
+
+export const GOAL_TAG_LABELS: Record<GoalTag, string> = {
+  strength: "Fuerza",
+  hypertrophy: "Hipertrofia",
 };
 
 export function options<K extends string>(labels: Record<K, string>) {
