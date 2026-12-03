@@ -12,7 +12,7 @@ describe("saveProgram", () => {
     const repository = fakeRepository();
     expect(await saveProgram(repository, program)).toEqual({ status: "saved", id: "new-id" });
     expect(repository.saveProgram).toHaveBeenCalledWith(
-      { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: false },
+      { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: false, monthsPerPeriod: 2 },
       undefined,
     );
   });

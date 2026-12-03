@@ -6,6 +6,9 @@ import { Suspense } from "react";
 
 import { BlockMappings, DayForm, DayVideo, DeleteTemplateButton, TemplateForm } from "@/features/coach-admin/ui/routine-forms";
 import { isUuid, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
+import type { ProgramOutline } from "@/features/program/domain/program";
+import type { WorkoutTemplate } from "@/features/program/domain/routine";
+import { periodsOfBlocks } from "@/features/program/domain/sale";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = { title: "Equipo" };
@@ -26,7 +29,10 @@ async function RoutineEditor({ params }: { params: Params }) {
       <Link href={`/admin/programas/${program.id}`} className="text-sm underline-offset-4 hover:underline">
         ← {program.title}
       </Link>
-      <h1 className="text-3xl">{template.title}</h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl">{template.title}</h1>
+        <p className="text-sm text-muted-foreground">{routinePeriodLabel(template, program)}</p>
+      </div>
       <Card>
         <CardContent className="flex flex-col gap-4">
           <TemplateForm programId={program.id} template={template} />
@@ -71,6 +77,17 @@ async function RoutineEditor({ params }: { params: Params }) {
       </section>
     </>
   );
+}
+
+// Which sale period(s) the routine belongs to, through the blocks that use it.
+function routinePeriodLabel(template: WorkoutTemplate, program: ProgramOutline): string {
+  const positions = template.blocks
+    .map((mapping) => program.blocks.find((block) => block.id === mapping.blockId)?.position)
+    .filter((position): position is number => position !== undefined);
+  if (positions.length === 0) return "Todavía no la usa ningún bloque, así que no pertenece a ningún periodo.";
+  const periods = periodsOfBlocks(positions, program.monthsPerPeriod);
+  const blocks = [...positions].sort((a, b) => a - b).join(", ");
+  return `${periods.length === 1 ? "Periodo" : "Periodos"} ${periods.join(", ")} (bloques ${blocks}).`;
 }
 
 export default function RoutinePage(props: PageProps<"/admin/programas/[programId]/rutinas/[templateId]">) {

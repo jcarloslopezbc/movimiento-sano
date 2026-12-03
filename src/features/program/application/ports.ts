@@ -2,6 +2,7 @@ import type { BlockInput, Program, ProgramInput, ProgramOutline, WeekInput } fro
 import type { DayExercise, DayExerciseInput } from "../domain/day-exercise";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
 import type { LibraryCategory, LibraryItem, LibraryItemInput } from "../domain/library";
+import type { Offer, OfferInput } from "../domain/sale";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 import type { LibraryVideo } from "../domain/video";
 
@@ -78,6 +79,12 @@ export interface ContentRepository {
   deleteDayExercise(dayId: string, id: string): Promise<WriteOutcome>;
   // Renumbers every exercise of the day 1..n in this order, atomically.
   setDayExerciseOrder(dayId: string, orderedIds: string[]): Promise<WriteOutcome>;
+
+  // A program's offers (all of them, inactive included), by period count, the whole program last.
+  // `conflict` on save: that period count is already on sale in the program.
+  listOffers(programId: string): Promise<Offer[]>;
+  saveOffer(programId: string, input: OfferInput, id?: string): Promise<WriteOutcome<string>>;
+  deleteOffer(programId: string, id: string): Promise<WriteOutcome>;
 }
 
 // The Bunny Stream library (server-side API key). Reads report Bunny failures as unavailable.

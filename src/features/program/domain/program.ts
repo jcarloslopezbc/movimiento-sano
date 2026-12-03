@@ -37,6 +37,7 @@ export const PROGRESSION_RULES = [
 export type ProgressionRule = (typeof PROGRESSION_RULES)[number];
 
 export const BLOCKS_PER_PROGRAM = 12;
+export const DEFAULT_MONTHS_PER_PERIOD = 2;
 export const WEEKS_PER_BLOCK = 4;
 
 
@@ -46,6 +47,8 @@ export type ProgramInput = {
   kind: ProgramKind;
   durationWeeks: number;
   isPublished: boolean;
+  // Months (blocks) per sale period (odd/tasks/e2-sale-periods.md S1); blank in a form = 2.
+  monthsPerPeriod: number;
 };
 
 export type BlockInput = {
@@ -79,6 +82,7 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
     kind: oneOf(PROGRAM_KINDS, raw.kind),
     durationWeeks: integer(raw.durationWeeks, 1, MAX_INTEGER),
     isPublished: { value: checked(raw.isPublished) },
+    monthsPerPeriod: text(raw.monthsPerPeriod) ? integer(raw.monthsPerPeriod, 1, BLOCKS_PER_PROGRAM) : { value: DEFAULT_MONTHS_PER_PERIOD },
   });
 }
 

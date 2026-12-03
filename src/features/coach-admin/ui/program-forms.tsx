@@ -41,6 +41,14 @@ export function ProgramForm({ program }: { program?: Program }) {
         inputMode="numeric"
         required
       />
+      <TextField
+        name="monthsPerPeriod"
+        label="Meses por periodo"
+        state={state}
+        defaultValue={program?.monthsPerPeriod ?? 2}
+        inputMode="numeric"
+        hint="Cuántos meses (bloques) forman un periodo de venta: 2 = bimestre. Lo ya vendido no cambia."
+      />
       <CheckboxField name="isPublished" label="Publicado (visible para las alumnas inscritas)" state={state} defaultValue={program?.isPublished ? "on" : ""} />
       <FormMessage state={state} />
       <Button type="submit" disabled={pending} className="self-start">

@@ -12,7 +12,7 @@ export type FormState = {
 
 export const IDLE: FormState = { status: "idle" };
 
-type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise" | "library" | "dayExercise";
+type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise" | "library" | "dayExercise" | "offer";
 
 const REQUIRED = "Este campo es obligatorio.";
 const CHOOSE = "Elige una opción de la lista.";
@@ -23,6 +23,13 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   slug: { invalid: "Usa minúsculas, números y guiones (por ejemplo guia-anual)." },
   kind: { invalid: CHOOSE },
   category: { invalid: CHOOSE },
+  monthsPerPeriod: { invalid: WHOLE_NUMBER, out_of_range: "Elige de 1 a 12 meses." },
+  periods: { invalid: WHOLE_NUMBER, out_of_range: "Elige de 1 a 12 periodos, o déjalo vacío para todo el programa." },
+  priceMxn: {
+    invalid: "Usa un precio en pesos con máximo dos decimales (por ejemplo 990 o 990.50).",
+    out_of_range: "El precio es demasiado alto.",
+  },
+  accessMonths: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 1 y 60 meses." },
   exerciseId: { invalid: CHOOSE },
   setsScheme: {
     invalid: "Escribe repeticiones×series separadas con + (por ejemplo 15×1 @50% + 10×3).",
@@ -70,7 +77,7 @@ const FAILURES = {
 } as const;
 
 export function toFormState(
-  result: SaveResult<Record<string, unknown>, "slug_taken" | "position_taken" | "block_taken">,
+  result: SaveResult<Record<string, unknown>, "slug_taken" | "position_taken" | "block_taken" | "periods_taken">,
   values: Record<string, string>,
   entity: Entity,
 ): FormState {
@@ -93,6 +100,10 @@ export function toFormState(
       const message =
         entity === "week" ? "Esa semana ya existe en este bloque." : "Ese número ya está ocupado en este programa.";
       return { status: "error", message, fieldErrors: { position: message }, values };
+    }
+    case "periods_taken": {
+      const message = "Ya hay una oferta con esa cantidad de periodos en este programa.";
+      return { status: "error", message, fieldErrors: { periods: message }, values };
     }
     case "block_taken": {
       const message = "Ese bloque ya usa esta rutina.";

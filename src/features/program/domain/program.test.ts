@@ -8,7 +8,7 @@ describe("parseProgramInput", () => {
   it("normalizes a valid program", () => {
     expect(parseProgramInput({ ...valid, isPublished: "on" })).toEqual({
       ok: true,
-      value: { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: true },
+      value: { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: true, monthsPerPeriod: 2 },
     });
   });
 
@@ -27,6 +27,9 @@ describe("parseProgramInput", () => {
     ["durationWeeks", { durationWeeks: "4.5" }, "invalid"],
     ["durationWeeks", { durationWeeks: "" }, "required"],
     ["durationWeeks", { durationWeeks: "3000000000" }, "out_of_range"],
+    ["monthsPerPeriod", { monthsPerPeriod: "0" }, "out_of_range"],
+    ["monthsPerPeriod", { monthsPerPeriod: "13" }, "out_of_range"],
+    ["monthsPerPeriod", { monthsPerPeriod: "1.5" }, "invalid"],
   ])("rejects %s %o as %s", (field, patch, problem) => {
     expect(parseProgramInput({ ...valid, ...patch })).toEqual({ ok: false, errors: { [field]: problem } });
   });

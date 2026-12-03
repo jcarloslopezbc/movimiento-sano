@@ -556,3 +556,90 @@ test("a coach builds a routine day: catalog exercises, sets notation, intensity,
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list.getByRole("listitem").first()).toContainText(`1. ${squat}`);
 });
+
+test("a coach sets how the program is sold: months per period, offers, and the period of each routine", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("venta").split("@")[0]!.toLowerCase();
+  await createProgram(page, "Programa a la venta", slug);
+  const sale = page.getByRole("region", { name: "Venta" });
+  await expect(sale).toContainText("2 meses por periodo: 6 periodos en el año.");
+  await expect(sale).toContainText("Este programa todavía no tiene ofertas.");
+
+  // Field problems come back together; a second offer of the same size is refused.
+  const offer = sale.getByRole("form", { name: "Nueva oferta" });
+  await offer.getByLabel("Nombre").fill("Bimestre");
+  await offer.getByLabel("Periodos que incluye").fill("0");
+  await offer.getByLabel("Precio (MXN)").fill("-5");
+  await offer.getByLabel("Acceso (meses desde la compra)").fill("6");
+  await offer.getByRole("button", { name: "Agregar oferta" }).click();
+  await expect(offer).toContainText("Elige de 1 a 12 periodos, o déjalo vacío para todo el programa.");
+  await expect(offer).toContainText("Usa un precio en pesos con máximo dos decimales");
+  await offer.getByLabel("Periodos que incluye").fill("1");
+  await offer.getByLabel("Precio (MXN)").fill("990");
+  await offer.getByRole("button", { name: "Agregar oferta" }).click();
+  const offers = sale.getByRole("list", { name: "Ofertas" }).getByRole("listitem");
+  await expect(offers).toHaveCount(1);
+  await expect(offers.first()).toContainText("Bimestre: 1 periodo (2 bloques)");
+  await expect(offers.first()).toContainText("6 meses de acceso · a la venta");
+
+  const year = sale.getByRole("form", { name: "Nueva oferta" });
+  await year.getByLabel("Nombre").fill("Año");
+  await year.getByLabel("Precio (MXN)").fill("4490.50");
+  await year.getByLabel("Acceso (meses desde la compra)").fill("15");
+  await year.getByRole("button", { name: "Agregar oferta" }).click();
+  await expect(offers).toHaveCount(2);
+  await expect(offers.nth(1)).toContainText("Año: Todo el programa (6 periodos)");
+
+  const again = sale.getByRole("form", { name: "Nueva oferta" });
+  await again.getByLabel("Nombre").fill("Otro bimestre");
+  await again.getByLabel("Periodos que incluye").fill("1");
+  await again.getByLabel("Precio (MXN)").fill("1");
+  await again.getByLabel("Acceso (meses desde la compra)").fill("1");
+  await again.getByRole("button", { name: "Agregar oferta" }).click();
+  await expect(again).toContainText("Ya hay una oferta con esa cantidad de periodos en este programa.");
+
+  // Editing pauses an offer; deleting removes it.
+  await page.getByText("Editar Bimestre").click();
+  const edit = page.getByRole("form", { name: "Oferta Bimestre" });
+  await edit.getByLabel("A la venta").uncheck();
+  await edit.getByRole("button", { name: "Guardar oferta" }).click();
+  await expect(edit).toContainText("Guardado.");
+  await expect(offers.first()).toContainText("pausada");
+
+  // Months per period is saved with the program and kept by later saves.
+  const data = page.getByRole("form", { name: "Datos del programa" });
+  await data.getByLabel("Meses por periodo").fill("3");
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Guardado.");
+  await page.reload();
+  await expect(sale).toContainText("3 meses por periodo: 4 periodos en el año.");
+  await expect(offers.nth(1)).toContainText("Año: Todo el programa (4 periodos)");
+  await data.getByLabel("Título").fill("Programa a la venta 2");
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Guardado.");
+  await page.reload();
+  await expect(data.getByLabel("Meses por periodo")).toHaveValue("3");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByText("Editar Año").click();
+  await page.getByRole("button", { name: "Borrar oferta" }).last().click();
+  await expect(offers).toHaveCount(1);
+
+  // A routine shows the period its blocks fall in.
+  await createBlock(page, "Uno");
+  await createBlock(page, "Dos");
+  await createBlock(page, "Tres");
+  await createBlock(page, "Cuatro");
+  const routine = page.getByRole("form", { name: "Nueva rutina" });
+  await routine.getByLabel("Título").fill("Bimestre 2");
+  await routine.getByLabel("Entorno").selectOption({ label: "Gimnasio" });
+  await routine.getByLabel("Nivel").selectOption({ label: "Básico" });
+  await routine.getByLabel("Duración en semanas").fill("8");
+  await routine.getByRole("button", { name: "Crear rutina" }).click();
+  await expect(page.getByText("Todavía no la usa ningún bloque")).toBeVisible();
+  const mapping = page.getByRole("form", { name: "Asignar bloque" });
+  await mapping.getByLabel("Bloque").selectOption({ label: "Bloque 4: Cuatro" });
+  await mapping.getByLabel("Desde la semana").fill("1");
+  await mapping.getByRole("button", { name: /Asignar/ }).click();
+  await expect(page.getByText("Periodo 2 (bloques 4).")).toBeVisible();
+});

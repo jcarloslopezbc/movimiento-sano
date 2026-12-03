@@ -8,6 +8,7 @@ import type { DayExercise, DayExerciseInput, SetGroup } from "../domain/day-exer
 import type { Exercise, ExerciseInput } from "../domain/exercise";
 import { LIBRARY_CATEGORIES, type LibraryItem, type LibraryItemInput } from "../domain/library";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
+import type { Offer, OfferInput } from "../domain/sale";
 import type { LinkedVideo } from "../domain/video";
 
 // ContentRepository over the content tables. Use the request's server client (publishable key):
@@ -21,6 +22,7 @@ type ProgramRow = {
   kind: Program["kind"];
   duration_weeks: number;
   is_published: boolean;
+  months_per_period: number;
 };
 type WeekRow = { id: string; block_id: string; position: number; focus_md: string | null };
 type BlockRow = {
@@ -38,7 +40,7 @@ type BlockRow = {
   weeks?: WeekRow[];
 };
 
-const PROGRAM_COLUMNS = "id, slug, title, kind, duration_weeks, is_published";
+const PROGRAM_COLUMNS = "id, slug, title, kind, duration_weeks, is_published, months_per_period";
 const BLOCK_COLUMNS =
   "id, program_id, position, title, quote, goal_md, guidelines_md, rpe_min, rpe_max, rir_target, progression_rule";
 const WEEK_COLUMNS = "id, block_id, position, focus_md";
@@ -51,6 +53,7 @@ export function toProgram(row: ProgramRow): Program {
     kind: row.kind,
     durationWeeks: row.duration_weeks,
     isPublished: row.is_published,
+    monthsPerPeriod: row.months_per_period,
   };
 }
 
@@ -111,6 +114,7 @@ function programRow(input: ProgramInput) {
     kind: input.kind,
     duration_weeks: input.durationWeeks,
     is_published: input.isPublished,
+    months_per_period: input.monthsPerPeriod,
   };
 }
 
@@ -284,6 +288,41 @@ function libraryItemRow(input: LibraryItemInput) {
   };
 }
 
+type OfferRow = {
+  id: string;
+  program_id: string;
+  title: string;
+  periods: number | null;
+  price_mxn: number | string;
+  access_months: number;
+  is_active: boolean;
+};
+
+const OFFER_COLUMNS = "id, program_id, title, periods, price_mxn, access_months, is_active";
+
+export function toOffer(row: OfferRow): Offer {
+  return {
+    id: row.id,
+    programId: row.program_id,
+    title: row.title,
+    periods: row.periods,
+    // numeric columns may arrive as strings depending on the PostgREST settings.
+    priceMxn: Number(row.price_mxn),
+    accessMonths: row.access_months,
+    isActive: row.is_active,
+  };
+}
+
+function offerRow(input: OfferInput) {
+  return {
+    title: input.title,
+    periods: input.periods,
+    price_mxn: input.priceMxn,
+    access_months: input.accessMonths,
+    is_active: input.isActive,
+  };
+}
+
 type SetGroupRow = { reps: number; count: number; load_hint?: string };
 type DayExerciseRow = {
   id: string;
@@ -374,7 +413,8 @@ type Table =
   | "block_templates"
   | "exercises"
   | "library_items"
-  | "day_exercises";
+  | "day_exercises"
+  | "program_offers";
 
 export function createSupabaseContentRepository(supabase: SupabaseClient): ContentRepository {
   // Insert without id (with the parent); update by id under that same parent, never writing the
@@ -527,6 +567,20 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     updateLibraryItem: (id, input) => save("library_items", libraryItemRow(input), {}, id),
     deleteLibraryItem: (id) => remove("library_items", id),
     setLibraryItemVideo: (id, videoId) => save("library_items", { video_id: videoId }, {}, id),
+
+    async listOffers(programId) {
+      const { data, error } = await supabase.from("program_offers").select(OFFER_COLUMNS).eq("program_id", programId).order("periods", { nullsFirst: false });
+      if (error) throw new Error(`Could not list offers: ${error.message}`, { cause: error });
+      return (data as unknown as OfferRow[]).map(toOffer);
+    },
+
+    saveOffer: (programId, input, id) => save("program_offers", offerRow(input), { program_id: programId }, id),
+
+    async deleteOffer(programId, id) {
+      const { data, error } = await supabase.from("program_offers").delete().eq("id", id).eq("program_id", programId).select("id");
+      if (error) return toFailure(error);
+      return (data ?? []).length > 0 ? { status: "ok", value: undefined } : { status: "not_found" };
+    },
 
     async listDayExercises(dayId) {
       const { data, error } = await supabase.from("day_exercises").select(DAY_EXERCISE_COLUMNS).eq("workout_day_id", dayId).order("position");

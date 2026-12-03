@@ -5,7 +5,7 @@ import type { LibraryItem, LibraryItemInput } from "../domain/library";
 
 vi.mock("server-only", () => ({}));
 
-const { createSupabaseContentRepository, toDayExercises, toExercise, toFailure, toLibraryItems, toProgramOutline, toTemplate } = await import(
+const { createSupabaseContentRepository, toDayExercises, toOffer, toExercise, toFailure, toLibraryItems, toProgramOutline, toTemplate } = await import(
   "./supabase-content-repository"
 );
 
@@ -33,6 +33,7 @@ describe("toProgramOutline", () => {
       kind: "annual_guide",
       duration_weeks: 48,
       is_published: true,
+      months_per_period: 2,
       blocks: [
         {
           id: "b2",
@@ -67,7 +68,7 @@ describe("toProgramOutline", () => {
       ],
     });
 
-    expect(outline).toMatchObject({ id: "p1", durationWeeks: 48, isPublished: true });
+    expect(outline).toMatchObject({ id: "p1", durationWeeks: 48, isPublished: true, monthsPerPeriod: 2 });
     expect(outline.blocks.map((block) => block.id)).toEqual(["b1", "b2"]);
     expect(outline.blocks[0]).toMatchObject({ programId: "p1", quote: "q", rpeMin: null, weeks: [] });
     expect(outline.blocks[1]).toMatchObject({ rpeMin: 6.5, rpeMax: 7, rirTarget: 2, progressionRule: "weekly_wave" });
@@ -518,5 +519,48 @@ describe("day exercises", () => {
     const order = fakeClient({ error: pgError("22023") });
     expect(await createSupabaseContentRepository(order.client).setDayExerciseOrder("d1", ["x1"])).toEqual({ status: "stale" });
     expect(order.calls.rpc).toEqual({ name: "set_day_exercise_order", args: { day: "d1", ordered: ["x1"] } });
+  });
+});
+
+describe("offers", () => {
+  it("maps an offer, the whole-program one included", () => {
+    expect(
+      toOffer({ id: "o1", program_id: "p1", title: "Año", periods: null, price_mxn: "4490.50", access_months: 15, is_active: true }),
+    ).toEqual({ id: "o1", programId: "p1", title: "Año", periods: null, priceMxn: 4490.5, accessMonths: 15, isActive: true });
+  });
+
+  it("saves an offer under its program, never moving it to another one", async () => {
+    const input = { title: "Bimestre", periods: 1, priceMxn: 990, accessMonths: 6, isActive: true };
+    const created = fakeClient({ data: { id: "o1" } });
+    expect(await createSupabaseContentRepository(created.client).saveOffer("p1", input)).toEqual({ status: "ok", value: "o1" });
+    expect(created.calls).toMatchObject({
+      table: "program_offers",
+      method: "insert",
+      row: { program_id: "p1", title: "Bimestre", periods: 1, price_mxn: 990, access_months: 6, is_active: true },
+    });
+    const updated = fakeClient({ data: { id: "o1" } });
+    await createSupabaseContentRepository(updated.client).saveOffer("p1", input, "o1");
+    expect(updated.calls.row).not.toHaveProperty("program_id");
+    expect(updated.calls.filters).toEqual([["id", "o1"], ["program_id", "p1"]]);
+    const taken = fakeClient({ error: pgError("23505") });
+    expect(await createSupabaseContentRepository(taken.client).saveOffer("p1", input)).toEqual({ status: "conflict" });
+  });
+
+  it("deletes only under its program and lists a program's offers", async () => {
+    const removed = fakeClient({ data: [{ id: "o1" }] });
+    expect(await createSupabaseContentRepository(removed.client).deleteOffer("p1", "o1")).toEqual({ status: "ok", value: undefined });
+    expect(removed.calls).toMatchObject({ table: "program_offers", method: "delete", filters: [["id", "o1"], ["program_id", "p1"]] });
+    const listed = fakeClient({ data: [{ id: "o1", program_id: "p1", title: "Año", periods: null, price_mxn: 1, access_months: 15, is_active: true }] });
+    expect((await createSupabaseContentRepository(listed.client).listOffers("p1")).map((o) => o.id)).toEqual(["o1"]);
+    expect(listed.calls).toMatchObject({ table: "program_offers", filters: [["program_id", "p1"]] });
+  });
+
+  it("reads and writes the program's months per period", async () => {
+    const { client, calls } = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(client).saveProgram(
+      { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: false, monthsPerPeriod: 3 },
+      "p1",
+    );
+    expect(calls.row).toMatchObject({ months_per_period: 3 });
   });
 });
