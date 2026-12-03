@@ -94,3 +94,36 @@ describe("enum lists", () => {
     expect(plan.LIBRARY_CATEGORIES).toEqual(library.LIBRARY_CATEGORIES);
   });
 });
+
+describe("checkTarget", () => {
+  it("accepts a local database and refuses any other host unless --remote is given", async () => {
+    const { checkTarget } = await import("./content-plan");
+    for (const url of ["http://127.0.0.1:54321", "http://localhost:54321", "http://LOCALHOST:54321", "http://[::1]:54321"]) {
+      expect(checkTarget(url, false)).toMatchObject({ ok: true });
+    }
+    for (const url of ["https://abc.supabase.co", "http://localhost.evil.com", "http://127.0.0.1.nip.io", "http://localhost@evil.com", "http://10.0.0.5"]) {
+      expect(checkTarget(url, false)).toMatchObject({ ok: false });
+    }
+    expect(checkTarget("https://abc.supabase.co", true)).toEqual({ ok: true, host: "abc.supabase.co" });
+  });
+
+  it("refuses a URL that carries credentials, so no error message can echo them", async () => {
+    const { checkTarget } = await import("./content-plan");
+    expect(checkTarget("http://user:secret@127.0.0.1:54321", false)).toMatchObject({ ok: false });
+    expect(checkTarget("not a url", false)).toMatchObject({ ok: false });
+  });
+});
+
+describe("guide content", () => {
+  it("keeps the weekly focus only in block 3, and progression guidance in every block", () => {
+    const seed = parseSeedData(JSON.parse(readFileSync(new URL("./guia-anual.json", import.meta.url), "utf8")));
+    const withFocus = seed.blocks.filter((b) => b.weeks.some((w) => w.focusMd !== null)).map((b) => b.position);
+    expect(withFocus).toEqual([3]);
+    expect(seed.blocks.find((b) => b.position === 3)!.weeks.every((w) => w.focusMd !== null)).toBe(true);
+    expect(seed.blocks.every((b) => b.guidelinesMd !== null)).toBe(true);
+  });
+
+  it("refuses a block whose RPE range is inverted", () => {
+    expect(() => parseSeedData({ ...data, blocks: [{ ...block, rpeMin: 9, rpeMax: 7 }] })).toThrow(/rpeMin/);
+  });
+});

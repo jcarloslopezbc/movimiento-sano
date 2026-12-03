@@ -118,6 +118,24 @@ export function libraryItemRow(videoId: string, item: SeedLibraryItem) {
   };
 }
 
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+// The seed writes with a secret key that bypasses RLS: only a local database unless the caller
+// asks for a remote one on purpose. A URL with credentials is refused so no error can echo them.
+export function checkTarget(url: string, remoteAllowed: boolean): { ok: true; host: string } | { ok: false; reason: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { ok: false, reason: "SUPABASE_URL is not a valid URL." };
+  }
+  if (parsed.username || parsed.password) return { ok: false, reason: "SUPABASE_URL must not carry credentials." };
+  if (!LOCAL_HOSTS.has(parsed.hostname) && !remoteAllowed) {
+    return { ok: false, reason: `Refusing to seed ${parsed.hostname}: it is not a local database. Pass --remote to seed it on purpose.` };
+  }
+  return { ok: true, host: parsed.hostname };
+}
+
 // A library item has no natural key: the same video can be listed twice under different labels
 // (the guide does this), so the key is the video, the category and the labels in any order.
 export function libraryItemKey(video: string, category: string, bodyZones: readonly string[], conditions: readonly string[]): string {
