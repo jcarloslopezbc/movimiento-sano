@@ -99,7 +99,15 @@ export async function moveBlock(
   toIndex: number,
   seenOrder?: readonly string[],
 ): Promise<MoveResult> {
-  const outline = await repository.getProgramOutline(programId);
+  // Reads throw when storage fails; a move reports it like a failed write, so the screen shows a
+  // message instead of the error page.
+  let outline;
+  try {
+    outline = await repository.getProgramOutline(programId);
+  } catch (error) {
+    console.error("Could not read the program to move a block", error);
+    return { status: "unavailable" };
+  }
   if (!outline) return { status: "not_found" };
   const ids = outline.blocks.map((block) => block.id);
   if (seenOrder && (seenOrder.length !== ids.length || seenOrder.some((id, index) => id !== ids[index]))) {

@@ -98,6 +98,17 @@ describe("moveLibraryItem", () => {
     expect(repository.setLibraryOrder).not.toHaveBeenCalled();
   });
 
+  it("reports a failed read of the library as unavailable instead of throwing", async () => {
+    const repository = fakeRepository({
+      listLibraryItems: vi.fn(async () => {
+        throw new Error("Could not list the library");
+      }),
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await moveLibraryItem(repository, "mobility", "m1", 1)).toEqual({ status: "unavailable" });
+    expect(repository.setLibraryOrder).not.toHaveBeenCalled();
+  });
+
   it("refuses a target outside the list and reports a stale order from storage", async () => {
     const repository = fakeRepository({
       listLibraryItems: vi.fn(async () => stored),

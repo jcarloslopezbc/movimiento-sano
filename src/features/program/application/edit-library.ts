@@ -57,7 +57,16 @@ export async function moveLibraryItem(
   toIndex: number,
   seenOrder?: readonly string[],
 ): Promise<MoveResult> {
-  const ids = (await repository.listLibraryItems()).filter((item) => item.category === category).map((item) => item.id);
+  // Reads throw when storage fails; a move reports it like a failed write, so the screen shows a
+  // message instead of the error page.
+  let items;
+  try {
+    items = await repository.listLibraryItems();
+  } catch (error) {
+    console.error("Could not read the library to move an item", error);
+    return { status: "unavailable" };
+  }
+  const ids = items.filter((item) => item.category === category).map((item) => item.id);
   if (seenOrder && (seenOrder.length !== ids.length || seenOrder.some((id, index) => id !== ids[index]))) {
     return { status: "stale" };
   }

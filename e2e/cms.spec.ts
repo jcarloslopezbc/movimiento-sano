@@ -455,6 +455,8 @@ test("a coach keeps the video library: a video is required, order per category, 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Quitar de la biblioteca" }).click();
   await expect(page).toHaveURL("/admin/biblioteca");
-  await expect(page.getByRole("list", { name: "Movilidad articular" })).toHaveCount(0);
-  await expect(page.getByText("Todavía no hay videos en esta categoría.")).toHaveCount(3);
+  // Only this test's items are checked: a local database may hold other library videos.
+  await expect(page.getByRole("heading", { level: 1, name: "Biblioteca" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Movilidad articular" }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Terapéuticos" }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(1);
 });
