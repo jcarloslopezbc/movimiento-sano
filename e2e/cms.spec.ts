@@ -430,7 +430,9 @@ test("a coach keeps the video library: a video is required, order per category, 
   await page.getByRole("link", { name: "← Biblioteca" }).click();
 
   // New items go last in their category; the arrows reorder it and the order is stored.
-  const mobility = page.getByRole("list", { name: "Movilidad articular" }).getByRole("link");
+  // Only this test's videos are checked: a local database may hold seeded or other library videos.
+  const OURS = /^(Pierna día 1|Glúteo activación)$/;
+  const mobility = page.getByRole("list", { name: "Movilidad articular" }).getByRole("link").filter({ hasText: OURS });
   await expect(mobility).toHaveText(["Pierna día 1", "Glúteo activación"]);
   await page.getByRole("button", { name: "Subir Glúteo activación" }).click();
   await expect(mobility).toHaveText(["Glúteo activación", "Pierna día 1"]);
@@ -444,7 +446,7 @@ test("a coach keeps the video library: a video is required, order per category, 
   await expect(page.getByRole("form", { name: "Datos del video" })).toContainText("Guardado.");
   await page.getByRole("link", { name: "← Biblioteca" }).click();
   await expect(mobility).toHaveText(["Pierna día 1"]);
-  await expect(page.getByRole("list", { name: "Terapéuticos" }).getByRole("link")).toHaveText(["Glúteo activación"]);
+  await expect(page.getByRole("list", { name: "Terapéuticos" }).getByRole("link").filter({ hasText: OURS })).toHaveText(["Glúteo activación"]);
 
   // The video can be changed, never removed.
   await mobility.click();

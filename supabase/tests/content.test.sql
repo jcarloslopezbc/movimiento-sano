@@ -20,8 +20,8 @@ update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-00
 insert into public.videos (id, provider, provider_id, library_id, title, duration_seconds) values
   ('00000000-0000-0000-0000-00000000e001', 'bunny', 'guid-1', 'lib-1', 'Hip hinge', 95);
 insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a001', 'guia-anual', 'Guía anual', 'annual_guide', 48, true),
-  ('00000000-0000-0000-0000-00000000a002', 'core-sano', 'Core sano', 'core_sano', 8, false);
+  ('00000000-0000-0000-0000-00000000a001', 'content-test-annual', 'Guía anual', 'annual_guide', 48, true),
+  ('00000000-0000-0000-0000-00000000a002', 'content-test-core', 'Core sano', 'core_sano', 8, false);
 insert into public.blocks (id, program_id, position, title, rpe_min, rpe_max, rir_target, progression_rule) values
   ('00000000-0000-0000-0000-00000000b001', '00000000-0000-0000-0000-00000000a001', 1, 'Block 1', 6, 7, 3, 'technique_first'),
   ('00000000-0000-0000-0000-00000000b002', '00000000-0000-0000-0000-00000000a001', 2, 'Block 2', 6, 7, 3, 'technique_first'),

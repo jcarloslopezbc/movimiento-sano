@@ -7,6 +7,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000301', 'student@test.local'),
   ('00000000-0000-0000-0000-0000000003c0', 'coach@test.local');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000003c0';
+-- Positions are per category: start from an empty library (seeded or CMS rows are rolled back with
+-- the rest of this transaction).
+delete from public.library_items;
 insert into public.videos (id, provider, provider_id, title) values
   ('00000000-0000-0000-0000-00000000f301', 'bunny', 'library-order-test', 'Video');
 
