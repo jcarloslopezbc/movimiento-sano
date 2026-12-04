@@ -52,3 +52,23 @@ export const GOAL_TAG_LABELS: Record<GoalTag, string> = {
 export function options<K extends string>(labels: Record<K, string>) {
   return (Object.keys(labels) as K[]).map((value) => ({ value, label: labels[value] }));
 }
+
+// Payments and enrollments (E3), as staff read them.
+export const PAYMENT_STATUS_LABELS = {
+  pending: "Pendiente",
+  paid: "Pagado",
+  failed: "Fallido o rechazado",
+  unfulfilled: "Por reembolsar",
+} as const;
+
+export const PAYMENT_PROVIDER_LABELS = { stripe: "Tarjeta", transfer: "Transferencia" } as const;
+
+export const ENROLLMENT_STATUS_LABELS = {
+  pending: "Pendiente",
+  active: "Activa",
+  paused: "Pausada",
+  expired: "Vencida",
+  refunded: "Reembolsada",
+} as const;
+
+export const ENROLLMENT_SOURCE_LABELS = { stripe: "Tarjeta", transfer: "Transferencia", manual: "Manual" } as const;
