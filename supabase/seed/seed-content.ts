@@ -1,5 +1,6 @@
 // Seeds the "Guía anual" program (12 blocks × 4 weeks) and the video library from guia-anual.json
-// (docs/technical-spec.md §9; odd/tasks/e2-content.md S6, T5). Idempotent and additive: it only
+// (docs/technical-spec.md §9; odd/tasks/e2-content.md S6, T5), then the base gym routine from
+// rutina-gym-base.json (odd/tasks/e2-routine-standard.md S6, S7, T3). Idempotent and additive: it only
 // inserts rows that are missing, never changes or removes stored ones, so the coach's edits
 // survive a second run (supabase/seed/README.md lists the keys). Missing library videos are read
 // from Bunny (title and length) and registered in `videos`.
@@ -9,11 +10,17 @@
 // The secret key bypasses RLS: the script refuses a non-local database unless --remote is given.
 // Without BUNNY_STREAM_API_KEY the library is skipped (the program is still seeded). Exits with 2
 // when some library videos could not be seeded.
+//
+// The routine goes through the CMS repository and its domain parsers, which import each other
+// without the ".ts" extension (the bundler resolves them): a resolve hook adds it for this script,
+// and those modules are imported after it is registered.
 
 import { readFileSync } from "node:fs";
+import * as nodeModule from "node:module";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+import type { ContentRepository } from "../../src/features/program/application/ports.ts";
 import { createBunnyVideoLibrary, readBunnyEnv } from "../../src/features/program/infrastructure/bunny-video-library.ts";
 import { blockRow, checkTarget, libraryItemRow, missing, parseSeedData, type SeedData, weekRow } from "./content-plan.ts";
 
@@ -118,6 +125,72 @@ async function seedLibrary(db: SupabaseClient, seed: SeedData): Promise<number> 
   return skipped.length;
 }
 
+type Resolve = (specifier: string, context: unknown) => unknown;
+// `registerHooks` (Node 22.15+) is newer than the installed @types/node.
+const { registerHooks } = nodeModule as unknown as { registerHooks(hooks: { resolve(specifier: string, context: unknown, nextResolve: Resolve): unknown }): void };
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      const missingFile = (error as { code?: string }).code === "ERR_MODULE_NOT_FOUND";
+      if (missingFile && specifier.startsWith(".") && !/\.\w+$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
+      throw error;
+    }
+  },
+});
+
+// The base gym routine of the program, built through the CMS repository. A routine with the same
+// title already in the program is kept untouched (the coach may have edited it). Catalog exercises
+// are matched by name ignoring case and only added, never edited. A routine that fails half way is
+// removed again so the next run does not mistake it for a finished one.
+async function seedRoutine(db: SupabaseClient) {
+  const { exerciseKey, dayExerciseInput, parseRoutinePlan } = await import("./routine-plan.ts");
+  const { createSupabaseContentRepository } = await import("../../src/features/program/infrastructure/supabase-content-repository.ts");
+  const plan = parseRoutinePlan(JSON.parse(readFileSync(new URL("./rutina-gym-base.json", import.meta.url), "utf8")));
+  const repository: ContentRepository = createSupabaseContentRepository(db);
+
+  const program = await must(db.from("programs").select("id").eq("slug", plan.programSlug).maybeSingle(), "read the program");
+  const programId = program.id as string;
+  const existing = (await repository.listTemplates(programId)).find((template) => template.title === plan.routine.title);
+  if (existing) {
+    console.log(`Routine "${plan.routine.title}": kept (${existing.days.length} days).`);
+    return;
+  }
+
+  const ids = new Map((await repository.listExercises()).map((exercise) => [exerciseKey(exercise.name), exercise.id]));
+  let exercisesCreated = 0;
+  for (const name of plan.exercises) {
+    if (ids.has(exerciseKey(name))) continue;
+    const saved = await repository.saveExercise({ name, cuesMd: null, muscleGroups: [], equipment: [] });
+    if (saved.status !== "ok") fail(`Could not create the exercise "${name}": ${saved.status}`);
+    ids.set(exerciseKey(name), saved.value);
+    exercisesCreated += 1;
+  }
+  const idOf = (name: string) => ids.get(exerciseKey(name))!;
+
+  const template = await repository.saveTemplate(programId, plan.routine);
+  if (template.status !== "ok") fail(`Could not create the routine: ${template.status}`);
+  try {
+    for (const day of plan.days) {
+      const { exercises, ...input } = day;
+      const saved = await repository.saveDay(template.value, input);
+      if (saved.status !== "ok") throw new Error(`day ${day.dayIndex} of weeks ${day.weekFrom}-${day.weekTo}: ${saved.status}`);
+      // In order: storage places each new row last in its day.
+      for (const row of exercises) {
+        const created = await repository.saveDayExercise(saved.value, dayExerciseInput(row, idOf));
+        if (created.status !== "ok") throw new Error(`"${row.exercise}" of day ${day.dayIndex}, weeks ${day.weekFrom}-${day.weekTo}: ${created.status}`);
+      }
+    }
+  } catch (error) {
+    await repository.deleteTemplate(template.value);
+    fail(`Could not create the routine (removed again): ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const rows = plan.days.reduce((total, day) => total + day.exercises.length, 0);
+  console.log(`Routine "${plan.routine.title}": created (${plan.days.length} days, ${rows} exercise rows); catalog exercises created ${exercisesCreated}, kept ${plan.exercises.length - exercisesCreated}. Mapped to no block.`);
+}
+
 async function main() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
@@ -130,6 +203,7 @@ async function main() {
   console.log(`Seeding ${host} from guia-anual.json (${seed.source})`);
   await seedProgram(db, seed);
   const skipped = await seedLibrary(db, seed);
+  await seedRoutine(db);
   // An incomplete library must not look like a successful run (exit code 2; rerun when Bunny has them).
   if (skipped > 0) process.exitCode = 2;
 }

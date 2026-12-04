@@ -1,0 +1,995 @@
+{
+  "source": "Rutina gym (4).pdf",
+  "programSlug": "guia-anual",
+  "routine": {
+    "title": "Gimnasio base (8 semanas)",
+    "environment": "gym",
+    "level": "intermediate",
+    "coverWeeks": 8,
+    "progressionMd": "- **Semanas 1-2:** técnica y cargas moderadas (RPE 7-8).\n- **Semanas 3-4:** incremento de cargas (5-10 %) si la técnica es correcta (RPE 7.5-8).\n- **Semanas 5-6:** reducción de repeticiones e incremento de carga (RPE 8-9).\n- **Semanas 7-8:** mayor intensidad, cerca del fallo muscular en las últimas repeticiones (RPE 9-10).\n\nNotas finales:\n\n- Descanso entre series: 60-90 s en ejercicios compuestos y 45 s en aislados.\n- Tiempo bajo tensión: prioriza el control excéntrico en todos los movimientos (2-3 s de bajada).\n- Antes de entrenar: realiza calentamiento y movilidad.\n- Después de entrenar: estira de 5 a 10 minutos, con foco en la movilidad de cadera e isquiotibiales."
+  },
+  "exercises": [
+    "Hip thrust",
+    "Peso muerto a una pierna",
+    "Step-up",
+    "Aducción en plancha lateral",
+    "Patada de glúteo en polea",
+    "Caminata en caminadora",
+    "Press militar con barra",
+    "Press militar en máquina",
+    "Elevaciones laterales unilaterales con polea",
+    "Elevaciones frontales con mancuernas",
+    "Press francés con barra Z",
+    "Lagartijas",
+    "Burpees",
+    "Extensión en prensa",
+    "Sentadilla búlgara en máquina Smith",
+    "Extensión de pierna a una pierna",
+    "Desplante lateral",
+    "Jalón al pecho en polea alta",
+    "Remo Gironda unilateral",
+    "Remo con barra",
+    "Curl bayesiano en polea baja",
+    "Curl de bíceps concentrado en banco",
+    "Escaladora"
+  ],
+  "days": [
+    {
+      "weekFrom": 1,
+      "weekTo": 2,
+      "dayIndex": 1,
+      "title": "Tren inferior: glúteos e isquiotibiales",
+      "exercises": [
+        {
+          "exercise": "Hip thrust",
+          "setsScheme": "15×1 @50% + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones con el 50% de tu carga máxima; después sube la carga en 3 series y mantente en 10 repeticiones."
+        },
+        {
+          "exercise": "Peso muerto a una pierna",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "3 series de peso muerto a una pierna."
+        },
+        {
+          "exercise": "Step-up",
+          "setsScheme": "15×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "supersetGroup": "A",
+          "notesMd": "3 superseries: step-up con carga a 15 repeticiones + aducción en plancha lateral (observa el video). Comienza con 20 segundos."
+        },
+        {
+          "exercise": "Aducción en plancha lateral",
+          "setsScheme": "20s×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "supersetGroup": "A",
+          "requiresReview": true
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "notesMd": "Pausa de 1 s arriba para la máxima contracción. Cuida el control del recorrido, sin impulso, y mantén la zona lumbar controlada y sin movimiento."
+        },
+        {
+          "exercise": "Caminata en caminadora",
+          "setsScheme": "20-30min",
+          "notesMd": "Opcional."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 2,
+      "dayIndex": 2,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Press militar con barra",
+          "alternative": "Press militar en máquina",
+          "setsScheme": "10-15×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "En la primera serie usa un peso moderado a bajo para sentir el estímulo; sube la carga, pero mantente siempre en 14 a 15 repeticiones bien ejecutadas."
+        },
+        {
+          "exercise": "Elevaciones laterales unilaterales con polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Primero la técnica: el peso debe permitirte hacer entre 10 y 14 repeticiones como máximo. El codo no debe sobrepasar la altura de los hombros."
+        },
+        {
+          "exercise": "Elevaciones frontales con mancuernas",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Primero la técnica: el peso debe permitirte llegar a 16 repeticiones sin balanceo. El codo no debe sobrepasar la altura de los hombros."
+        },
+        {
+          "exercise": "Press francés con barra Z",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "En la primera serie comprueba el peso de la barra sola, sin discos, y sube la carga poco a poco hasta encontrar la adecuada."
+        },
+        {
+          "exercise": "Lagartijas",
+          "setsScheme": "máx×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "Haz tus lagartijas máximas, completas, medias o inclinadas según tu fuerza. Anota cuántas logras en cada serie y busca mejorarlo cada semana."
+        },
+        {
+          "exercise": "Burpees",
+          "setsScheme": "30×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "90 burpees en total, con las adaptaciones que necesites. Descansa solo 1 minuto entre series y sin hacer trampa: el objetivo es elevar las pulsaciones para un cardio HIIT."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 2,
+      "dayIndex": 3,
+      "title": "Tren inferior: glúteos y cuádriceps",
+      "exercises": [
+        {
+          "exercise": "Extensión en prensa",
+          "setsScheme": "15×1 @peso de la máquina + 10×3",
+          "restSeconds": 120,
+          "restSecondsMax": 300,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "requiresReview": true,
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones solo con el peso de la máquina; después sube la carga en 3 series y mantente en 10 repeticiones."
+        },
+        {
+          "exercise": "Sentadilla búlgara en máquina Smith",
+          "setsScheme": "14×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Sigue con la carga habitual e intenta aumentar a 14 repeticiones; si ya llegas con comodidad a 14, sube un poco la carga."
+        },
+        {
+          "exercise": "Extensión de pierna a una pierna",
+          "setsScheme": "10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "10 repeticiones por cada pierna, con control."
+        },
+        {
+          "exercise": "Desplante lateral",
+          "setsScheme": "10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "10 repeticiones con cada pierna, bajando con control."
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 patadas con polea baja, controlando la respiración y la postura."
+        },
+        {
+          "exercise": "Caminata en caminadora",
+          "setsScheme": "20-30min",
+          "notesMd": "Opcional."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 2,
+      "dayIndex": 4,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Jalón al pecho en polea alta",
+          "setsScheme": "15×1 @50% + 8-10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones con el 50% de la carga externa, más 3 series de 8 a 10 repeticiones. Intenta mejorar tus cargas manteniéndote siempre entre 8 y 10 repeticiones."
+        },
+        {
+          "exercise": "Remo Gironda unilateral",
+          "setsScheme": "15×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "3 series de 15 repeticiones por lado, retadoras pero sin cargas máximas."
+        },
+        {
+          "exercise": "Remo con barra",
+          "setsScheme": "10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "requiresReview": true,
+          "notesMd": "10 repeticiones, retadoras y siempre con control."
+        },
+        {
+          "exercise": "Curl bayesiano en polea baja",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "requiresReview": true,
+          "notesMd": "3 series de 14 repeticiones con peso bajo para revisar primero la técnica."
+        },
+        {
+          "exercise": "Curl de bíceps concentrado en banco",
+          "setsScheme": "12×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "3 series de 12 repeticiones con peso moderado para revisar primero la técnica."
+        },
+        {
+          "exercise": "Escaladora",
+          "setsScheme": "20min",
+          "notesMd": "Realiza 20 minutos al final."
+        }
+      ]
+    },
+    {
+      "weekFrom": 3,
+      "weekTo": 4,
+      "dayIndex": 1,
+      "title": "Tren inferior: glúteos e isquiotibiales",
+      "exercises": [
+        {
+          "exercise": "Hip thrust",
+          "setsScheme": "15×1 @50% + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones con el 50% de tu carga máxima; después sube la carga en 3 series y mantente en 10 repeticiones."
+        },
+        {
+          "exercise": "Peso muerto a una pierna",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "3 series de peso muerto a una pierna."
+        },
+        {
+          "exercise": "Step-up",
+          "setsScheme": "15×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "supersetGroup": "A",
+          "notesMd": "3 superseries: step-up con carga a 15 repeticiones + aducción en plancha lateral (observa el video). Comienza con 20 segundos."
+        },
+        {
+          "exercise": "Aducción en plancha lateral",
+          "setsScheme": "20s×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "supersetGroup": "A",
+          "requiresReview": true
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "notesMd": "Pausa de 1 s arriba para la máxima contracción. Cuida el control del recorrido, sin impulso, y mantén la zona lumbar controlada y sin movimiento."
+        },
+        {
+          "exercise": "Caminata en caminadora",
+          "setsScheme": "20-30min",
+          "notesMd": "Opcional."
+        }
+      ]
+    },
+    {
+      "weekFrom": 3,
+      "weekTo": 4,
+      "dayIndex": 2,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Press militar con barra",
+          "alternative": "Press militar en máquina",
+          "setsScheme": "10-15×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Mejora tus cargas."
+        },
+        {
+          "exercise": "Elevaciones laterales unilaterales con polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Primero la técnica: el peso debe permitirte hacer entre 10 y 14 repeticiones como máximo. El codo no debe sobrepasar la altura de los hombros."
+        },
+        {
+          "exercise": "Elevaciones frontales con mancuernas",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Primero la técnica: el peso debe permitirte llegar a 16 repeticiones sin balanceo. El codo no debe sobrepasar la altura de los hombros."
+        },
+        {
+          "exercise": "Press francés con barra Z",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "En la primera serie comprueba el peso de la barra sola, sin discos, y sube la carga poco a poco hasta encontrar la adecuada."
+        },
+        {
+          "exercise": "Lagartijas",
+          "setsScheme": "máx×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "Haz tus lagartijas máximas, completas, medias o inclinadas según tu fuerza. Anota cuántas logras en cada serie y busca mejorarlo cada semana."
+        },
+        {
+          "exercise": "Burpees",
+          "setsScheme": "30×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "90 burpees en total, con las adaptaciones que necesites. Descansa solo 1 minuto entre series y sin hacer trampa: el objetivo es elevar las pulsaciones para un cardio HIIT."
+        }
+      ]
+    },
+    {
+      "weekFrom": 3,
+      "weekTo": 4,
+      "dayIndex": 3,
+      "title": "Tren inferior: glúteos y cuádriceps",
+      "exercises": [
+        {
+          "exercise": "Extensión en prensa",
+          "setsScheme": "15×1 @peso de la máquina + 10×3",
+          "restSeconds": 120,
+          "restSecondsMax": 300,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "requiresReview": true,
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones solo con el peso de la máquina; después sube la carga en 3 series y mantente en 10 repeticiones."
+        },
+        {
+          "exercise": "Sentadilla búlgara en máquina Smith",
+          "setsScheme": "14×3",
+          "restSeconds": 120,
+          "tempo": "TUT2",
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Realiza una pausa de 2 segundos abajo antes de subir."
+        },
+        {
+          "exercise": "Extensión de pierna a una pierna",
+          "setsScheme": "12×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "12 repeticiones por cada pierna, con control."
+        },
+        {
+          "exercise": "Desplante lateral",
+          "setsScheme": "12×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "12 repeticiones con cada pierna, bajando con control."
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 patadas con polea baja, controlando la respiración y la postura."
+        },
+        {
+          "exercise": "Caminata en caminadora",
+          "setsScheme": "20-30min",
+          "notesMd": "Opcional."
+        }
+      ]
+    },
+    {
+      "weekFrom": 3,
+      "weekTo": 4,
+      "dayIndex": 4,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Jalón al pecho en polea alta",
+          "setsScheme": "15×1 @50% + 8-10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones con el 50% de la carga externa, más 3 series de 8 a 10 repeticiones. Intenta mejorar tus cargas manteniéndote siempre entre 8 y 10 repeticiones."
+        },
+        {
+          "exercise": "Remo Gironda unilateral",
+          "setsScheme": "15×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "3 series de 15 repeticiones por lado, retadoras pero sin cargas máximas."
+        },
+        {
+          "exercise": "Remo con barra",
+          "setsScheme": "10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "requiresReview": true,
+          "notesMd": "10 repeticiones, retadoras y siempre con control."
+        },
+        {
+          "exercise": "Curl bayesiano en polea baja",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "requiresReview": true,
+          "notesMd": "3 series de 14 repeticiones con peso bajo para revisar primero la técnica."
+        },
+        {
+          "exercise": "Curl de bíceps concentrado en banco",
+          "setsScheme": "12×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "3 series de 12 repeticiones con peso moderado para revisar primero la técnica."
+        },
+        {
+          "exercise": "Escaladora",
+          "setsScheme": "20min",
+          "notesMd": "Realiza 20 minutos al final."
+        }
+      ]
+    },
+    {
+      "weekFrom": 5,
+      "weekTo": 6,
+      "dayIndex": 1,
+      "title": "Tren inferior: glúteos e isquiotibiales",
+      "exercises": [
+        {
+          "exercise": "Hip thrust",
+          "setsScheme": "15×1 @50% + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones con el 50% de tu carga máxima; después sube la carga en 3 series y mantente en 10 repeticiones."
+        },
+        {
+          "exercise": "Peso muerto a una pierna",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "3 series de peso muerto a una pierna."
+        },
+        {
+          "exercise": "Step-up",
+          "setsScheme": "15×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "supersetGroup": "A",
+          "notesMd": "3 superseries: step-up con carga a 15 repeticiones + aducción en plancha lateral (observa el video). Comienza con 30 segundos."
+        },
+        {
+          "exercise": "Aducción en plancha lateral",
+          "setsScheme": "30s×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "supersetGroup": "A",
+          "requiresReview": true
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "notesMd": "Pausa de 1 s arriba para la máxima contracción. Cuida el control del recorrido, sin impulso, y mantén la zona lumbar controlada y sin movimiento."
+        },
+        {
+          "exercise": "Caminata en caminadora",
+          "setsScheme": "20-30min",
+          "notesMd": "Opcional."
+        }
+      ]
+    },
+    {
+      "weekFrom": 5,
+      "weekTo": 6,
+      "dayIndex": 2,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Press militar con barra",
+          "alternative": "Press militar en máquina",
+          "setsScheme": "10-15×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Mejora tus cargas."
+        },
+        {
+          "exercise": "Elevaciones laterales unilaterales con polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Primero la técnica: el peso debe permitirte hacer entre 10 y 14 repeticiones como máximo. El codo no debe sobrepasar la altura de los hombros."
+        },
+        {
+          "exercise": "Elevaciones frontales con mancuernas",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Primero la técnica: el peso debe permitirte llegar a 16 repeticiones sin balanceo. El codo no debe sobrepasar la altura de los hombros."
+        },
+        {
+          "exercise": "Press francés con barra Z",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "En la primera serie comprueba el peso de la barra sola, sin discos, y sube la carga poco a poco hasta encontrar la adecuada."
+        },
+        {
+          "exercise": "Lagartijas",
+          "setsScheme": "máx×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "Haz tus lagartijas máximas, completas, medias o inclinadas según tu fuerza. Anota cuántas logras en cada serie y busca mejorarlo cada semana."
+        },
+        {
+          "exercise": "Burpees",
+          "setsScheme": "30×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "90 burpees en total, con las adaptaciones que necesites. Descansa solo 1 minuto entre series y sin hacer trampa: el objetivo es elevar las pulsaciones para un cardio HIIT."
+        }
+      ]
+    },
+    {
+      "weekFrom": 5,
+      "weekTo": 6,
+      "dayIndex": 3,
+      "title": "Tren inferior: glúteos y cuádriceps",
+      "exercises": [
+        {
+          "exercise": "Extensión en prensa",
+          "setsScheme": "15×1 @peso de la máquina + 10×3",
+          "restSeconds": 120,
+          "restSecondsMax": 300,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "requiresReview": false,
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones solo con el peso de la máquina; después sube la carga en 3 series y mantente en 10 repeticiones. Reta realmente tu resistencia."
+        },
+        {
+          "exercise": "Sentadilla búlgara en máquina Smith",
+          "setsScheme": "14×3",
+          "restSeconds": 120,
+          "tempo": "TUT2",
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Realiza una pausa de 2 segundos abajo antes de subir."
+        },
+        {
+          "exercise": "Extensión de pierna a una pierna",
+          "setsScheme": "14×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 repeticiones por cada pierna, con control."
+        },
+        {
+          "exercise": "Desplante lateral",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "16 repeticiones con cada pierna, bajando con control."
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 patadas con polea baja, controlando la respiración y la postura."
+        },
+        {
+          "exercise": "Caminata en caminadora",
+          "setsScheme": "20-30min",
+          "notesMd": "Opcional."
+        }
+      ]
+    },
+    {
+      "weekFrom": 5,
+      "weekTo": 6,
+      "dayIndex": 4,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Jalón al pecho en polea alta",
+          "setsScheme": "15×1 @50% + 8-10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones con el 50% de la carga externa, más 3 series de 8 a 10 repeticiones. Intenta mejorar tus cargas manteniéndote siempre entre 8 y 10 repeticiones."
+        },
+        {
+          "exercise": "Remo Gironda unilateral",
+          "setsScheme": "10×3",
+          "restSeconds": 120,
+          "tempo": "TUT2",
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "3 series de 10 repeticiones por lado, retadoras, con una pausa de dos segundos en la contracción concéntrica."
+        },
+        {
+          "exercise": "Remo con barra",
+          "setsScheme": "10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "requiresReview": false,
+          "notesMd": "10 repeticiones, retadoras y siempre con control."
+        },
+        {
+          "exercise": "Curl bayesiano en polea baja",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "requiresReview": false,
+          "notesMd": "3 series de 14 repeticiones con peso bajo para revisar primero la técnica."
+        },
+        {
+          "exercise": "Curl de bíceps concentrado en banco",
+          "setsScheme": "12×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "3 series de 12 repeticiones con peso moderado para revisar primero la técnica."
+        },
+        {
+          "exercise": "Escaladora",
+          "setsScheme": "20min",
+          "notesMd": "Realiza 20 minutos al final."
+        }
+      ]
+    },
+    {
+      "weekFrom": 7,
+      "weekTo": 8,
+      "dayIndex": 1,
+      "title": "Tren inferior: glúteos e isquiotibiales",
+      "exercises": [
+        {
+          "exercise": "Hip thrust",
+          "setsScheme": "15×1 @50% + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones con el 50% de tu carga máxima; después sube la carga en 3 series y mantente en 10 repeticiones."
+        },
+        {
+          "exercise": "Peso muerto a una pierna",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "3 series de peso muerto a una pierna. Trata de mejorar la carga externa."
+        },
+        {
+          "exercise": "Step-up",
+          "setsScheme": "15×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "supersetGroup": "A",
+          "notesMd": "3 superseries: step-up con carga a 15 repeticiones + aducción en plancha lateral (observa el video). Comienza con 40 segundos."
+        },
+        {
+          "exercise": "Aducción en plancha lateral",
+          "setsScheme": "40s×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "supersetGroup": "A",
+          "requiresReview": true
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "notesMd": "Pausa de 1 s arriba para la máxima contracción. Cuida el control del recorrido, sin impulso, y mantén la zona lumbar controlada y sin movimiento."
+        },
+        {
+          "exercise": "Caminata en caminadora",
+          "setsScheme": "20-30min",
+          "notesMd": "Opcional."
+        }
+      ]
+    },
+    {
+      "weekFrom": 7,
+      "weekTo": 8,
+      "dayIndex": 2,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Press militar con barra",
+          "alternative": "Press militar en máquina",
+          "setsScheme": "10-15×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Mejora tus cargas."
+        },
+        {
+          "exercise": "Elevaciones laterales unilaterales con polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Primero la técnica: el peso debe permitirte hacer entre 10 y 14 repeticiones como máximo. El codo no debe sobrepasar la altura de los hombros."
+        },
+        {
+          "exercise": "Elevaciones frontales con mancuernas",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "Primero la técnica: el peso debe permitirte llegar a 16 repeticiones sin balanceo. El codo no debe sobrepasar la altura de los hombros."
+        },
+        {
+          "exercise": "Press francés con barra Z",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "notesMd": "En la primera serie comprueba el peso de la barra sola, sin discos, y sube la carga poco a poco hasta encontrar la adecuada."
+        },
+        {
+          "exercise": "Lagartijas",
+          "setsScheme": "máx×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "Haz tus lagartijas máximas, completas, medias o inclinadas según tu fuerza. Anota cuántas logras en cada serie y busca mejorarlo cada semana."
+        },
+        {
+          "exercise": "Burpees",
+          "setsScheme": "30×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "90 burpees en total, con las adaptaciones que necesites. Descansa solo 1 minuto entre series y sin hacer trampa: el objetivo es elevar las pulsaciones para un cardio HIIT."
+        }
+      ]
+    },
+    {
+      "weekFrom": 7,
+      "weekTo": 8,
+      "dayIndex": 3,
+      "title": "Tren inferior: glúteos y cuádriceps",
+      "exercises": [
+        {
+          "exercise": "Extensión en prensa",
+          "setsScheme": "15×1 @peso de la máquina + 10×3",
+          "restSeconds": 120,
+          "restSecondsMax": 300,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "requiresReview": false,
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones solo con el peso de la máquina; después sube la carga en 3 series y mantente en 10 repeticiones. Reta realmente tu resistencia."
+        },
+        {
+          "exercise": "Sentadilla búlgara en máquina Smith",
+          "setsScheme": "14×3",
+          "restSeconds": 120,
+          "tempo": "TUT2",
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Realiza una pausa de 2 segundos abajo antes de subir."
+        },
+        {
+          "exercise": "Extensión de pierna a una pierna",
+          "setsScheme": "máx×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de llegar al fallo muscular."
+        },
+        {
+          "exercise": "Desplante lateral",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "16 repeticiones con cada pierna, bajando con control."
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 patadas con polea baja, controlando la respiración y la postura."
+        },
+        {
+          "exercise": "Caminata en caminadora",
+          "setsScheme": "20-30min",
+          "notesMd": "Opcional."
+        }
+      ]
+    },
+    {
+      "weekFrom": 7,
+      "weekTo": 8,
+      "dayIndex": 4,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Jalón al pecho en polea alta",
+          "setsScheme": "15×1 @50% + 8-10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "Realiza 4 series: la primera de 15 repeticiones con el 50% de la carga externa, más 3 series de 8 a 10 repeticiones. Intenta mejorar tus cargas manteniéndote siempre entre 8 y 10 repeticiones."
+        },
+        {
+          "exercise": "Remo Gironda unilateral",
+          "setsScheme": "10×3",
+          "restSeconds": 120,
+          "tempo": "TUT2",
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "3 series de 10 repeticiones por lado, retadoras, con una pausa de dos segundos en la contracción concéntrica."
+        },
+        {
+          "exercise": "Remo con barra",
+          "setsScheme": "10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "requiresReview": false,
+          "notesMd": "10 repeticiones, retadoras y siempre con control."
+        },
+        {
+          "exercise": "Curl bayesiano en polea baja",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "requiresReview": false,
+          "notesMd": "Trata de llegar al fallo muscular."
+        },
+        {
+          "exercise": "Curl de bíceps concentrado en banco",
+          "setsScheme": "12×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de llegar al fallo muscular."
+        },
+        {
+          "exercise": "Escaladora",
+          "setsScheme": "20min",
+          "notesMd": "Realiza 20 minutos al final."
+        }
+      ]
+    }
+  ]
+}
