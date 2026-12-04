@@ -1,0 +1,64 @@
+import type { CheckoutOffer, PaymentEvent } from "../domain/checkout";
+import type { PaymentStatus, Storefront, TransferAccount, TransferPayment, TransferRefusal } from "../domain/storefront";
+
+// What the enrollment use cases need from storage (Supabase in production).
+// Reads and writes throw when storage fails.
+export interface EnrollmentRepository {
+  // The offer whether or not it is on sale (check `isActive`); null when it does not exist or
+  // the caller may not see it (a student sees only active offers of published programs).
+  getOffer(offerId: string): Promise<CheckoutOffer | null>;
+  // First block the caller can still buy in the program; null when nothing is left to buy.
+  nextPurchasableBlock(programId: string): Promise<number | null>;
+  // Records a Checkout Session and grants it when paid; safe to repeat for the same session.
+  recordCheckout(checkout: { sessionId: string; userId: string; offerId: string; amountMxn: number; paid: boolean }): Promise<void>;
+  // Offers on sale, her next block and her block status per program (student client).
+  readStorefront(): Promise<Storefront>;
+  // Creates (or returns the one already pending for) her bank transfer of an offer; throws
+  // `TransferRefusedError` when the database refuses it.
+  requestTransfer(offerId: string): Promise<TransferPayment>;
+  // Her own transfer by reference; null when it does not exist or is not hers.
+  getTransfer(userId: string, reference: string): Promise<TransferPayment | null>;
+  // The bank details, only while transfers are enabled and complete; null otherwise.
+  getTransferAccount(): Promise<TransferAccount | null>;
+  // Her card payment of a Checkout session; null until the webhook records it.
+  getCardPayment(userId: string, sessionId: string): Promise<{ status: PaymentStatus } | null>;
+}
+
+export class TransferRefusedError extends Error {
+  constructor(readonly reason: TransferRefusal) {
+    super(`The transfer was refused: ${reason}`);
+    this.name = "TransferRefusedError";
+  }
+}
+
+export type CheckoutSessionRequest = {
+  userId: string;
+  offer: CheckoutOffer;
+  successUrl: string;
+  cancelUrl: string;
+};
+
+export type WebhookParse = { status: "invalid_signature" } | { status: "event"; event: PaymentEvent };
+
+// The payment provider (Stripe, spec §2). Use cases never see its SDK.
+export interface PaymentGateway {
+  // Starts a hosted card checkout; throws when the provider is unavailable.
+  createCheckoutSession(request: CheckoutSessionRequest): Promise<{ url: string }>;
+  // Verifies the provider's signature over the raw body and reads the event.
+  parseWebhook(rawBody: string, signature: string | null): WebhookParse;
+}
+
+// The database refused a checkout for good (invalid or contradictory data): retrying cannot help,
+// so the webhook answers 2xx and staff refund it.
+export class CheckoutRejectedError extends Error {
+  constructor(reason: string, options?: ErrorOptions) {
+    super(`The checkout was refused: ${reason}`, options);
+    this.name = "CheckoutRejectedError";
+  }
+}
+
+// Sends the student the details she needs to make her transfer (S4: "enviarle la informacion por
+// correo"). Throws when the email could not be sent.
+export interface TransferMailer {
+  sendTransferInstructions(instructions: { to: string; reference: string; amountMxn: number; account: TransferAccount }): Promise<void>;
+}

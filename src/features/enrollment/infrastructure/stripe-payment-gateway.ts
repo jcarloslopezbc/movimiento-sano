@@ -1,0 +1,90 @@
+import "server-only";
+
+import Stripe from "stripe";
+
+import { CHECKOUT_CURRENCY, type CompletedCheckout, toCents } from "../domain/checkout";
+import type { PaymentGateway } from "../application/ports";
+
+// PaymentGateway over Stripe Checkout (https://docs.stripe.com/payments/checkout): one-time card
+// payments in MXN. The keys are server-only and never logged.
+
+export type StripeEnv = { secretKey: string; webhookSecret: string | null; appUrl: string | null };
+
+// Null when the server has no secret key: checkout is then unavailable. The webhook secret
+// (from the Stripe dashboard or `stripe listen`) and the public base URL for the return pages
+// are checked where they are used.
+export function readStripeEnv(source: Record<string, string | undefined> = process.env): StripeEnv | null {
+  const secretKey = source.STRIPE_SECRET_KEY?.trim();
+  if (!secretKey) return null;
+  return {
+    secretKey,
+    webhookSecret: source.STRIPE_WEBHOOK_SECRET?.trim() || null,
+    appUrl: source.APP_URL?.trim().replace(/\/+$/, "") || null,
+  };
+}
+
+// Marks the sessions this app creates, so a session of another integration on the same Stripe
+// account is never granted.
+const CHECKOUT_SOURCE = "guia-anual";
+
+function toCompletedCheckout(session: Stripe.Checkout.Session): CompletedCheckout | null {
+  const userId = session.client_reference_id;
+  const offerId = session.metadata?.offer_id;
+  // Both come from the session this app created; without them it is not ours to grant.
+  if (!userId || !offerId || session.metadata?.user_id !== userId || session.metadata?.source !== CHECKOUT_SOURCE) return null;
+  return {
+    sessionId: session.id,
+    userId,
+    offerId,
+    amountCents: session.amount_total ?? -1,
+    quotedCents: /^\d+$/.test(session.metadata?.price_cents ?? "") ? Number(session.metadata?.price_cents) : -1,
+    currency: session.currency ?? "",
+    paid: session.payment_status === "paid",
+  };
+}
+
+export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "webhookSecret">, client?: Stripe): PaymentGateway {
+  const stripe = client ?? new Stripe(env.secretKey);
+
+  return {
+    async createCheckoutSession({ userId, offer, successUrl, cancelUrl }) {
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        // Cards only (L11). Stripe SDK 23 replaced `payment_method_types` with this filter.
+        allowed_payment_method_types: ["card"],
+        client_reference_id: userId,
+        metadata: { source: CHECKOUT_SOURCE, user_id: userId, offer_id: offer.id, price_cents: String(toCents(offer.priceMxn)) },
+        line_items: [
+          {
+            quantity: 1,
+            price_data: { currency: CHECKOUT_CURRENCY, unit_amount: toCents(offer.priceMxn), product_data: { name: offer.title } },
+          },
+        ],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      if (!session.url) throw new Error("Stripe returned a Checkout Session without a URL");
+      return { url: session.url };
+    },
+
+    parseWebhook(rawBody, signature) {
+      if (!env.webhookSecret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
+      if (!signature) return { status: "invalid_signature" };
+
+      let event: Stripe.Event;
+      try {
+        event = Stripe.webhooks.constructEvent(rawBody, signature, env.webhookSecret);
+      } catch {
+        return { status: "invalid_signature" };
+      }
+
+      if (event.type !== "checkout.session.completed") return { status: "event", event: { type: "ignored" } };
+      const checkout = toCompletedCheckout(event.data.object);
+      if (!checkout) {
+        console.error(`Stripe session ${event.data.object.id} has no buyer or offer metadata; nothing granted`);
+        return { status: "event", event: { type: "ignored" } };
+      }
+      return { status: "event", event: { type: "checkout_completed", checkout } };
+    },
+  };
+}
