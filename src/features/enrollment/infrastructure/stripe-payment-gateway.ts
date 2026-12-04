@@ -37,6 +37,7 @@ function toCompletedCheckout(session: Stripe.Checkout.Session): CompletedCheckou
     userId,
     offerId,
     amountCents: session.amount_total ?? -1,
+    quotedCents: /^\d+$/.test(session.metadata?.price_cents ?? "") ? Number(session.metadata?.price_cents) : -1,
     currency: session.currency ?? "",
     paid: session.payment_status === "paid",
   };
@@ -52,7 +53,7 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
         // Cards only (L11). Stripe SDK 23 replaced `payment_method_types` with this filter.
         allowed_payment_method_types: ["card"],
         client_reference_id: userId,
-        metadata: { source: CHECKOUT_SOURCE, user_id: userId, offer_id: offer.id },
+        metadata: { source: CHECKOUT_SOURCE, user_id: userId, offer_id: offer.id, price_cents: String(toCents(offer.priceMxn)) },
         line_items: [
           {
             quantity: 1,

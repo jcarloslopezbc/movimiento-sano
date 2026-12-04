@@ -1,10 +1,10 @@
-import { paidTheOfferPrice, toCents } from "../domain/checkout";
+import { paidTheQuotedPrice } from "../domain/checkout";
 import { CheckoutRejectedError, type EnrollmentRepository, type PaymentGateway } from "./ports";
 
 export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch" | "rejected";
 
 // Handles one provider webhook (S3). Verifies the signature, and grants only a paid session whose
-// amount is the offer's price (R1-001). Storage failures throw so the caller answers 5xx and the
+// amount is the price quoted when the session was created (R1-001). Storage failures throw so the caller answers 5xx and the
 // provider retries; replays are safe because the database is idempotent per session id.
 export async function receivePaymentEvent(
   deps: { repository: EnrollmentRepository; gateway: PaymentGateway },
@@ -23,9 +23,9 @@ export async function receivePaymentEvent(
     console.error(`Stripe session ${checkout.sessionId} paid for an unknown offer ${checkout.offerId}; nothing granted, refund it`);
     return "unknown_offer";
   }
-  if (!paidTheOfferPrice(checkout, offer)) {
+  if (!paidTheQuotedPrice(checkout)) {
     console.error(
-      `Stripe session ${checkout.sessionId} paid ${checkout.amountCents} ${checkout.currency}, offer ${offer.id} costs ${toCents(offer.priceMxn)} mxn; nothing granted, refund it`,
+      `Stripe session ${checkout.sessionId} paid ${checkout.amountCents} ${checkout.currency}, quoted ${checkout.quotedCents} mxn; nothing granted, refund it`,
     );
     return "amount_mismatch";
   }
@@ -35,7 +35,7 @@ export async function receivePaymentEvent(
       sessionId: checkout.sessionId,
       userId: checkout.userId,
       offerId: offer.id,
-      amountMxn: offer.priceMxn,
+      amountMxn: checkout.amountCents / 100,
       paid: true,
     });
   } catch (error) {

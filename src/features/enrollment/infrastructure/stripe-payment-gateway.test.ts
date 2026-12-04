@@ -19,7 +19,7 @@ describe("createCheckoutSession", () => {
       mode: "payment",
       allowed_payment_method_types: ["card"],
       client_reference_id: "user-1",
-      metadata: { source: "guia-anual", user_id: "user-1", offer_id: OFFER.id },
+      metadata: { source: "guia-anual", user_id: "user-1", offer_id: OFFER.id, price_cents: "199990" },
       line_items: [{ quantity: 1, price_data: { currency: "mxn", unit_amount: 199990, product_data: { name: OFFER.title } } }],
       success_url: "https://app.example/ok",
       cancel_url: "https://app.example/no",

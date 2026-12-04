@@ -38,14 +38,16 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
 
     async recordCheckout({ sessionId, userId, offerId, amountMxn, paid }) {
       const { error } = await supabase.rpc("record_checkout", { session: sessionId, buyer: userId, offer: offerId, amount: amountMxn, paid });
-      if (error && isPermanent(error.code)) throw new CheckoutRejectedError(`${error.code} ${error.message}`, { cause: error });
+      if (error && isPermanentRefusal(error.code)) throw new CheckoutRejectedError(`${error.code} ${error.message}`, { cause: error });
       if (error) throw new Error(`Could not record the checkout: ${error.message}`, { cause: error });
     },
   };
 }
 
 // Data errors (class 22), constraint violations (class 23) and an unknown offer (P0002) fail the
-// same way on every retry.
-function isPermanent(code: string | undefined): boolean {
-  return code !== undefined && (code.startsWith("22") || code.startsWith("23") || code === "P0002");
+// same way on every retry. A unique violation (23505) is the exception: two deliveries of the same
+// session racing; the retry finds the recorded payment.
+export function isPermanentRefusal(code: string | undefined): boolean {
+  if (code === undefined || code === "23505") return false;
+  return code.startsWith("22") || code.startsWith("23") || code === "P0002";
 }

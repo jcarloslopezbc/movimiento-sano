@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { type CheckoutOffer, type CompletedCheckout, paidTheOfferPrice, toCents } from "./checkout";
+import { type CompletedCheckout, paidTheQuotedPrice, toCents } from "./checkout";
 
-const offer: CheckoutOffer = { id: "o1", programId: "p1", title: "Year", priceMxn: 1999.9, accessMonths: 12, isActive: true };
-const checkout: CompletedCheckout = { sessionId: "cs_1", userId: "u1", offerId: "o1", amountCents: 199990, currency: "mxn", paid: true };
+const checkout: CompletedCheckout = { sessionId: "cs_1", userId: "u1", offerId: "o1", amountCents: 199990, quotedCents: 199990, currency: "mxn", paid: true };
 
 describe("toCents", () => {
   it("converts a price with centavos exactly", () => {
@@ -13,13 +12,14 @@ describe("toCents", () => {
   });
 });
 
-describe("paidTheOfferPrice", () => {
-  it("accepts the offer price in MXN", () => {
-    expect(paidTheOfferPrice(checkout, offer)).toBe(true);
+describe("paidTheQuotedPrice", () => {
+  it("accepts the price the session was created with, in MXN", () => {
+    expect(paidTheQuotedPrice(checkout)).toBe(true);
   });
 
-  it("refuses another amount or another currency", () => {
-    expect(paidTheOfferPrice({ ...checkout, amountCents: 100 }, offer)).toBe(false);
-    expect(paidTheOfferPrice({ ...checkout, currency: "usd" }, offer)).toBe(false);
+  it("refuses another amount, another currency or no quoted price", () => {
+    expect(paidTheQuotedPrice({ ...checkout, amountCents: 100 })).toBe(false);
+    expect(paidTheQuotedPrice({ ...checkout, currency: "usd" })).toBe(false);
+    expect(paidTheQuotedPrice({ ...checkout, quotedCents: -1 })).toBe(false);
   });
 });

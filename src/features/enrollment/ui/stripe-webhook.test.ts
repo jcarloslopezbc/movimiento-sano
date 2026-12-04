@@ -16,7 +16,7 @@ function session(overrides: Record<string, unknown> = {}) {
     id: "cs_test_1",
     object: "checkout.session",
     client_reference_id: "user-1",
-    metadata: { source: "guia-anual", user_id: "user-1", offer_id: OFFER.id },
+    metadata: { source: "guia-anual", user_id: "user-1", offer_id: OFFER.id, price_cents: "199990" },
     amount_total: 199990,
     currency: "mxn",
     payment_status: "paid",
@@ -54,6 +54,20 @@ describe("handleStripeWebhook", () => {
     expect(repository.recordCheckout).toHaveBeenCalledWith({ sessionId: "cs_test_1", userId: "user-1", offerId: OFFER.id, amountMxn: 1999.9, paid: true });
   });
 
+  it("grants a session paid at the price it was created with, even if the offer price changed since", async () => {
+    const repository = fakeEnrollmentRepository({ getOffer: vi.fn(async () => ({ ...OFFER, priceMxn: 2499 })) });
+    const response = await run(signed(event("checkout.session.completed", session())), repository);
+    expect(response.status).toBe(200);
+    expect(repository.recordCheckout).toHaveBeenCalledWith({ sessionId: "cs_test_1", userId: "user-1", offerId: OFFER.id, amountMxn: 1999.9, paid: true });
+  });
+
+  it("does not grant a paid session of an offer that no longer exists, and answers 200", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository({ getOffer: vi.fn(async () => null) });
+    expect((await run(signed(event("checkout.session.completed", session())), repository)).status).toBe(200);
+    expect(repository.recordCheckout).not.toHaveBeenCalled();
+  });
+
   it("does not grant a completed session that is not paid", async () => {
     const repository = fakeEnrollmentRepository();
     const response = await run(signed(event("checkout.session.completed", session({ payment_status: "unpaid" }))), repository);
@@ -61,7 +75,7 @@ describe("handleStripeWebhook", () => {
     expect(repository.recordCheckout).not.toHaveBeenCalled();
   });
 
-  it("does not grant when the paid amount or currency differs from the offer price, and still answers 200", async () => {
+  it("does not grant when the paid amount or currency differs from the quoted price, and still answers 200", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const repository = fakeEnrollmentRepository();
     for (const override of [{ amount_total: 100 }, { currency: "usd" }]) {
@@ -84,7 +98,7 @@ describe("handleStripeWebhook", () => {
     const repository = fakeEnrollmentRepository();
     const foreign = session({ metadata: { user_id: "user-1", offer_id: OFFER.id } });
     expect((await run(signed(event("checkout.session.completed", foreign)), repository)).status).toBe(200);
-    const otherBuyer = session({ metadata: { source: "guia-anual", user_id: "user-2", offer_id: OFFER.id } });
+    const otherBuyer = session({ metadata: { source: "guia-anual", user_id: "user-2", offer_id: OFFER.id, price_cents: "199990" } });
     expect((await run(signed(event("checkout.session.completed", otherBuyer)), repository)).status).toBe(200);
     expect(repository.recordCheckout).not.toHaveBeenCalled();
   });
