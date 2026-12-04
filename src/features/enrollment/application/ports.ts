@@ -1,4 +1,5 @@
 import type { CheckoutOffer, PaymentEvent } from "../domain/checkout";
+import type { PaymentStatus, Storefront, TransferAccount, TransferPayment, TransferRefusal } from "../domain/storefront";
 
 // What the enrollment use cases need from storage (Supabase in production).
 // Reads and writes throw when storage fails.
@@ -10,6 +11,24 @@ export interface EnrollmentRepository {
   nextPurchasableBlock(programId: string): Promise<number | null>;
   // Records a Checkout Session and grants it when paid; safe to repeat for the same session.
   recordCheckout(checkout: { sessionId: string; userId: string; offerId: string; amountMxn: number; paid: boolean }): Promise<void>;
+  // Offers on sale, her next block and her block status per program (student client).
+  readStorefront(): Promise<Storefront>;
+  // Creates (or returns the one already pending for) her bank transfer of an offer; throws
+  // `TransferRefusedError` when the database refuses it.
+  requestTransfer(offerId: string): Promise<TransferPayment>;
+  // Her own transfer by reference; null when it does not exist or is not hers.
+  getTransfer(userId: string, reference: string): Promise<TransferPayment | null>;
+  // The bank details, only while transfers are enabled and complete; null otherwise.
+  getTransferAccount(): Promise<TransferAccount | null>;
+  // Her card payment of a Checkout session; null until the webhook records it.
+  getCardPayment(userId: string, sessionId: string): Promise<{ status: PaymentStatus } | null>;
+}
+
+export class TransferRefusedError extends Error {
+  constructor(readonly reason: TransferRefusal) {
+    super(`The transfer was refused: ${reason}`);
+    this.name = "TransferRefusedError";
+  }
 }
 
 export type CheckoutSessionRequest = {
