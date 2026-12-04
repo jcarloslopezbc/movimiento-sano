@@ -11,6 +11,7 @@ import { Input } from "@/shared/ui/primitives/input";
 import { type PlannedSet, planSets } from "../domain/plan-sets";
 import type { LoggedSet, SetValues } from "../domain/workout";
 import { setKey } from "./session-layout";
+import { useStartRest } from "./rest-timer";
 import { useMarkSet } from "./session-progress";
 import { finishSessionAction, saveSetAction } from "./workout-actions";
 
@@ -28,7 +29,16 @@ function parse(raw: string): number | null {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-type Props = { dayId: string; sessionClientId: string; dayExerciseId: string; scheme: readonly SetGroup[]; logged: LoggedSet[]; prefill: SetValues | null };
+type Props = {
+  dayId: string;
+  sessionClientId: string;
+  dayExerciseId: string;
+  scheme: readonly SetGroup[];
+  logged: LoggedSet[];
+  prefill: SetValues | null;
+  // Rest after each set of this exercise (in a superset, the rest after this row); null: no timer.
+  restSeconds: number | null;
+};
 
 // Serie | Meta | kg | Reps or seconds | RPE | save: every input and the save button are 44px tall.
 const GRID = "grid grid-cols-[2rem_3rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2.75rem] items-center gap-1";
@@ -39,7 +49,7 @@ function amountHeader(rows: readonly PlannedSet[]): string {
   return "Cant.";
 }
 
-export function SetRows({ dayId, sessionClientId, dayExerciseId, scheme, logged, prefill }: Props) {
+export function SetRows({ dayId, sessionClientId, dayExerciseId, scheme, logged, prefill, restSeconds }: Props) {
   const rows = planSets(scheme);
   if (rows.length === 0) return null;
   return (
@@ -61,13 +71,14 @@ export function SetRows({ dayId, sessionClientId, dayExerciseId, scheme, logged,
           dayExerciseId={dayExerciseId}
           logged={logged.find((set) => set.setIndex === row.setIndex) ?? null}
           prefill={prefill}
+          restSeconds={restSeconds}
         />
       ))}
     </div>
   );
 }
 
-function SetRow({ row, dayId, sessionClientId, dayExerciseId, logged, prefill }: { row: PlannedSet; dayId: string; sessionClientId: string; dayExerciseId: string; logged: LoggedSet | null; prefill: SetValues | null }) {
+function SetRow({ row, dayId, sessionClientId, dayExerciseId, logged, prefill, restSeconds }: Omit<Props, "scheme" | "logged"> & { row: PlannedSet; logged: LoggedSet | null }) {
   const timed = row.unit !== "reps";
   const source = logged ?? prefill;
   const [weight, setWeight] = useState(row.unit === "minutes" ? "" : text(source?.weightKg));
@@ -79,6 +90,7 @@ function SetRow({ row, dayId, sessionClientId, dayExerciseId, logged, prefill }:
   // Stable per row: a re-save of the same set updates the same row (and a retry never duplicates).
   const clientId = useRef<string | null>(logged?.clientId ?? null);
   const markSet = useMarkSet();
+  const startRest = useStartRest();
   const key = setKey(dayExerciseId, row.setIndex);
 
   function edit(update: (value: string) => void) {
@@ -109,6 +121,7 @@ function SetRow({ row, dayId, sessionClientId, dayExerciseId, logged, prefill }:
         setSaved(true);
         markSet(key, true);
         setMessage(null);
+        if (restSeconds) startRest(restSeconds);
       } else {
         setMessage(outcome.message);
       }

@@ -76,6 +76,21 @@ test("a student sees today's day of her routine, its video and its exercises, an
   await expect(page.getByTitle("Sentadilla demo")).toHaveCount(0);
   await expect(exercises.nth(1).getByText("Ver demostración")).toHaveCount(0);
 
+  // Tempo cue and rest timer (odd/tasks/e5-workout-session.md S4).
+  await expect(exercises.nth(0)).toContainText("Baja en 3 s · Pausa 1 s abajo · Sube en 2 s · Sin pausa arriba");
+  const timer = page.getByRole("timer", { name: "Descanso restante" });
+  await expect(timer).toHaveCount(0);
+  const firstSet = exercises.nth(0).getByRole("group", { name: "Serie 1" });
+  await firstSet.getByLabel("Peso (kg)").fill("20");
+  await firstSet.getByLabel("Repeticiones").fill("12");
+  await firstSet.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(firstSet.getByText("Guardada")).toBeVisible();
+  await expect(timer).toHaveText(/^(01:00|00:5\d)$/);
+  await page.getByRole("button", { name: "Agregar 15 segundos" }).click();
+  await expect(timer).toHaveText(/^01:(1[0-5]|0\d)$/);
+  await page.getByRole("button", { name: "Saltar" }).click();
+  await expect(timer).toHaveCount(0);
+
   const days = page.getByRole("navigation", { name: "Días de la semana" });
   await expect(days.getByRole("link", { name: "Día 1 · hoy" })).toHaveAttribute("aria-current", "page");
   await days.getByRole("link", { name: "Día 2" }).click();
