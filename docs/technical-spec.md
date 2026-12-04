@@ -212,8 +212,8 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 
 | Table | Key columns |
 | --- | --- |
-| `workout_sessions` | `user_id`, `enrollment_id`, `block_position`, `week`, `day_index`, `started_at`, `completed_at`, `client_id uuid unique` (offline idempotency) |
-| `set_logs` | `session_id`, `day_exercise_id`, `set_index`, `weight_kg numeric`, `reps int`, `duration_s int`, `rpe numeric`, `client_id uuid unique` |
+| `workout_sessions` | `user_id`, `enrollment_id`, `workout_day_id`, `block_position` (1-12), `week` (week in the block, 1-4), `day_index` (taken from the routine day by a trigger), `started_at`, `completed_at` (null while open; finishing marks the day completed), `client_id uuid unique` (offline idempotency); one open session per enrollment, day, block and week (`odd/tasks/e5-workout-session.md`) |
+| `set_logs` | `session_id`, `day_exercise_id`, `set_index` (>= 1; unique per session and exercise), `weight_kg numeric(6,2)`, `reps int`, `duration_s int`, `rpe numeric(3,1)` (1-10), `client_id uuid unique`, `logged_at` (stamped by the database on every write) |
 | `check_ins` | `user_id`, `enrollment_id`, `scope` (`week`, `month`), `block_position`, `week`, `fatigue` (1–10), `progressed bool`, `pain bool`, `pain_zones text[]`, `notes` |
 | `alerts` | `user_id`, `kind` (`pain_reported`, `high_fatigue_streak`, `inactive`), `payload jsonb`, `status` (`open`, `acknowledged`, `resolved`), `resolved_by` |
 | `technique_reviews` (Phase 2) | `user_id`, `day_exercise_id`, `bunny_video_id`, `status`, `coach_feedback_md`, `coach_audio_path` |
@@ -221,7 +221,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 ### 4.4 Row Level Security
 
 - Content tables: `select` for users with an active enrollment in the program; drip enforced by a `block_unlocked(user_id, block_id)` SQL function (see §5). Write access only for `coach` and `admin`.
-- Log tables: students `select/insert/update` where `user_id = auth.uid()`; coach `select` all.
+- Log tables (`workout_sessions`, `set_logs`, `supabase/migrations/*_workout_logs.sql`): students `select/insert/update` their own rows (sets through their own session), never delete; staff `select` all. A student opens a session only for her own enrollment and a day she has unlocked (`workout_day_unlocked`), and a set only for an exercise of its session's day. Owner, enrollment, day, client id, session, exercise and set number never change (triggers); writes are upserts on `client_id`, and an upsert on another user's client id is refused by RLS. Tests: `supabase/tests/workout-logs.test.sql`.
 - `payments`: students read their own (transfer page, card result); staff read all; students and staff write only through SQL functions (`request_transfer`, `confirm_transfer`, `reject_transfer`); the webhook writes with the service role (`record_checkout`). `payment_settings`: every signed-in user reads it, staff update it; the app shows the bank details only while transfers are enabled. `alerts`: coach/admin only.
 - `onboarding_answers`: a student inserts her own row once and reads it; staff read all; no update or delete through the API; the acceptance stamps are set by the database (`odd/tasks/e4-onboarding.md`).
 - RLS tests are mandatory in CI (pgTAP or Supabase test helpers).
@@ -258,7 +258,7 @@ Resolves: enrollment → current block/week → `block_templates` → `workout_d
 ### 5.5 Signed video embeds
 
 - Enable Embed View Token Authentication on the Bunny Stream library.
-- Server-side signer: `token = sha256_hex(securityKey + videoGuid + expiresUnix)`; embed URL `https://iframe.mediadelivery.net/embed/{libraryId}/{videoGuid}?token={token}&expires={expires}`. Verify the exact formula against current Bunny docs before implementing.
+- Server-side signer: `token = sha256_hex(securityKey + videoGuid + expiresUnix)`; embed URL `https://player.mediadelivery.net/embed/{libraryId}/{videoGuid}?token={token}&expires={expires}` (verified 2026-12-04 against https://bunny.net/docs/stream-embed-token-authentication; implemented in `src/features/workout-session/infrastructure/bunny-embed.ts`, key `BUNNY_STREAM_EMBED_TOKEN_KEY`, unsigned while unset).
 - TTL ~4 h. Signed only after the RLS-checked content query succeeds. Security key never reaches the client.
 - Also enable allowed-referrer restriction to the app domain.
 - YouTube/Loom demos: migrate to Bunny during content load (they are public today).
