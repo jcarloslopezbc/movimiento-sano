@@ -124,7 +124,7 @@ select is((select count(*)::int from public.blocks), 2, 'a student on day 30 see
 select ok(not public.block_unlocked('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000b003'), 'block 3 is locked on day 30');
 select ok(public.block_unlocked('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000b002'), 'block 2 is unlocked on day 30');
 select is((select count(*)::int from public.weeks), 1, 'weeks of locked blocks are hidden');
-select is((select count(*)::int from public.workout_templates), 2, 'routines of the enrolled program are visible');
+select results_eq($$select title from public.workout_templates order by title$$, $$values ('Gym A')$$, 'only routines that an unlocked block uses are visible (Gym B is on locked block 3)');
 select set_eq(
   'select id from public.workout_days',
   $$values ('00000000-0000-0000-0000-00000000d001'::uuid), ('00000000-0000-0000-0000-00000000d002'::uuid)$$,

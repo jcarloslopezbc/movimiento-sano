@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 
-import type { Block, Program, ProgramOutline, Week } from "@/features/program/domain/program";
+import { type Block, DEFAULT_MONTHS_PER_PERIOD, type Program, type ProgramOutline, type Week } from "@/features/program/domain/program";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { CheckboxField, FormMessage, MarkdownField, SelectField, TextField } from "./fields";
@@ -40,6 +40,14 @@ export function ProgramForm({ program }: { program?: Program }) {
         defaultValue={program?.durationWeeks}
         inputMode="numeric"
         required
+      />
+      <TextField
+        name="monthsPerPeriod"
+        label="Meses por periodo"
+        state={state}
+        defaultValue={program?.monthsPerPeriod ?? DEFAULT_MONTHS_PER_PERIOD}
+        inputMode="numeric"
+        hint="Cuántos meses (bloques) forman un periodo de venta: 2 = bimestre. Lo ya vendido no cambia."
       />
       <CheckboxField name="isPublished" label="Publicado (visible para las alumnas inscritas)" state={state} defaultValue={program?.isPublished ? "on" : ""} />
       <FormMessage state={state} />

@@ -7,8 +7,10 @@ import { Suspense } from "react";
 import { ENVIRONMENT_LABELS, LEVEL_LABELS } from "@/features/coach-admin/ui/labels";
 import { BlockForm, BlockList, DeleteProgramButton, ProgramForm } from "@/features/coach-admin/ui/program-forms";
 import { TemplateForm } from "@/features/coach-admin/ui/routine-forms";
+import { OfferForm, OfferList } from "@/features/coach-admin/ui/sale-forms";
 import { isUuid, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
 import { BLOCKS_PER_PROGRAM } from "@/features/program/domain/program";
+import { periodCount } from "@/features/program/domain/sale";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = { title: "Equipo" };
@@ -20,7 +22,7 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
   const { programId } = await params;
   const program = isUuid(programId) ? await repository.getProgramOutline(programId) : null;
   if (!program) notFound();
-  const templates = await repository.listTemplates(program.id);
+  const [templates, offers] = await Promise.all([repository.listTemplates(program.id), repository.listOffers(program.id)]);
   const usedPositions = new Set(program.blocks.map((block) => block.position));
   const nextPosition = Array.from({ length: BLOCKS_PER_PROGRAM }, (_, index) => index + 1).find(
     (position) => !usedPositions.has(position),
@@ -34,6 +36,23 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
           <DeleteProgramButton programId={program.id} title={program.title} />
         </CardContent>
       </Card>
+      <section className="flex flex-col gap-3" aria-labelledby="venta">
+        <h2 id="venta" className="text-xl">
+          Venta
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {program.monthsPerPeriod} {program.monthsPerPeriod === 1 ? "mes" : "meses"} por periodo: {periodCount(program.monthsPerPeriod)} periodos en el año.
+          Las compras van en orden, desde el periodo 1.
+        </p>
+        <OfferList programId={program.id} monthsPerPeriod={program.monthsPerPeriod} offers={offers} />
+        <Card>
+          <CardContent className="flex flex-col gap-4">
+            <h3 className="text-lg">Nueva oferta</h3>
+            {/* Keyed by the offer count so the form starts empty again after an offer is added. */}
+            <OfferForm key={offers.length} programId={program.id} monthsPerPeriod={program.monthsPerPeriod} />
+          </CardContent>
+        </Card>
+      </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-xl">Bloques</h2>
         <BlockList programId={program.id} blocks={program.blocks} />
