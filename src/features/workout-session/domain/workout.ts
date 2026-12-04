@@ -1,0 +1,42 @@
+import type { DayExercise } from "@/features/program/domain/day-exercise";
+
+import type { EnrollmentClock } from "./today";
+
+// What the Today screen shows (odd/tasks/e5-workout-session.md S1, S2, S6).
+
+export type Video = { provider: "bunny" | "youtube" | "loom"; providerId: string; libraryId: string | null; title: string };
+
+export type ActiveEnrollment = EnrollmentClock & { id: string; programId: string; programTitle: string };
+export type Profile = { environment: "gym" | "home"; level: "basic" | "intermediate" | "advanced" };
+export type Routine = { templateId: string; title: string; weekOffset: number };
+export type DaySummary = { id: string; dayIndex: number; title: string; video: Video | null };
+export type TodayExercise = DayExercise & { demoVideo: Video | null };
+
+// One set as she logged it (odd/tasks/e5-workout-session.md S3): weight, reps or seconds, optional RPE.
+export type SetValues = { weightKg: number | null; reps: number | null; durationS: number | null; rpe: number | null };
+export type LoggedSet = SetValues & { clientId: string; dayExerciseId: string; setIndex: number };
+export type OpenSession = { id: string; clientId: string };
+// The exercise with the sets she already logged in the day's open session, and her latest values
+// for the same exercise in any other session (prefill).
+export type LoggedExercise = TodayExercise & { loggedSets: LoggedSet[]; prefill: SetValues | null };
+
+export type Today =
+  | { status: "no_enrollment" }
+  | { status: "not_started"; programTitle: string; startsOn: string }
+  | { status: "no_onboarding" }
+  | { status: "no_routine"; programTitle: string; blockPosition: number; blockTitle: string | null }
+  | {
+      status: "ready";
+      programTitle: string;
+      blockPosition: number;
+      blockTitle: string;
+      weekInBlock: number;
+      routineTitle: string;
+      days: DaySummary[];
+      // The last day once every day of the routine week is completed.
+      nextDayIndex: number;
+      completedDays: number[];
+      day: DaySummary;
+      session: OpenSession | null;
+      exercises: LoggedExercise[];
+    };

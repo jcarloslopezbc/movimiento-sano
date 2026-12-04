@@ -1,0 +1,55 @@
+// Where a student is in her program today (odd/tasks/e5-workout-session.md S2, spec §5.2-§5.3).
+// Mirrors the database's drip (`enrollment_current_block` and `block_unlocked`): 28-day blocks
+// counted from her first block bought, shifted by the coach's `unlock_offset`, never past her last
+// block bought nor block 12. The week inside the block comes from the days since the start.
+
+export type EnrollmentClock = {
+  startsOn: string; // YYYY-MM-DD
+  unlockOffset: number;
+  blockFrom: number | null; // null with blockTo null = the whole program
+  blockTo: number | null;
+};
+
+export type Position = { blockPosition: number; weekInBlock: number };
+
+const DAYS_PER_BLOCK = 28;
+const DAYS_PER_WEEK = 7;
+const WEEKS_PER_BLOCK = 4;
+const LAST_BLOCK = 12;
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+// `today` is the date in Mexico City (the database's `access_today()`), YYYY-MM-DD.
+export function currentPosition(enrollment: EnrollmentClock, today: string): Position | null {
+  const days = daysBetween(enrollment.startsOn, today);
+  if (days < 0) return null;
+  const rawDrip = Math.floor(days / DAYS_PER_BLOCK) + 1 + enrollment.unlockOffset;
+  const drip = Math.min(Math.max(rawDrip, 0), LAST_BLOCK);
+  if (drip === 0) return null;
+  const first = enrollment.blockFrom ?? 1;
+  const last = Math.min(enrollment.blockTo ?? LAST_BLOCK, LAST_BLOCK);
+  const reached = first + drip - 1;
+  if (reached > last || rawDrip > drip) {
+    return { blockPosition: Math.min(reached, last), weekInBlock: WEEKS_PER_BLOCK };
+  }
+  return { blockPosition: reached, weekInBlock: Math.floor((days % DAYS_PER_BLOCK) / DAYS_PER_WEEK) + 1 };
+}
+
+// Week of the routine the block uses: block weeks 1-4 are routine weeks offset+1..offset+4.
+export function routineWeek(weekOffset: number, weekInBlock: number): number {
+  return weekOffset + weekInBlock;
+}
+
+// The first day of the week she has not completed yet; the last day once all are done.
+export function nextDayIndex(dayIndexes: number[], completed: number[]): number | null {
+  const ordered = [...dayIndexes].sort((a, b) => a - b);
+  if (ordered.length === 0) return null;
+  return ordered.find((index) => !completed.includes(index)) ?? ordered[ordered.length - 1]!;
+}
+
+// Today's date in Mexico City, like the database's `access_today()`.
+export function accessToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}

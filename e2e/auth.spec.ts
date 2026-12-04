@@ -527,7 +527,7 @@ test("a new account is a student and cannot open the admin area", async ({ page 
   await page.goto("/admin");
 
   await expect(page).toHaveURL("/app");
-  await expect(page.getByRole("heading", { level: 1, name: "Tu Guía Anual" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Aún no tienes un programa" })).toBeVisible();
 
   // The staff panel is never sent to a student, not even before the redirect.
   const body = await (await page.request.get("/admin", { maxRedirects: 0 })).text();
