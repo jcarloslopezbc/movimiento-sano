@@ -6,7 +6,7 @@ import type { Block } from "@/features/program/domain/program";
 import { type BlockMapping, type WorkoutDay, type WorkoutTemplate, weeksOfBlock } from "@/features/program/domain/routine";
 import { Button } from "@/shared/ui/primitives/button";
 
-import { FormMessage, SelectField, TextField } from "./fields";
+import { FormMessage, MarkdownField, SelectField, TextField } from "./fields";
 import { IDLE } from "./form-state";
 import { ENVIRONMENT_LABELS, LEVEL_LABELS, options } from "./labels";
 import { DeleteButton } from "./program-forms";
@@ -38,6 +38,13 @@ export function TemplateForm({ programId, template }: { programId: string; templ
         inputMode="numeric"
         hint="Una rutina de 8 semanas cubre 2 bloques."
         required
+      />
+      <MarkdownField
+        name="progressionMd"
+        label="Progresión"
+        state={state}
+        defaultValue={template?.progressionMd}
+        hint="Cómo avanza la rutina por semanas (por ejemplo: Semanas 1-2: técnica, RPE 7-8)."
       />
       <FormMessage state={state} />
       <Button type="submit" disabled={pending} className="self-start">

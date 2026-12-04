@@ -12,11 +12,14 @@ import { isUuid, PROGRAMS_PATH, staffContentRepository } from "./staff-content";
 
 const FIELDS = [
   "exerciseId",
+  "alternativeExerciseId",
   "setsScheme",
   "restSeconds",
+  "restSecondsMax",
   "tempo",
   "intensityType",
   "intensityValue",
+  "intensityValueMax",
   "goalTag",
   "supersetGroup",
   "requiresReview",

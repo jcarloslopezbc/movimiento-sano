@@ -15,6 +15,7 @@ import {
   text,
   type Validated,
 } from "./validation";
+import { weeksOfBlock } from "./routine";
 
 export const INTENSITY_TYPES = ["rpe", "rir", "pct_rm"] as const;
 export type IntensityType = (typeof INTENSITY_TYPES)[number];
@@ -22,17 +23,23 @@ export type IntensityType = (typeof INTENSITY_TYPES)[number];
 export const GOAL_TAGS = ["strength", "hypertrophy"] as const;
 export type GoalTag = (typeof GOAL_TAGS)[number];
 
-// One group of sets: `count` sets of `reps` repetitions, with an optional load hint ("50%").
-// Stored in `sets_scheme` as `{ reps, count, load_hint? }` (spec §4.1).
-export type SetGroup = { reps: number; count: number; loadHint?: string };
+// One group of sets: `count` sets of a target, with an optional load hint ("50%"). The target is a
+// number of reps, a rep range (`amountMax`), max reps ("max"), seconds or minutes (spec §1.2, §4.1;
+// odd/tasks/e2-routine-standard.md S1).
+export const SET_UNITS = ["reps", "seconds", "minutes"] as const;
+export type SetUnit = (typeof SET_UNITS)[number];
+export type SetGroup = { count: number; unit: SetUnit; amount: number | "max"; amountMax?: number; loadHint?: string };
 
 export type DayExerciseInput = {
   exerciseId: string;
+  alternativeExerciseId: string | null;
   setsScheme: SetGroup[];
   restSeconds: number | null;
+  restSecondsMax: number | null;
   tempo: string | null;
   intensityType: IntensityType | null;
   intensityValue: number | null;
+  intensityValueMax: number | null;
   goalTag: GoalTag | null;
   supersetGroup: string | null;
   requiresReview: boolean;
@@ -40,35 +47,73 @@ export type DayExerciseInput = {
 };
 
 // `position` orders the exercises of one day (1 first).
-export type DayExercise = DayExerciseInput & { id: string; dayId: string; position: number; exerciseName: string };
+export type DayExercise = DayExerciseInput & {
+  id: string;
+  dayId: string;
+  position: number;
+  exerciseName: string;
+  alternativeExerciseName: string | null;
+};
 
-const MAX_REPS = 999;
 const MAX_SETS = 99;
 const MAX_REST_SECONDS = 3600;
+const MAX_AMOUNT: Record<SetUnit, number> = { reps: 999, seconds: 3600, minutes: 600 };
+const UNIT_SUFFIX: Record<SetUnit, string> = { reps: "", seconds: "s", minutes: "min" };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// "15", "15×1", "10 x 3", each optionally followed by "@ load hint".
-const SET_GROUP_PATTERN = /^(\d+)\s*(?:[×xX*]\s*(\d+))?\s*(?:@\s*(\S.*))?$/;
+// "15", "10-15×4", "máx×3", "MÁXIMAS", "20s", "30seg×3", "20-30min", each optionally followed by "@ load hint".
+const SET_GROUP_PATTERN =
+  /^(?:(\d+)(?:\s*-\s*(\d+))?|(m[aá]x(?:imas?)?))\s*(s|seg|min)?\s*(?:[×xX*]\s*(\d+))?\s*(?:@\s*(\S.*))?$/i;
 
-// The guide's notation (spec §1.2): groups joined by "+", each "reps×sets" (sets default 1) with
-// an optional load hint after "@". Empty means no sets (cardio finishers live in the notes).
+function unitOf(suffix: string | undefined): SetUnit {
+  if (!suffix) return "reps";
+  return suffix.toLowerCase() === "min" ? "minutes" : "seconds";
+}
+
+function parseSetGroup(term: string): FieldResult<SetGroup> {
+  const match = SET_GROUP_PATTERN.exec(term.trim());
+  if (!match) return { problem: "invalid" };
+  const [, from, to, max, suffix, sets, hint] = match;
+  const unit = unitOf(suffix);
+  if (max && unit !== "reps") return { problem: "invalid" };
+  const count = sets === undefined ? 1 : Number(sets);
+  if (count < 1 || count > MAX_SETS) return { problem: "out_of_range" };
+  const group: SetGroup = { count, unit, amount: "max" };
+  if (!max) {
+    const amount = Number(from);
+    if (amount < 1 || amount > MAX_AMOUNT[unit]) return { problem: "out_of_range" };
+    group.amount = amount;
+    if (to !== undefined) {
+      const amountMax = Number(to);
+      if (amountMax <= amount || amountMax > MAX_AMOUNT[unit]) return { problem: "out_of_range" };
+      group.amountMax = amountMax;
+    }
+  }
+  const loadHint = hint?.trim();
+  if (loadHint) group.loadHint = loadHint;
+  return { value: group };
+}
+
+// The guide's notation (spec §1.2): groups joined by "+", each "target×sets" (sets default 1) with
+// an optional load hint after "@". Empty means no sets.
 export function parseSetsScheme(raw: RawField): FieldResult<SetGroup[]> {
   const value = text(raw);
   if (!value) return { value: [] };
   const groups: SetGroup[] = [];
   for (const term of value.split("+")) {
-    const match = SET_GROUP_PATTERN.exec(term.trim());
-    if (!match) return { problem: "invalid" };
-    const reps = Number(match[1]);
-    const count = match[2] === undefined ? 1 : Number(match[2]);
-    if (reps < 1 || reps > MAX_REPS || count < 1 || count > MAX_SETS) return { problem: "out_of_range" };
-    const loadHint = match[3]?.trim();
-    groups.push(loadHint ? { reps, count, loadHint } : { reps, count });
+    const group = parseSetGroup(term);
+    if ("problem" in group) return group;
+    groups.push(group.value);
   }
   return { value: groups };
 }
 
+export function formatSetGroup(group: SetGroup): string {
+  const amount = group.amount === "max" ? "máx" : `${group.amount}${group.amountMax ? `-${group.amountMax}` : ""}`;
+  return `${amount}${UNIT_SUFFIX[group.unit]}×${group.count}${group.loadHint ? ` @${group.loadHint}` : ""}`;
+}
+
 export function formatSetsScheme(groups: readonly SetGroup[]): string {
-  return groups.map((group) => `${group.reps}×${group.count}${group.loadHint ? ` @${group.loadHint}` : ""}`).join(" + ");
+  return groups.map(formatSetGroup).join(" + ");
 }
 
 function optionalOneOf<V extends string>(options: readonly V[], raw: RawField): FieldResult<V | null> {
@@ -82,15 +127,36 @@ const INTENSITY_SCALES: Record<IntensityType, { min: number; max: number; patter
   pct_rm: { min: 1, max: 100, pattern: ONE_DECIMAL_PATTERN },
 };
 
-function intensity(
-  rawType: RawField,
-  rawValue: RawField,
-): { type: FieldResult<IntensityType | null>; value: FieldResult<number | null> } {
+type Intensity = {
+  type: FieldResult<IntensityType | null>;
+  value: FieldResult<number | null>;
+  max: FieldResult<number | null>;
+};
+
+// Type and value go together; an optional range end on the same scale, above the value.
+function intensity(rawType: RawField, rawValue: RawField, rawMax: RawField): Intensity {
+  const none: FieldResult<null> = { value: null };
   const type = optionalOneOf(INTENSITY_TYPES, rawType);
-  const hasValue = text(rawValue) !== "";
-  if ("problem" in type) return { type, value: { value: null } };
-  if (type.value === null) return hasValue ? { type: { problem: "required" }, value: { value: null } } : { type, value: { value: null } };
-  return { type, value: number(rawValue, { ...INTENSITY_SCALES[type.value], required: true }) };
+  const hasValue = text(rawValue) !== "" || text(rawMax) !== "";
+  if ("problem" in type) return { type, value: none, max: none };
+  if (type.value === null) return { type: hasValue ? { problem: "required" } : type, value: none, max: none };
+  const scale = INTENSITY_SCALES[type.value];
+  const value = number(rawValue, { ...scale, required: true });
+  return { type, value, max: rangeEnd(value, number(rawMax, { ...scale, required: false })) };
+}
+
+// A range end needs its start and must be above it.
+function rangeEnd(start: FieldResult<number | null>, end: FieldResult<number | null>): FieldResult<number | null> {
+  if ("problem" in end || end.value === null || "problem" in start || start.value === null) return end;
+  return end.value > start.value ? end : { problem: "out_of_range" };
+}
+
+function rest(rawStart: RawField, rawEnd: RawField): { start: FieldResult<number | null>; end: FieldResult<number | null> } {
+  const limits = { min: 0, max: MAX_REST_SECONDS, pattern: INTEGER_PATTERN, required: false };
+  const start = number(rawStart, limits);
+  const end = number(rawEnd, limits);
+  if ("value" in start && start.value === null && "value" in end && end.value !== null) return { start: { problem: "required" }, end };
+  return { start, end: rangeEnd(start, end) };
 }
 
 function exerciseId(raw: RawField): FieldResult<string> {
@@ -99,18 +165,51 @@ function exerciseId(raw: RawField): FieldResult<string> {
   return UUID_PATTERN.test(value) ? { value } : { problem: "invalid" };
 }
 
+function alternativeId(raw: RawField, exercise: RawField): FieldResult<string | null> {
+  const value = text(raw);
+  if (!value) return { value: null };
+  return UUID_PATTERN.test(value) && value !== text(exercise) ? { value } : { problem: "invalid" };
+}
+
 export function parseDayExerciseInput(raw: Raw<DayExerciseInput>): Validated<DayExerciseInput> {
-  const { type, value } = intensity(raw.intensityType, raw.intensityValue);
+  const { type, value, max } = intensity(raw.intensityType, raw.intensityValue, raw.intensityValueMax);
+  const { start, end } = rest(raw.restSeconds, raw.restSecondsMax);
   return collect<DayExerciseInput>({
     exerciseId: exerciseId(raw.exerciseId),
+    alternativeExerciseId: alternativeId(raw.alternativeExerciseId, raw.exerciseId),
     setsScheme: parseSetsScheme(raw.setsScheme),
-    restSeconds: number(raw.restSeconds, { min: 0, max: MAX_REST_SECONDS, pattern: INTEGER_PATTERN, required: false }),
+    restSeconds: start,
+    restSecondsMax: end,
     tempo: optionalText(raw.tempo),
     intensityType: type,
     intensityValue: value,
+    intensityValueMax: max,
     goalTag: optionalOneOf(GOAL_TAGS, raw.goalTag),
     supersetGroup: optionalText(raw.supersetGroup),
     requiresReview: { value: checked(raw.requiresReview) },
     notesMd: optionalText(raw.notesMd),
   });
+}
+
+// A block that uses the routine: its place in the program, its routine weeks and its RPE range.
+export type BlockRpe = { position: number; weekOffset: number; rpeMin: number | null; rpeMax: number | null };
+
+// The block's RPE range is the month's reference and the exercise's RPE is the prescription
+// (odd/tasks/e2-routine-standard.md S5): the blocks using this day whose range does not hold the
+// prescription, by position, so the CMS can warn without refusing the save.
+export function blocksOutsideRpe(
+  exercise: Pick<DayExerciseInput, "intensityType" | "intensityValue" | "intensityValueMax">,
+  day: { weekFrom: number; weekTo: number },
+  blocks: readonly BlockRpe[],
+): BlockRpe[] {
+  if (exercise.intensityType !== "rpe" || exercise.intensityValue === null) return [];
+  const low = exercise.intensityValue;
+  const high = exercise.intensityValueMax ?? low;
+  return blocks
+    .filter((block) => {
+      const weeks = weeksOfBlock(block.weekOffset);
+      if (weeks.to < day.weekFrom || weeks.from > day.weekTo) return false;
+      return (block.rpeMin !== null && low < block.rpeMin) || (block.rpeMax !== null && high > block.rpeMax);
+    })
+    .sort((a, b) => a.position - b.position);
 }

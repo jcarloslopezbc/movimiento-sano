@@ -4,7 +4,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContentRepository, WriteOutcome } from "../application/ports";
 import type { Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
-import type { DayExercise, DayExerciseInput, SetGroup } from "../domain/day-exercise";
+import { type DayExercise, type DayExerciseInput, SET_UNITS, type SetGroup } from "../domain/day-exercise";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
 import { LIBRARY_CATEGORIES, type LibraryItem, type LibraryItemInput } from "../domain/library";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
@@ -160,12 +160,13 @@ type TemplateRow = {
   level: WorkoutTemplate["level"];
   title: string;
   cover_weeks: number;
+  progression_md: string | null;
   workout_days: DayRow[];
   block_templates: MappingRow[];
 };
 
 const TEMPLATE_SELECT =
-  "id, program_id, environment, level, title, cover_weeks, " +
+  "id, program_id, environment, level, title, cover_weeks, progression_md, " +
   "workout_days(id, workout_template_id, week_from, week_to, day_index, title, video_id, video:videos(id, title, duration_seconds)), " +
   "block_templates(id, block_id, workout_template_id, week_offset)";
 
@@ -178,6 +179,7 @@ export function toTemplate(row: TemplateRow): WorkoutTemplate {
     level: row.level,
     title: row.title,
     coverWeeks: row.cover_weeks,
+    progressionMd: row.progression_md,
     days: [...row.workout_days]
       .sort((a, b) => a.week_from - b.week_from || a.day_index - b.day_index)
       .map((day) => ({
@@ -202,7 +204,13 @@ export function toTemplate(row: TemplateRow): WorkoutTemplate {
 }
 
 function templateRow(input: TemplateInput) {
-  return { environment: input.environment, level: input.level, title: input.title, cover_weeks: input.coverWeeks };
+  return {
+    environment: input.environment,
+    level: input.level,
+    title: input.title,
+    cover_weeks: input.coverWeeks,
+    progression_md: input.progressionMd,
+  };
 }
 
 function dayRow(input: DayInput) {
@@ -323,45 +331,84 @@ function offerRow(input: OfferInput) {
   };
 }
 
-type SetGroupRow = { reps: number; count: number; load_hint?: string };
+// Stored set group: exactly one target key (`reps`, `seconds` or `minutes`), an optional range end
+// (`<target>_max`), `count` and an optional `load_hint`; `reps` may be "max" (spec §4.1).
+type SetGroupRow = Record<string, unknown>;
 type DayExerciseRow = {
   id: string;
   workout_day_id: string;
   position: number;
   exercise_id: string;
+  alternative_exercise_id: string | null;
   superset_group: string | null;
   sets_scheme: SetGroupRow[];
   rest_seconds: number | null;
+  rest_seconds_max: number | null;
   tempo: string | null;
   intensity_type: DayExercise["intensityType"];
   intensity_value: number | string | null;
+  intensity_value_max: number | string | null;
   goal_tag: DayExercise["goalTag"];
   requires_review: boolean;
   notes_md: string | null;
   exercise: { name: string } | null;
+  alternative: { name: string } | null;
 };
 
 const DAY_EXERCISE_COLUMNS =
-  "id, workout_day_id, position, exercise_id, superset_group, sets_scheme, rest_seconds, tempo, intensity_type, intensity_value, goal_tag, requires_review, notes_md, exercise:exercises(name)";
+  "id, workout_day_id, position, exercise_id, alternative_exercise_id, superset_group, sets_scheme, rest_seconds, rest_seconds_max, " +
+  "tempo, intensity_type, intensity_value, intensity_value_max, goal_tag, requires_review, notes_md, " +
+  "exercise:exercises!day_exercises_exercise_id_fkey(name), alternative:exercises!day_exercises_alternative_exercise_id_fkey(name)";
 
-function isSetGroupRow(value: unknown): value is SetGroupRow {
-  if (typeof value !== "object" || value === null) return false;
-  const { reps, count, load_hint } = value as Record<string, unknown>;
-  return Number.isInteger(reps) && Number.isInteger(count) && (load_hint === undefined || typeof load_hint === "string");
+const isPositiveInteger = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
+
+function toSetGroup(stored: unknown): SetGroup | null {
+  if (typeof stored !== "object" || stored === null) return null;
+  const row = stored as SetGroupRow;
+  const units = SET_UNITS.filter((key) => row[key] !== undefined);
+  const [unit] = units;
+  if (unit === undefined || units.length !== 1 || !isPositiveInteger(row.count)) return null;
+  if (row.load_hint !== undefined && typeof row.load_hint !== "string") return null;
+  const amount = row[unit];
+  const amountMax = row[`${unit}_max`];
+  const group: SetGroup = { count: row.count, unit, amount: "max" };
+  if (amount === "max") {
+    if (unit !== "reps" || amountMax !== undefined) return null;
+  } else {
+    if (!isPositiveInteger(amount)) return null;
+    group.amount = amount;
+    if (amountMax !== undefined) {
+      if (!isPositiveInteger(amountMax) || amountMax <= amount) return null;
+      group.amountMax = amountMax;
+    }
+  }
+  if (row.load_hint) group.loadHint = row.load_hint as string;
+  return group;
 }
 
-// The CMS always writes `[{ reps, count, load_hint? }]`, but `sets_scheme` is free jsonb: a row
-// written another way (seed, SQL) shows the groups it can read instead of failing the whole day.
+function toSetGroupRow(group: SetGroup): SetGroupRow {
+  return {
+    [group.unit]: group.amount,
+    ...(group.amountMax === undefined ? {} : { [`${group.unit}_max`]: group.amountMax }),
+    count: group.count,
+    ...(group.loadHint ? { load_hint: group.loadHint } : {}),
+  };
+}
+
+// The CMS writes only readable groups, but `sets_scheme` is free jsonb: a row written another way
+// (seed, SQL) shows the groups it can read instead of failing the whole day.
 function toSetsScheme(row: DayExerciseRow): SetGroup[] {
   const stored: unknown = row.sets_scheme;
-  const groups = Array.isArray(stored) ? stored.filter(isSetGroupRow) : [];
-  if (!Array.isArray(stored) || groups.length !== stored.length) {
+  const groups = Array.isArray(stored) ? stored.map(toSetGroup) : [];
+  const readable = groups.filter((group): group is SetGroup => group !== null);
+  if (!Array.isArray(stored) || readable.length !== groups.length) {
     console.error("Day exercise has an unreadable sets_scheme", { id: row.id });
   }
-  return groups.map((group) =>
-    group.load_hint ? { reps: group.reps, count: group.count, loadHint: group.load_hint } : { reps: group.reps, count: group.count },
-  );
+  return readable;
 }
+
+// numeric columns may arrive as strings depending on the PostgREST settings.
+const toNumber = (value: number | string | null) => (value === null ? null : Number(value));
 
 // By position, whatever order the query returned.
 export function toDayExercises(rows: DayExerciseRow[]): DayExercise[] {
@@ -372,12 +419,15 @@ export function toDayExercises(rows: DayExerciseRow[]): DayExercise[] {
       position: row.position,
       exerciseId: row.exercise_id,
       exerciseName: row.exercise?.name ?? "",
+      alternativeExerciseId: row.alternative_exercise_id,
+      alternativeExerciseName: row.alternative?.name ?? null,
       setsScheme: toSetsScheme(row),
       restSeconds: row.rest_seconds,
+      restSecondsMax: row.rest_seconds_max,
       tempo: row.tempo,
       intensityType: row.intensity_type,
-      // numeric columns may arrive as strings depending on the PostgREST settings.
-      intensityValue: row.intensity_value === null ? null : Number(row.intensity_value),
+      intensityValue: toNumber(row.intensity_value),
+      intensityValueMax: toNumber(row.intensity_value_max),
       goalTag: row.goal_tag,
       supersetGroup: row.superset_group,
       requiresReview: row.requires_review,
@@ -390,13 +440,14 @@ export function toDayExercises(rows: DayExerciseRow[]): DayExercise[] {
 function dayExerciseRow(input: DayExerciseInput) {
   return {
     exercise_id: input.exerciseId,
-    sets_scheme: input.setsScheme.map((group) =>
-      group.loadHint ? { reps: group.reps, count: group.count, load_hint: group.loadHint } : { reps: group.reps, count: group.count },
-    ),
+    alternative_exercise_id: input.alternativeExerciseId,
+    sets_scheme: input.setsScheme.map(toSetGroupRow),
     rest_seconds: input.restSeconds,
+    rest_seconds_max: input.restSecondsMax,
     tempo: input.tempo,
     intensity_type: input.intensityType,
     intensity_value: input.intensityValue,
+    intensity_value_max: input.intensityValueMax,
     goal_tag: input.goalTag,
     superset_group: input.supersetGroup,
     requires_review: input.requiresReview,

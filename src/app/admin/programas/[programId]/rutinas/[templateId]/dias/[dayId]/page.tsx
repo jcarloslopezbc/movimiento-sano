@@ -21,8 +21,17 @@ async function DayEditor({ params }: { params: Params }) {
   if (!template || template.programId !== programId) notFound();
   const day = template.days.find((candidate) => candidate.id === dayId);
   if (!day) notFound();
-  const [rows, exercises] = await Promise.all([repository.listDayExercises(day.id), repository.listExercises()]);
+  const [rows, exercises, program] = await Promise.all([
+    repository.listDayExercises(day.id),
+    repository.listExercises(),
+    repository.getProgramOutline(programId),
+  ]);
   const catalog = exercises.map((exercise) => ({ value: exercise.id, label: exercise.name }));
+  // The blocks using this routine, with their RPE range (the warning compares each exercise to them).
+  const blocks = template.blocks.flatMap((mapping) => {
+    const block = program?.blocks.find((candidate) => candidate.id === mapping.blockId);
+    return block ? [{ position: block.position, weekOffset: mapping.weekOffset, rpeMin: block.rpeMin, rpeMax: block.rpeMax }] : [];
+  });
   return (
     <>
       <Link href={`/admin/programas/${programId}/rutinas/${template.id}`} className="text-sm underline-offset-4 hover:underline">
@@ -36,7 +45,13 @@ async function DayEditor({ params }: { params: Params }) {
       </div>
       <section className="flex flex-col gap-3">
         <h2 className="text-xl">Ejercicios</h2>
-        <DayExerciseList templateId={template.id} dayId={day.id} catalog={catalog} rows={rows} />
+        <DayExerciseList
+          templateId={template.id}
+          dayId={day.id}
+          catalog={catalog}
+          rows={rows}
+          context={{ weekFrom: day.weekFrom, weekTo: day.weekTo, blocks }}
+        />
       </section>
       <Card>
         <CardContent className="flex flex-col gap-4">

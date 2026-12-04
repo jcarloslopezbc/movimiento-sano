@@ -157,6 +157,17 @@ describe("createSupabaseContentRepository", () => {
 });
 
 describe("toTemplate", () => {
+  it("writes a routine with its progression text", async () => {
+    const created = fakeClient({ data: { id: "t1" } });
+    const routine = { environment: "gym", level: "basic", title: "Gym", coverWeeks: 8, progressionMd: "Semanas 1-2: técnica." } as const;
+    expect(await createSupabaseContentRepository(created.client).saveTemplate("p1", routine)).toEqual({ status: "ok", value: "t1" });
+    expect(created.calls).toMatchObject({
+      table: "workout_templates",
+      method: "insert",
+      row: { program_id: "p1", environment: "gym", level: "basic", title: "Gym", cover_weeks: 8, progression_md: "Semanas 1-2: técnica." },
+    });
+  });
+
   it("maps a routine with its days by week and weekday, and its blocks by offset", () => {
     const template = toTemplate({
       id: "t1",
@@ -165,6 +176,7 @@ describe("toTemplate", () => {
       level: "basic",
       title: "Gym",
       cover_weeks: 8,
+      progression_md: "Semanas 1-2: técnica.",
       workout_days: [
         { id: "d2", workout_template_id: "t1", week_from: 5, week_to: 8, day_index: 1, title: "B", video_id: null },
         { id: "d3", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 2, title: "C", video_id: "v1" },
@@ -175,7 +187,7 @@ describe("toTemplate", () => {
         { id: "m1", block_id: "b1", workout_template_id: "t1", week_offset: 0 },
       ],
     });
-    expect(template).toMatchObject({ id: "t1", programId: "p1", coverWeeks: 8 });
+    expect(template).toMatchObject({ id: "t1", programId: "p1", coverWeeks: 8, progressionMd: "Semanas 1-2: técnica." });
     expect(template.days.map((day) => day.id)).toEqual(["d1", "d3", "d2"]);
     expect(template.days[1]).toEqual({ id: "d3", templateId: "t1", weekFrom: 1, weekTo: 4, dayIndex: 2, title: "C", videoId: "v1", video: null });
     expect(template.blocks).toEqual([
@@ -223,7 +235,7 @@ describe("routine writes", () => {
     const day = { weekFrom: 5, weekTo: 8, dayIndex: 1, title: "A" };
     expect(await repository("RT002").saveDay("t1", day)).toEqual({ status: "outside_routine" });
     expect(await repository("RT002").saveBlockMapping("t1", { blockId: "b1", weekOffset: 4 })).toEqual({ status: "outside_routine" });
-    const routine = { environment: "gym", level: "basic", title: "Gym", coverWeeks: 4 } as const;
+    const routine = { environment: "gym", level: "basic", title: "Gym", coverWeeks: 4, progressionMd: null } as const;
     expect(await repository("RT002").saveTemplate("p1", routine, "t1")).toEqual({ status: "outside_routine" });
   });
 
@@ -307,6 +319,7 @@ describe("videos", () => {
       level: "basic",
       title: "Gym",
       cover_weeks: 4,
+      progression_md: null,
       workout_days: [
         { id: "d1", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 1, title: "A", video_id: "v1", video },
         { id: "d2", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 2, title: "B", video_id: null, video: null },
@@ -407,16 +420,20 @@ describe("day exercises", () => {
   const base = {
     workout_day_id: "d1",
     exercise_id: "e1",
+    alternative_exercise_id: null,
     superset_group: null,
     sets_scheme: [],
     rest_seconds: null,
+    rest_seconds_max: null,
     tempo: null,
     intensity_type: null,
     intensity_value: null,
+    intensity_value_max: null,
     goal_tag: null,
     requires_review: false,
     notes_md: null,
     exercise: { name: "Remo" },
+    alternative: null,
   };
 
   it("maps columns to the domain, sets and intensity included, sorted by position", () => {
@@ -425,11 +442,21 @@ describe("day exercises", () => {
         ...base,
         id: "x2",
         position: 2,
-        sets_scheme: [{ reps: 15, count: 1, load_hint: "50%" }, { reps: 10, count: 3 }],
+        alternative_exercise_id: "e2",
+        alternative: { name: "Remo en máquina" },
+        sets_scheme: [
+          { reps: 15, count: 1, load_hint: "50%" },
+          { reps: 10, reps_max: 15, count: 3 },
+          { reps: "max", count: 2 },
+          { seconds: 20, seconds_max: 40, count: 3 },
+          { minutes: 20, count: 1, load_hint: "escaladora" },
+        ],
         rest_seconds: 90,
+        rest_seconds_max: 120,
         tempo: "3-1-2-0",
         intensity_type: "rpe",
         intensity_value: "7.5",
+        intensity_value_max: "8.5",
         goal_tag: "strength",
         superset_group: "A",
         requires_review: true,
@@ -444,11 +471,21 @@ describe("day exercises", () => {
       position: 2,
       exerciseId: "e1",
       exerciseName: "Remo",
-      setsScheme: [{ reps: 15, count: 1, loadHint: "50%" }, { reps: 10, count: 3 }],
+      alternativeExerciseId: "e2",
+      alternativeExerciseName: "Remo en máquina",
+      setsScheme: [
+        { count: 1, unit: "reps", amount: 15, loadHint: "50%" },
+        { count: 3, unit: "reps", amount: 10, amountMax: 15 },
+        { count: 2, unit: "reps", amount: "max" },
+        { count: 3, unit: "seconds", amount: 20, amountMax: 40 },
+        { count: 1, unit: "minutes", amount: 20, loadHint: "escaladora" },
+      ],
       restSeconds: 90,
+      restSecondsMax: 120,
       tempo: "3-1-2-0",
       intensityType: "rpe",
       intensityValue: 7.5,
+      intensityValueMax: 8.5,
       goalTag: "strength",
       supersetGroup: "A",
       requiresReview: true,
@@ -461,9 +498,21 @@ describe("day exercises", () => {
     const rows = toDayExercises([
       { ...base, id: "x1", position: 1, sets_scheme: null as unknown as [] },
       { ...base, id: "x2", position: 2, sets_scheme: { reps: 10 } as unknown as [] },
-      { ...base, id: "x3", position: 3, sets_scheme: [{ reps: 10, count: 3 }, { reps: "diez" }, null] as unknown as [] },
+      {
+        ...base,
+        id: "x3",
+        position: 3,
+        sets_scheme: [
+          { reps: 10, count: 3 },
+          { reps: "diez", count: 1 },
+          { reps: 10, reps_max: 8, count: 1 },
+          { seconds: 30, reps: 10, count: 1 },
+          { minutes: 5 },
+          null,
+        ] as unknown as [],
+      },
     ]);
-    expect(rows.map((row) => row.setsScheme)).toEqual([[], [], [{ reps: 10, count: 3 }]]);
+    expect(rows.map((row) => row.setsScheme)).toEqual([[], [], [{ count: 3, unit: "reps", amount: 10 }]]);
   });
 
   it("lists a day's exercises by position and throws when storage fails", async () => {
@@ -478,11 +527,20 @@ describe("day exercises", () => {
   it("creates an exercise under its day, writing the sets as stored JSON and never the position", async () => {
     const input = {
       exerciseId: "e1",
-      setsScheme: [{ reps: 15, count: 1, loadHint: "50%" }, { reps: 10, count: 3 }],
+      alternativeExerciseId: "e2",
+      setsScheme: [
+        { count: 1, unit: "reps", amount: 15, loadHint: "50%" },
+        { count: 4, unit: "reps", amount: 10, amountMax: 15 },
+        { count: 3, unit: "reps", amount: "max" },
+        { count: 1, unit: "seconds", amount: 30 },
+        { count: 1, unit: "minutes", amount: 20, amountMax: 30 },
+      ],
       restSeconds: 60,
+      restSecondsMax: 120,
       tempo: null,
       intensityType: "rir",
-      intensityValue: 2,
+      intensityValue: 1,
+      intensityValueMax: 2,
       goalTag: null,
       supersetGroup: null,
       requiresReview: false,
@@ -499,10 +557,19 @@ describe("day exercises", () => {
       row: {
         workout_day_id: "d1",
         exercise_id: "e1",
-        sets_scheme: [{ reps: 15, count: 1, load_hint: "50%" }, { reps: 10, count: 3 }],
+        alternative_exercise_id: "e2",
+        sets_scheme: [
+          { reps: 15, count: 1, load_hint: "50%" },
+          { reps: 10, reps_max: 15, count: 4 },
+          { reps: "max", count: 3 },
+          { seconds: 30, count: 1 },
+          { minutes: 20, minutes_max: 30, count: 1 },
+        ],
         rest_seconds: 60,
+        rest_seconds_max: 120,
         intensity_type: "rir",
-        intensity_value: 2,
+        intensity_value: 1,
+        intensity_value_max: 2,
       },
     });
     expect(created.calls.row).not.toHaveProperty("position");

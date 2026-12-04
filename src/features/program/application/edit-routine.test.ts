@@ -19,6 +19,7 @@ const template: WorkoutTemplate = {
   level: "basic",
   title: "Gym",
   coverWeeks: 8,
+  progressionMd: null,
   days: [{ id: "d1", templateId: "t1", weekFrom: 5, weekTo: 8, dayIndex: 1, title: "Inferior", videoId: null, video: null }],
   blocks: [{ id: "m1", templateId: "t1", blockId: "b2", weekOffset: 4 }],
 };
@@ -33,7 +34,7 @@ describe("saveTemplate", () => {
     expect(await saveTemplate(repository, "p1", raw)).toEqual({ status: "saved", id: "new-id" });
     expect(repository.saveTemplate).toHaveBeenCalledWith(
       "p1",
-      { environment: "gym", level: "basic", title: "Gym", coverWeeks: 8 },
+      { environment: "gym", level: "basic", title: "Gym", coverWeeks: 8, progressionMd: null },
       undefined,
     );
   });

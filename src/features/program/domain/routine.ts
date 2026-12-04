@@ -12,8 +12,7 @@ import {
   type Raw,
   requiredText,
   text,
-  type Validated,
-} from "./validation";
+  type Validated, optionalText } from "./validation";
 
 export const TRAINING_ENVIRONMENTS = ["gym", "home"] as const;
 export type TrainingEnvironment = (typeof TRAINING_ENVIRONMENTS)[number];
@@ -30,6 +29,8 @@ export type TemplateInput = {
   level: TrainingLevel;
   title: string;
   coverWeeks: number;
+  // How the routine progresses week by week (Markdown), optional.
+  progressionMd: string | null;
 };
 
 export type DayInput = {
@@ -59,6 +60,7 @@ export function parseTemplateInput(raw: Raw<TemplateInput>): Validated<TemplateI
     level: oneOf(TRAINING_LEVELS, raw.level),
     title: requiredText(raw.title),
     coverWeeks: integer(raw.coverWeeks, 1, MAX_SMALLINT),
+    progressionMd: optionalText(raw.progressionMd),
   });
 }
 

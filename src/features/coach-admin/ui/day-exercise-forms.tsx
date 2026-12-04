@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 
-import { type DayExercise, formatSetsScheme } from "@/features/program/domain/day-exercise";
+import { type BlockRpe, blocksOutsideRpe, type DayExercise, formatSetsScheme } from "@/features/program/domain/day-exercise";
 import { formatDuration } from "@/features/program/domain/video";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -13,9 +13,12 @@ import { GOAL_TAG_LABELS, INTENSITY_TYPE_LABELS, options } from "./labels";
 import { DeleteButton } from "./program-forms";
 
 export type CatalogOption = { value: string; label: string };
+// The day's weeks and the blocks using its routine, to warn about RPE outside their ranges.
+export type DayContext = { weekFrom: number; weekTo: number; blocks: BlockRpe[] };
 
-// One exercise of the day: the catalog exercise, the sets in the guide's notation, rest, tempo,
-// intensity, goal, superset and the "send video for review" flag (spec §1.2 row schema).
+// One exercise of the day: the catalog exercise and an optional alternative, the sets in the guide's
+// notation, rest and intensity (each a value or a range), tempo, goal, superset and the "send video
+// for review" flag (spec §1.2 row schema; odd/tasks/e2-routine-standard.md S1-S3).
 export function DayExerciseForm({
   templateId,
   dayId,
@@ -34,16 +37,31 @@ export function DayExerciseForm({
   return (
     <form action={action} className="flex flex-col gap-4" aria-label={row ? `Datos de ${number}. ${row.exerciseName}` : "Nuevo ejercicio del día"}>
       <SelectField name="exerciseId" label="Ejercicio" state={state} defaultValue={row?.exerciseId} options={catalog} />
+      <SelectField
+        name="alternativeExerciseId"
+        label="Alternativa"
+        state={state}
+        defaultValue={row?.alternativeExerciseId}
+        options={catalog}
+        emptyLabel="Sin alternativa"
+      />
       <TextField
         name="setsScheme"
         label="Series"
         state={state}
         defaultValue={row ? formatSetsScheme(row.setsScheme) : undefined}
-        hint="Repeticiones×series separadas con +; carga sugerida con @, sin usar + en ella (por ejemplo 15×1 @50% + 10×3)."
+        hint="Objetivo×series separadas con +: repeticiones (10×3), rango (10-15×4), máximas (máx×3), segundos (30s×3) o minutos (20min); carga sugerida con @, sin usar + en ella (por ejemplo 15×1 @50% + 10×3)."
       />
       <div className="grid grid-cols-2 gap-4">
         <TextField name="restSeconds" label="Descanso (segundos)" state={state} defaultValue={row?.restSeconds} inputMode="numeric" />
-        <TextField name="tempo" label="Tempo" state={state} defaultValue={row?.tempo} hint="Por ejemplo 3-1-2-0 o TUT2." />
+        <TextField
+          name="restSecondsMax"
+          label="Descanso máximo (segundos)"
+          state={state}
+          defaultValue={row?.restSecondsMax}
+          inputMode="numeric"
+          hint="Solo para un rango (por ejemplo 120 a 300)."
+        />
         <SelectField
           name="intensityType"
           label="Intensidad"
@@ -53,6 +71,15 @@ export function DayExerciseForm({
           emptyLabel="Sin intensidad"
         />
         <TextField name="intensityValue" label="Valor de intensidad" state={state} defaultValue={row?.intensityValue} inputMode="decimal" />
+        <TextField
+          name="intensityValueMax"
+          label="Valor máximo de intensidad"
+          state={state}
+          defaultValue={row?.intensityValueMax}
+          inputMode="decimal"
+          hint="Solo para un rango (por ejemplo RPE 9 a 10)."
+        />
+        <TextField name="tempo" label="Tempo" state={state} defaultValue={row?.tempo} hint="Por ejemplo 3-1-2-0 o TUT2." />
         <SelectField name="goalTag" label="Objetivo" state={state} defaultValue={row?.goalTag} options={options(GOAL_TAG_LABELS)} emptyLabel="Sin objetivo" />
         <TextField name="supersetGroup" label="Superserie" state={state} defaultValue={row?.supersetGroup} hint="Misma letra = superserie (por ejemplo A)." />
       </div>
@@ -66,15 +93,29 @@ export function DayExerciseForm({
   );
 }
 
+const range = (from: string, to: string | null) => (to === null ? from : `${from} a ${to}`);
+
 function summary(row: DayExercise): string {
   return [
     formatSetsScheme(row.setsScheme),
-    row.intensityType && row.intensityValue !== null ? `${INTENSITY_TYPE_LABELS[row.intensityType]} ${row.intensityValue}` : null,
-    row.restSeconds !== null ? `descanso ${formatDuration(row.restSeconds)}` : null,
+    row.intensityType && row.intensityValue !== null
+      ? `${INTENSITY_TYPE_LABELS[row.intensityType]} ${range(String(row.intensityValue), row.intensityValueMax === null ? null : String(row.intensityValueMax))}`
+      : null,
+    row.restSeconds !== null
+      ? `descanso ${range(formatDuration(row.restSeconds), row.restSecondsMax === null ? null : formatDuration(row.restSecondsMax))}`
+      : null,
     row.supersetGroup ? `superserie ${row.supersetGroup}` : null,
+    row.alternativeExerciseName ? `o ${row.alternativeExerciseName}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+function rpeWarning(row: DayExercise, context: DayContext): string | null {
+  const outside = blocksOutsideRpe(row, context, context.blocks);
+  if (outside.length === 0) return null;
+  const ranges = outside.map((block) => `bloque ${block.position}: ${range(String(block.rpeMin ?? "–"), block.rpeMax === null ? null : String(block.rpeMax))}`);
+  return `El RPE está fuera del rango del bloque (${ranges.join("; ")}).`;
 }
 
 // The day's exercises in order. Reorder by dragging a row onto another, or with the arrow buttons
@@ -84,11 +125,13 @@ export function DayExerciseList({
   dayId,
   catalog,
   rows,
+  context,
 }: {
   templateId: string;
   dayId: string;
   catalog: CatalogOption[];
   rows: DayExercise[];
+  context: DayContext;
 }) {
   const [state, setState] = useState<FormState>(IDLE);
   const [pending, startTransition] = useTransition();
@@ -128,6 +171,11 @@ export function DayExerciseList({
                   {row.goalTag ? <span className="font-normal text-muted-foreground"> ({GOAL_TAG_LABELS[row.goalTag]})</span> : null}
                 </span>
                 <span className="text-sm text-muted-foreground">{summary(row)}</span>
+                {rpeWarning(row, context) ? (
+                  <span role="note" className="text-sm text-amber-700 dark:text-amber-400">
+                    {rpeWarning(row, context)}
+                  </span>
+                ) : null}
               </div>
               <Button type="button" variant="ghost" size="icon-sm" disabled={pending || index === 0} aria-label={`Subir ${row.exerciseName}`} onClick={() => move(row.id, index - 1)}>
                 ↑

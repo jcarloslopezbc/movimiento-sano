@@ -1,26 +1,35 @@
 import { describe, expect, it } from "vitest";
 
-import { formatSetsScheme, parseDayExerciseInput, parseSetsScheme } from "./day-exercise";
+import { blocksOutsideRpe, formatSetsScheme, parseDayExerciseInput, parseSetsScheme, type SetGroup } from "./day-exercise";
 
 const EXERCISE = "8d0a4f1e-2c4b-4c1a-9a51-6f7f0b9a1c11";
+const ALTERNATIVE = "8d0a4f1e-2c4b-4c1a-9a51-6f7f0b9a1c12";
+
+const reps = (amount: number | "max", count: number, extra: Partial<SetGroup> = {}): SetGroup => ({ count, unit: "reps", amount, ...extra });
 
 describe("parseSetsScheme", () => {
   it("reads the guide's notation: reps × sets joined by +, × or x, an optional load hint after @", () => {
-    expect(parseSetsScheme(" 15×1 @50% + 10x3 ")).toEqual({
-      value: [
-        { reps: 15, count: 1, loadHint: "50%" },
-        { reps: 10, count: 3 },
-      ],
-    });
-    expect(parseSetsScheme("12 + 8 X 2 @ RIR 2")).toEqual({
-      value: [
-        { reps: 12, count: 1 },
-        { reps: 8, count: 2, loadHint: "RIR 2" },
-      ],
-    });
+    expect(parseSetsScheme(" 15×1 @50% + 10x3 ")).toEqual({ value: [reps(15, 1, { loadHint: "50%" }), reps(10, 3)] });
+    expect(parseSetsScheme("12 + 8 X 2 @ RIR 2")).toEqual({ value: [reps(12, 1), reps(8, 2, { loadHint: "RIR 2" })] });
   });
 
-  it("reads an empty scheme as no sets (cardio finishers go in the notes)", () => {
+  it("reads rep ranges, max reps, timed sets and durations", () => {
+    expect(parseSetsScheme("10-15×4")).toEqual({ value: [reps(10, 4, { amountMax: 15 })] });
+    expect(parseSetsScheme("máx×3 + MÁXIMAS + max x 2")).toEqual({ value: [reps("max", 3), reps("max", 1), reps("max", 2)] });
+    expect(parseSetsScheme("20s + 30s + 40 s")).toEqual({
+      value: [
+        { count: 1, unit: "seconds", amount: 20 },
+        { count: 1, unit: "seconds", amount: 30 },
+        { count: 1, unit: "seconds", amount: 40 },
+      ],
+    });
+    expect(parseSetsScheme("20-30min @ escaladora")).toEqual({
+      value: [{ count: 1, unit: "minutes", amount: 20, amountMax: 30, loadHint: "escaladora" }],
+    });
+    expect(parseSetsScheme("30seg×3")).toEqual({ value: [{ count: 3, unit: "seconds", amount: 30 }] });
+  });
+
+  it("reads an empty scheme as no sets", () => {
     expect(parseSetsScheme("  ")).toEqual({ value: [] });
   });
 
@@ -28,17 +37,31 @@ describe("parseSetsScheme", () => {
     expect(parseSetsScheme("quince")).toEqual({ problem: "invalid" });
     expect(parseSetsScheme("15×1 +")).toEqual({ problem: "invalid" });
     expect(parseSetsScheme("15×1 @")).toEqual({ problem: "invalid" });
+    expect(parseSetsScheme("máx s")).toEqual({ problem: "invalid" });
     expect(parseSetsScheme("0×3")).toEqual({ problem: "out_of_range" });
     expect(parseSetsScheme("10×0")).toEqual({ problem: "out_of_range" });
     expect(parseSetsScheme("1000×1")).toEqual({ problem: "out_of_range" });
     expect(parseSetsScheme("10×100")).toEqual({ problem: "out_of_range" });
+    expect(parseSetsScheme("15-10×3")).toEqual({ problem: "out_of_range" });
+    expect(parseSetsScheme("10-10×3")).toEqual({ problem: "out_of_range" });
+    expect(parseSetsScheme("3601s")).toEqual({ problem: "out_of_range" });
+    expect(parseSetsScheme("601min")).toEqual({ problem: "out_of_range" });
   });
 });
 
 describe("formatSetsScheme", () => {
   it("writes the stored sets back in the guide's notation", () => {
-    expect(formatSetsScheme([{ reps: 15, count: 1, loadHint: "50%" }, { reps: 10, count: 3 }])).toBe("15×1 @50% + 10×3");
+    expect(formatSetsScheme([reps(15, 1, { loadHint: "50%" }), reps(10, 3)])).toBe("15×1 @50% + 10×3");
+    expect(formatSetsScheme([reps(10, 4, { amountMax: 15 }), reps("max", 3)])).toBe("10-15×4 + máx×3");
+    expect(formatSetsScheme([{ count: 3, unit: "seconds", amount: 20, amountMax: 40 }, { count: 1, unit: "minutes", amount: 20 }])).toBe(
+      "20-40s×3 + 20min×1",
+    );
     expect(formatSetsScheme([])).toBe("");
+  });
+
+  it("reads back what it writes", () => {
+    const groups: SetGroup[] = [reps(10, 4, { amountMax: 15, loadHint: "barra" }), reps("max", 3), { count: 2, unit: "seconds", amount: 30 }];
+    expect(parseSetsScheme(formatSetsScheme(groups))).toEqual({ value: groups });
   });
 });
 
@@ -49,9 +72,12 @@ describe("parseDayExerciseInput", () => {
         exerciseId: EXERCISE,
         setsScheme: "10×3",
         restSeconds: "90",
+        restSecondsMax: "120",
         tempo: " 3-1-2-0 ",
         intensityType: "rpe",
         intensityValue: "7.5",
+        intensityValueMax: "8",
+        alternativeExerciseId: ALTERNATIVE,
         goalTag: "strength",
         supersetGroup: " A ",
         requiresReview: "on",
@@ -61,11 +87,14 @@ describe("parseDayExerciseInput", () => {
       ok: true,
       value: {
         exerciseId: EXERCISE,
-        setsScheme: [{ reps: 10, count: 3 }],
+        setsScheme: [reps(10, 3)],
         restSeconds: 90,
+        restSecondsMax: 120,
         tempo: "3-1-2-0",
         intensityType: "rpe",
         intensityValue: 7.5,
+        intensityValueMax: 8,
+        alternativeExerciseId: ALTERNATIVE,
         goalTag: "strength",
         supersetGroup: "A",
         requiresReview: true,
@@ -78,9 +107,12 @@ describe("parseDayExerciseInput", () => {
         exerciseId: EXERCISE,
         setsScheme: [],
         restSeconds: null,
+        restSecondsMax: null,
         tempo: null,
         intensityType: null,
         intensityValue: null,
+        intensityValueMax: null,
+        alternativeExerciseId: null,
         goalTag: null,
         supersetGroup: null,
         requiresReview: false,
@@ -130,5 +162,79 @@ describe("parseDayExerciseInput", () => {
       ok: false,
       errors: { restSeconds: "out_of_range" },
     });
+  });
+
+  it("reads an intensity range on the same scale, ending above its start", () => {
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, intensityType: "rpe", intensityValue: "9", intensityValueMax: "10" })).toMatchObject({
+      ok: true,
+      value: { intensityValue: 9, intensityValueMax: 10 },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, intensityType: "rpe", intensityValue: "9", intensityValueMax: "9" })).toEqual({
+      ok: false,
+      errors: { intensityValueMax: "out_of_range" },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, intensityType: "rpe", intensityValue: "9", intensityValueMax: "11" })).toEqual({
+      ok: false,
+      errors: { intensityValueMax: "out_of_range" },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, intensityType: "rir", intensityValue: "1", intensityValueMax: "2.5" })).toEqual({
+      ok: false,
+      errors: { intensityValueMax: "invalid" },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, intensityValueMax: "10" })).toEqual({
+      ok: false,
+      errors: { intensityType: "required" },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, intensityType: "rpe", intensityValueMax: "10" })).toEqual({
+      ok: false,
+      errors: { intensityValue: "required" },
+    });
+  });
+
+  it("reads a rest range ending above its start, and needs its start", () => {
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, restSeconds: "120", restSecondsMax: "300" })).toMatchObject({
+      ok: true,
+      value: { restSeconds: 120, restSecondsMax: 300 },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, restSeconds: "120", restSecondsMax: "60" })).toEqual({
+      ok: false,
+      errors: { restSecondsMax: "out_of_range" },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, restSecondsMax: "300" })).toEqual({
+      ok: false,
+      errors: { restSeconds: "required" },
+    });
+  });
+
+  it("takes an optional alternative from the catalog, other than the exercise itself", () => {
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, alternativeExerciseId: "../x" })).toEqual({
+      ok: false,
+      errors: { alternativeExerciseId: "invalid" },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, alternativeExerciseId: EXERCISE })).toEqual({
+      ok: false,
+      errors: { alternativeExerciseId: "invalid" },
+    });
+  });
+});
+
+describe("blocksOutsideRpe", () => {
+  const block = (position: number, weekOffset: number, rpeMin: number | null, rpeMax: number | null) => ({ position, weekOffset, rpeMin, rpeMax });
+  const rpe = (intensityValue: number, intensityValueMax: number | null = null) => ({ intensityType: "rpe" as const, intensityValue, intensityValueMax });
+  const weeks1to2 = { weekFrom: 1, weekTo: 2 };
+
+  it("names the blocks using the day whose RPE range does not hold the prescription", () => {
+    const blocks = [block(2, 4, 7, 8), block(1, 0, 6, 7)];
+    expect(blocksOutsideRpe(rpe(9, 10), weeks1to2, blocks)).toEqual([block(1, 0, 6, 7)]);
+    expect(blocksOutsideRpe(rpe(9, 10), { weekFrom: 3, weekTo: 6 }, blocks)).toEqual([block(1, 0, 6, 7), block(2, 4, 7, 8)]);
+    expect(blocksOutsideRpe(rpe(6.5, 7), weeks1to2, blocks)).toEqual([]);
+    expect(blocksOutsideRpe(rpe(5), weeks1to2, blocks)).toEqual([block(1, 0, 6, 7)]);
+  });
+
+  it("does not warn without an RPE prescription, or against a block without a range", () => {
+    expect(blocksOutsideRpe({ intensityType: "rir", intensityValue: 1, intensityValueMax: null }, weeks1to2, [block(1, 0, 6, 7)])).toEqual([]);
+    expect(blocksOutsideRpe({ intensityType: null, intensityValue: null, intensityValueMax: null }, weeks1to2, [block(1, 0, 6, 7)])).toEqual([]);
+    expect(blocksOutsideRpe(rpe(10), weeks1to2, [block(11, 0, null, null)])).toEqual([]);
+    expect(blocksOutsideRpe(rpe(10), weeks1to2, [block(3, 0, null, 8)])).toEqual([block(3, 0, null, 8)]);
   });
 });

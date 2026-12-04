@@ -31,15 +31,21 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   },
   accessMonths: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 1 y 60 meses." },
   exerciseId: { invalid: CHOOSE },
+  alternativeExerciseId: { invalid: "Elige otro ejercicio de la lista, distinto del principal." },
   setsScheme: {
-    invalid: "Escribe repeticiones×series separadas con + (por ejemplo 15×1 @50% + 10×3).",
-    out_of_range: "Usa de 1 a 999 repeticiones y de 1 a 99 series.",
+    invalid: "Escribe objetivo×series separadas con + (por ejemplo 15×1 @50% + 10-15×3, máx×3, 30s×3 o 20min).",
+    out_of_range: "Usa de 1 a 99 series y hasta 999 repeticiones, 3600 segundos o 600 minutos; un rango termina arriba de su inicio.",
   },
   restSeconds: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 0 y 3600 segundos." },
+  restSecondsMax: { invalid: WHOLE_NUMBER, out_of_range: "Debe ser mayor que el descanso y no pasar de 3600 segundos." },
   intensityType: { invalid: CHOOSE },
   intensityValue: {
     invalid: "RPE admite un decimal (por ejemplo 7.5); RIR, un número entero.",
     out_of_range: "RPE va de 1 a 10, RIR de 0 a 10 y % RM de 1 a 100.",
+  },
+  intensityValueMax: {
+    invalid: "RPE admite un decimal (por ejemplo 9.5); RIR, un número entero.",
+    out_of_range: "Debe ser mayor que el valor de intensidad y estar dentro de su escala.",
   },
   goalTag: { invalid: CHOOSE },
   progressionRule: { invalid: CHOOSE },
