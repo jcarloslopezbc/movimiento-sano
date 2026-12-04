@@ -10,6 +10,11 @@ export function fakeEnrollmentRepository(overrides: Partial<EnrollmentRepository
     getOffer: vi.fn(async () => OFFER),
     nextPurchasableBlock: vi.fn(async () => 1),
     recordCheckout: vi.fn(async () => {}),
+    readStorefront: vi.fn(async () => ({ transfersEnabled: false, programs: [] })),
+    requestTransfer: vi.fn(async () => ({ reference: "MS-ABCD1234", amountMxn: OFFER.priceMxn, status: "pending" as const })),
+    getTransfer: vi.fn(async () => null),
+    getTransferAccount: vi.fn(async () => null),
+    getCardPayment: vi.fn(async () => null),
     ...overrides,
   };
 }

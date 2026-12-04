@@ -39,6 +39,9 @@ export default function AppHome() {
           <p className="text-muted-foreground">
             Pronto verás aquí tu entrenamiento de hoy.
           </p>
+          <Link href="/app/compra" className={buttonVariants({ size: "lg" })}>
+            Comprar un programa
+          </Link>
           <Link href="/app/cuenta" className={buttonVariants({ variant: "secondary", size: "lg" })}>
             Mi cuenta
           </Link>
