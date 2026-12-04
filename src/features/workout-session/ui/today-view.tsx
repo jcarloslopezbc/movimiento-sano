@@ -5,6 +5,7 @@ import { formatSetsScheme } from "@/features/program/domain/day-exercise";
 import { buttonVariants } from "@/shared/ui/primitives/button";
 
 import { formatIntensity, formatRest } from "../domain/present";
+import { FinishButton, SetRows } from "./set-logger";
 import type { PlayableVideo, TodayPage } from "./today-data";
 
 // The Today screen (odd/tasks/e5-workout-session.md S1, S2): the day video when the day has one
@@ -76,6 +77,7 @@ export function TodayView({ today }: { today: TodayPage }) {
 }
 
 function Workout({ today }: { today: Extract<TodayPage, { status: "ready" }> }) {
+  const completed = today.completedDays.includes(today.day.dayIndex);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -97,10 +99,12 @@ function Workout({ today }: { today: Extract<TodayPage, { status: "ready" }> }) 
             className={buttonVariants({ size: "sm", variant: day.dayIndex === today.day.dayIndex ? "default" : "outline" })}
           >
             Día {day.dayIndex}
-            {day.dayIndex === today.nextDayIndex ? " · hoy" : ""}
+            {today.completedDays.includes(day.dayIndex) ? " · Completado" : day.dayIndex === today.nextDayIndex ? " · hoy" : ""}
           </Link>
         ))}
       </nav>
+
+      {completed ? <p className="rounded-xl bg-muted p-3 text-sm font-semibold text-brand-dark">Completado. ¡Buen trabajo!</p> : null}
 
       {today.day.video ? <Player video={today.day.video} /> : null}
 
@@ -130,10 +134,22 @@ function Workout({ today }: { today: Extract<TodayPage, { status: "ready" }> }) 
                   </div>
                 </details>
               ) : null}
+              {completed ? null : (
+                <SetRows
+                  dayId={today.day.id}
+                  sessionClientId={today.sessionClientId}
+                  dayExerciseId={exercise.id}
+                  scheme={exercise.setsScheme}
+                  logged={exercise.loggedSets}
+                  prefill={exercise.prefill}
+                />
+              )}
             </li>
           );
         })}
       </ol>
+
+      {completed ? null : <FinishButton dayId={today.day.id} sessionClientId={today.sessionClientId} />}
     </div>
   );
 }

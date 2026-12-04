@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DAY_EXERCISE_COLUMNS, type DayExerciseRow, toDayExercises } from "@/features/program/infrastructure/supabase-content-repository";
 
 import type { WorkoutRepository } from "../application/ports";
-import type { Video } from "../domain/workout";
+import type { LoggedSet, SetValues, Video } from "../domain/workout";
 
 // Student client: RLS returns only what she has unlocked (blocks, routines, days, exercises,
 // videos), so an empty answer means "not yours yet", never someone else's data.
@@ -18,6 +18,12 @@ function toVideo(row: VideoRow): Video | null {
   return row ? { provider: row.provider, providerId: row.provider_id, libraryId: row.library_id, title: row.title } : null;
 }
 
+type SetRow = { weight_kg: number | null; reps: number | null; duration_s: number | null; rpe: number | null };
+
+function toSetValues(row: SetRow): SetValues {
+  return { weightKg: row.weight_kg, reps: row.reps, durationS: row.duration_s, rpe: row.rpe };
+}
+
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Could not read ${what}: ${error.message}`, { cause: error });
 }
@@ -27,7 +33,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
     async activeEnrollment(userId, today) {
       const { data, error } = await supabase
         .from("enrollments")
-        .select("program_id, starts_on, unlock_offset, block_from, block_to, program:programs(title)")
+        .select("id, program_id, starts_on, unlock_offset, block_from, block_to, program:programs(title)")
         .eq("user_id", userId)
         .eq("status", "active")
         .lte("starts_on", today)
@@ -39,6 +45,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       const program = data?.program as { title: string } | null | undefined;
       if (!data || !program) return null;
       return {
+        id: data.id,
         programId: data.program_id,
         programTitle: program.title,
         startsOn: data.starts_on,
@@ -96,6 +103,111 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       if (demos.error) fail("the exercise demos", demos.error);
       const demoById = new Map((demos.data ?? []).map((row) => [row.id, toVideo(row.demo as unknown as VideoRow)]));
       return exercises.map((exercise) => ({ ...exercise, demoVideo: demoById.get(exercise.exerciseId) ?? null }));
+    },
+    async completedDays(enrollmentId, blockPosition, week) {
+      const { data, error } = await supabase
+        .from("workout_sessions")
+        .select("day_index")
+        .eq("enrollment_id", enrollmentId)
+        .eq("block_position", blockPosition)
+        .eq("week", week)
+        .not("completed_at", "is", null);
+      if (error) fail("the completed days", error);
+      return [...new Set((data ?? []).map((row) => row.day_index as number))];
+    },
+
+    async openSession(key) {
+      const { data, error } = await supabase
+        .from("workout_sessions")
+        .select("id, client_id")
+        .eq("enrollment_id", key.enrollmentId)
+        .eq("workout_day_id", key.dayId)
+        .eq("block_position", key.blockPosition)
+        .eq("week", key.week)
+        .is("completed_at", null)
+        .maybeSingle();
+      if (error) fail("the open session", error);
+      return data ? { id: data.id, clientId: data.client_id } : null;
+    },
+
+    async createSession(key) {
+      // Upsert on the client id: the same id returns her own session; an id of someone else's is
+      // refused by RLS. The day index comes from the routine day (trigger).
+      const { data, error } = await supabase
+        .from("workout_sessions")
+        .upsert(
+          {
+            user_id: key.userId,
+            enrollment_id: key.enrollmentId,
+            workout_day_id: key.dayId,
+            block_position: key.blockPosition,
+            week: key.week,
+            client_id: key.clientId,
+          },
+          { onConflict: "client_id" },
+        )
+        .select("id, client_id")
+        .single();
+      if (error) fail("the session", error);
+      return { id: data.id, clientId: data.client_id };
+    },
+
+    async loggedSets(sessionId) {
+      const { data, error } = await supabase
+        .from("set_logs")
+        .select("client_id, day_exercise_id, set_index, weight_kg, reps, duration_s, rpe")
+        .eq("session_id", sessionId)
+        .order("set_index");
+      if (error) fail("the logged sets", error);
+      return (data ?? []).map(
+        (row): LoggedSet => ({
+          clientId: row.client_id,
+          dayExerciseId: row.day_exercise_id,
+          setIndex: row.set_index,
+          ...toSetValues(row),
+        }),
+      );
+    },
+
+    async latestSetValues(exerciseIds, excludeSessionId) {
+      if (exerciseIds.length === 0) return {};
+      let query = supabase
+        .from("set_logs")
+        .select("weight_kg, reps, duration_s, rpe, day_exercise:day_exercises!inner(exercise_id)")
+        .in("day_exercise.exercise_id", exerciseIds)
+        .order("logged_at", { ascending: false })
+        .limit(200);
+      if (excludeSessionId) query = query.neq("session_id", excludeSessionId);
+      const { data, error } = await query;
+      if (error) fail("her latest sets", error);
+      const latest: Record<string, SetValues> = {};
+      for (const row of data ?? []) {
+        const exerciseId = (row.day_exercise as unknown as { exercise_id: string }).exercise_id;
+        latest[exerciseId] ??= toSetValues(row);
+      }
+      return latest;
+    },
+
+    async saveSet(set) {
+      const { error } = await supabase.from("set_logs").upsert(
+        {
+          session_id: set.sessionId,
+          day_exercise_id: set.dayExerciseId,
+          set_index: set.setIndex,
+          weight_kg: set.values.weightKg,
+          reps: set.values.reps,
+          duration_s: set.values.durationS,
+          rpe: set.values.rpe,
+          client_id: set.clientId,
+        },
+        { onConflict: "client_id" },
+      );
+      if (error) fail("the set", error);
+    },
+
+    async completeSession(sessionId) {
+      const { error } = await supabase.from("workout_sessions").update({ completed_at: new Date().toISOString() }).eq("id", sessionId).is("completed_at", null);
+      if (error) fail("the session", error);
     },
   };
 }
