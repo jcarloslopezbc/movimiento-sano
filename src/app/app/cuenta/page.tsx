@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { PasswordForm } from "@/features/auth/ui/password-form";
+import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = {
@@ -11,9 +12,10 @@ export const metadata: Metadata = {
 };
 
 // Per-request content: never prerendered, so no CDN or cache serves the form without the
-// proxy's session check.
+// proxy's session check. A student who owes the onboarding is sent there first.
 async function DynamicPasswordForm() {
   await connection();
+  await requireOnboarded();
   return <PasswordForm />;
 }
 
