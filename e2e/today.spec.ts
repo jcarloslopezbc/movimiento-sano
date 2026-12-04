@@ -65,10 +65,15 @@ test("a student sees today's day of her routine, its video and its exercises, an
   const exercises = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem");
   await expect(exercises).toHaveCount(2);
   await expect(exercises.nth(0)).toContainText("Sentadilla");
-  await expect(exercises.nth(0)).toContainText("12×3 · RPE 7 · Descanso 60 s · Tempo 3-1-2-0");
+  await expect(exercises.nth(0)).toContainText("12×3");
+  await expect(exercises.nth(0)).toContainText("RPE 7");
+  await expect(exercises.nth(0)).toContainText("Descanso 60 s");
+  await expect(exercises.nth(0)).toContainText("Tempo 3-1-2-0");
   await expect(exercises.nth(1)).toContainText("30s×2");
   await exercises.nth(0).getByText("Ver demostración").click();
   await expect(page.getByTitle("Sentadilla demo")).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${demoVideo}`);
+  await page.getByRole("button", { name: "Cerrar demostración" }).click();
+  await expect(page.getByTitle("Sentadilla demo")).toHaveCount(0);
   await expect(exercises.nth(1).getByText("Ver demostración")).toHaveCount(0);
 
   const days = page.getByRole("navigation", { name: "Días de la semana" });

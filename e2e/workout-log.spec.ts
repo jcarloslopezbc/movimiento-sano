@@ -110,7 +110,7 @@ test("a student logs her sets, finds them after a reload, finishes the day and g
   expect(countSets(email)).toBe(3);
 
   // Finishing completes day 1 and makes day 2 today.
-  await page.getByRole("button", { name: "Terminar entrenamiento" }).click();
+  await page.getByRole("button", { name: "Finalizar sesión" }).click();
   const days = page.getByRole("navigation", { name: "Días de la semana" });
   await expect(days.getByRole("link", { name: "Día 1 · Completado" })).toBeVisible();
   await expect(days.getByRole("link", { name: "Día 2 · hoy" })).toHaveAttribute("aria-current", "page");

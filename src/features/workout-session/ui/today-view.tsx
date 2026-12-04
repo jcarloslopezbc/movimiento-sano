@@ -1,37 +1,32 @@
+import { ArrowLeftRightIcon, ChevronDownIcon, DumbbellIcon, GaugeIcon, Link2Icon, MonitorPlayIcon, NotebookPenIcon, TimerIcon, ZapIcon } from "lucide-react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 
-import { formatSetsScheme } from "@/features/program/domain/day-exercise";
+import { formatSetsScheme, type GoalTag } from "@/features/program/domain/day-exercise";
+import { Badge } from "@/shared/ui/primitives/badge";
 import { buttonVariants } from "@/shared/ui/primitives/button";
+import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { formatIntensity, formatRest } from "../domain/present";
+import { DemoDialog } from "./demo-dialog";
+import { Player } from "./player";
+import { countPlannedSets, savedSetKeys, supersetRails } from "./session-layout";
+import { SessionProgressBar, SessionProgressProvider } from "./session-progress";
 import { FinishButton, SetRows } from "./set-logger";
-import type { PlayableVideo, TodayPage } from "./today-data";
+import type { TodayPage } from "./today-data";
 
-// The Today screen (odd/tasks/e5-workout-session.md S1, S2): the day video when the day has one
-// (home routines: always), then the exercises in order, each with its demo.
-
-function Player({ video, lazy }: { video: PlayableVideo; lazy?: boolean }) {
-  return (
-    <div className="aspect-video w-full overflow-hidden rounded-xl bg-foreground/5">
-      <iframe
-        src={video.url}
-        title={video.title}
-        loading={lazy ? "lazy" : "eager"}
-        allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
-        allowFullScreen
-        className="size-full border-0"
-      />
-    </div>
-  );
-}
+// The Today screen (odd/tasks/e5-workout-session.md S1-S3), laid out after the Stitch design
+// "Entrenamiento de Hoy": sticky header with the session progress, the day video, one card per
+// exercise (supersets tied by a rail) and the finish button pinned to the bottom.
 
 function Message({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 text-center">
-      <h1 className="text-3xl">{title}</h1>
-      {children}
-    </div>
+    <Card>
+      <CardContent className="flex flex-col gap-3 text-center">
+        <h1 className="text-3xl">{title}</h1>
+        {children}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -76,80 +71,184 @@ export function TodayView({ today }: { today: TodayPage }) {
   }
 }
 
-function Workout({ today }: { today: Extract<TodayPage, { status: "ready" }> }) {
+type Ready = Extract<TodayPage, { status: "ready" }>;
+type Exercise = Ready["exercises"][number];
+
+const GOAL_BADGES: Record<GoalTag, { label: string; variant: "default" | "warning" }> = {
+  strength: { label: "Fuerza", variant: "default" },
+  hypertrophy: { label: "Hipertrofia", variant: "warning" },
+};
+
+function Workout({ today }: { today: Ready }) {
   const completed = today.completedDays.includes(today.day.dayIndex);
+  const rails = supersetRails(today.exercises);
   return (
-    <div className="flex flex-col gap-6">
+    <SessionProgressProvider total={completed ? 0 : countPlannedSets(today.exercises)} savedKeys={savedSetKeys(today.exercises)}>
+      <div className="flex flex-col gap-4">
+        <header className="sticky top-0 z-20 -mx-4 flex flex-col gap-1 border-b bg-background/95 px-4 pt-4 pb-3 backdrop-blur">
+          <p className="eyebrow">
+            Bloque {today.blockPosition} · Semana {today.weekInBlock} · Día {today.day.dayIndex}
+          </p>
+          <h1 className="text-[1.75rem]">{today.day.title}</h1>
+          <p className="text-sm text-muted-foreground">
+            {today.blockTitle} · {today.routineTitle}
+          </p>
+          <SessionProgressBar />
+        </header>
+
+        <nav aria-label="Días de la semana" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {today.days.map((day) => {
+            const current = day.dayIndex === today.day.dayIndex;
+            return (
+              <Link
+                key={day.dayIndex}
+                href={`/app?dia=${day.dayIndex}`}
+                aria-current={current ? "page" : undefined}
+                className={buttonVariants({ size: "touch", variant: current ? "default" : "outline", className: "rounded-full" })}
+              >
+                Día {day.dayIndex}
+                {today.completedDays.includes(day.dayIndex) ? " · Completado" : day.dayIndex === today.nextDayIndex ? " · hoy" : ""}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {completed ? <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p> : null}
+
+        {today.day.video ? (
+          <section aria-label="Video de la sesión">
+            <details open className="group overflow-hidden rounded-2xl bg-card shadow-card ring-1 ring-border">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                    <MonitorPlayIcon aria-hidden="true" className="size-4.5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-display font-bold">Video de la sesión</span>
+                    <span className="block truncate text-xs text-muted-foreground">{today.day.video.title}</span>
+                  </span>
+                </span>
+                <ChevronDownIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="px-4 pb-4">
+                <Player video={today.day.video} />
+              </div>
+            </details>
+          </section>
+        ) : null}
+
+        <ol aria-label="Ejercicios" className="flex flex-col gap-4">
+          {today.exercises.map((exercise, index) => {
+            const rail = rails[index] ?? { group: null, first: false };
+            return (
+              <li key={exercise.id} className={rail.group ? "flex flex-col gap-2 border-l-4 border-primary pl-3" : "flex flex-col"}>
+                {rail.first ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge>
+                      <Link2Icon aria-hidden="true" />
+                      Superserie {rail.group}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">Alterna los ejercicios antes de descansar</span>
+                  </div>
+                ) : null}
+                <ExerciseCard exercise={exercise} today={today} completed={completed} />
+              </li>
+            );
+          })}
+        </ol>
+
+        {completed ? null : (
+          <div className="sticky bottom-0 z-20 -mx-4 border-t bg-card/95 px-4 py-3 shadow-raised backdrop-blur">
+            <FinishButton dayId={today.day.id} sessionClientId={today.sessionClientId} />
+          </div>
+        )}
+      </div>
+    </SessionProgressProvider>
+  );
+}
+
+function Prescription({ exercise }: { exercise: Exercise }) {
+  const scheme = formatSetsScheme(exercise.setsScheme);
+  const chips = [
+    { icon: DumbbellIcon, text: scheme || null },
+    { icon: ZapIcon, text: formatIntensity(exercise) },
+    { icon: TimerIcon, text: formatRest(exercise) },
+    { icon: GaugeIcon, text: exercise.tempo ? `Tempo ${exercise.tempo}` : null },
+  ].filter((chip): chip is { icon: typeof DumbbellIcon; text: string } => chip.text !== null);
+  if (chips.length === 0) return null;
+  return (
+    // Not a list: the exercise list is read by its items, and the chips are one line of text.
+    <p className="flex flex-wrap gap-1.5">
+      {chips.map(({ icon: Icon, text }) => (
+        <Badge key={text} variant="muted" shape="chip">
+          <Icon aria-hidden="true" />
+          {text}
+        </Badge>
+      ))}
+    </p>
+  );
+}
+
+const DISCLOSURE = "group rounded-lg bg-muted ring-1 ring-border";
+const DISCLOSURE_SUMMARY =
+  "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 font-display text-sm font-bold [&::-webkit-details-marker]:hidden";
+
+function ExerciseCard({ exercise, today, completed }: { exercise: Exercise; today: Ready; completed: boolean }) {
+  const goal = exercise.goalTag ? GOAL_BADGES[exercise.goalTag] : null;
+  return (
+    <Card className="gap-3 p-4">
       <div className="flex flex-col gap-1">
-        <p className="eyebrow">
-          Bloque {today.blockPosition} · Semana {today.weekInBlock} · Día {today.day.dayIndex}
-        </p>
-        <h1 className="text-3xl">{today.day.title}</h1>
-        <p className="text-muted-foreground">
-          {today.blockTitle} · {today.routineTitle}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {goal ? <Badge variant={goal.variant}>{goal.label}</Badge> : null}
+          <span className="text-xs text-muted-foreground">Ejercicio {exercise.position}</span>
+        </div>
+        <h2 className="text-lg">{exercise.exerciseName}</h2>
       </div>
 
-      <nav aria-label="Días de la semana" className="flex flex-wrap gap-2">
-        {today.days.map((day) => (
-          <Link
-            key={day.dayIndex}
-            href={`/app?dia=${day.dayIndex}`}
-            aria-current={day.dayIndex === today.day.dayIndex ? "page" : undefined}
-            className={buttonVariants({ size: "sm", variant: day.dayIndex === today.day.dayIndex ? "default" : "outline" })}
-          >
-            Día {day.dayIndex}
-            {today.completedDays.includes(day.dayIndex) ? " · Completado" : day.dayIndex === today.nextDayIndex ? " · hoy" : ""}
-          </Link>
-        ))}
-      </nav>
+      {exercise.demoVideo || exercise.alternativeExerciseName ? (
+        <div className="flex flex-wrap items-start gap-2">
+          {exercise.demoVideo ? <DemoDialog exerciseName={exercise.exerciseName} video={exercise.demoVideo} /> : null}
+          {exercise.alternativeExerciseName ? (
+            <details className="group open:basis-full">
+              <summary className={buttonVariants({ variant: "outline", size: "touch", className: "list-none text-secondary-foreground [&::-webkit-details-marker]:hidden" })}>
+                <ArrowLeftRightIcon aria-hidden="true" data-icon="inline-start" />
+                Alternativa
+              </summary>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Si no tienes el equipo, haz: <strong className="text-foreground">{exercise.alternativeExerciseName}</strong>
+              </p>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
 
-      {completed ? <p className="rounded-xl bg-muted p-3 text-sm font-semibold text-brand-dark">Completado. ¡Buen trabajo!</p> : null}
+      <Prescription exercise={exercise} />
 
-      {today.day.video ? <Player video={today.day.video} /> : null}
+      {exercise.notesMd ? (
+        <details className={DISCLOSURE}>
+          <summary className={DISCLOSURE_SUMMARY}>
+            <span className="flex items-center gap-2">
+              <NotebookPenIcon aria-hidden="true" className="size-4.5 text-secondary-foreground" />
+              Nota de la coach
+            </span>
+            <ChevronDownIcon aria-hidden="true" className="size-5 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="px-3.5 pt-1 pb-3 text-sm text-muted-foreground">
+            <ReactMarkdown>{exercise.notesMd}</ReactMarkdown>
+          </div>
+        </details>
+      ) : null}
 
-      <ol aria-label="Ejercicios" className="flex flex-col gap-4">
-        {today.exercises.map((exercise) => {
-          const details = [formatSetsScheme(exercise.setsScheme), formatIntensity(exercise), formatRest(exercise), exercise.tempo ? `Tempo ${exercise.tempo}` : null].filter(
-            (part): part is string => Boolean(part),
-          );
-          return (
-            <li key={exercise.id} className="flex flex-col gap-2 rounded-xl border-2 border-border p-4">
-              <h2 className="text-lg font-bold">
-                {exercise.position}. {exercise.exerciseName}
-                {exercise.supersetGroup ? <span className="ml-2 text-sm font-semibold text-brand-dark">Superserie {exercise.supersetGroup}</span> : null}
-              </h2>
-              {details.length > 0 ? <p>{details.join(" · ")}</p> : null}
-              {exercise.alternativeExerciseName ? <p className="text-sm text-muted-foreground">O bien: {exercise.alternativeExerciseName}</p> : null}
-              {exercise.notesMd ? (
-                <div className="text-sm text-muted-foreground">
-                  <ReactMarkdown>{exercise.notesMd}</ReactMarkdown>
-                </div>
-              ) : null}
-              {exercise.demoVideo ? (
-                <details>
-                  <summary className="cursor-pointer text-sm font-semibold text-brand-dark">Ver demostración</summary>
-                  <div className="mt-2">
-                    <Player video={exercise.demoVideo} lazy />
-                  </div>
-                </details>
-              ) : null}
-              {completed ? null : (
-                <SetRows
-                  dayId={today.day.id}
-                  sessionClientId={today.sessionClientId}
-                  dayExerciseId={exercise.id}
-                  scheme={exercise.setsScheme}
-                  logged={exercise.loggedSets}
-                  prefill={exercise.prefill}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
-
-      {completed ? null : <FinishButton dayId={today.day.id} sessionClientId={today.sessionClientId} />}
-    </div>
+      {completed ? null : (
+        <SetRows
+          dayId={today.day.id}
+          sessionClientId={today.sessionClientId}
+          dayExerciseId={exercise.id}
+          scheme={exercise.setsScheme}
+          logged={exercise.loggedSets}
+          prefill={exercise.prefill}
+        />
+      )}
+    </Card>
   );
 }

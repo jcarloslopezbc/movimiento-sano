@@ -9,7 +9,6 @@ import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 import { loadToday } from "@/features/workout-session/ui/today-data";
 import { TodayView } from "@/features/workout-session/ui/today-view";
 import { Button, buttonVariants } from "@/shared/ui/primitives/button";
-import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = {
   title: "Hoy",
@@ -40,14 +39,10 @@ async function SignedInAs() {
 
 export default function AppHome(props: PageProps<"/app">) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-10">
-      <Card>
-        <CardContent className="flex flex-col gap-4">
-          <Suspense>
-            <Today {...props} />
-          </Suspense>
-        </CardContent>
-      </Card>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10">
+      <Suspense>
+        <Today {...props} />
+      </Suspense>
       <nav aria-label="Tu cuenta" className="flex flex-col gap-3">
         <Suspense>
           <SignedInAs />
