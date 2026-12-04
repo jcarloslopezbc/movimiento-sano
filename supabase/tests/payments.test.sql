@@ -3,7 +3,7 @@
 -- records checkouts, students read their own payments, and offers never exceed the program.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(39);
 
 -- Fixtures (as postgres): one published program with three offers.
 insert into auth.users (id, email) values
@@ -124,6 +124,14 @@ select is((select status::text from public.record_checkout('cs_oxxo_2', '0000000
   'failed', 'a failed checkout is not granted by a later event');
 select is((select status::text from public.fail_checkout('cs_oxxo')), 'paid', 'a paid checkout does not fail afterwards');
 select is((select count(*)::int from public.fail_checkout('cs_unknown')), 0, 'failing an unknown checkout does nothing');
+
+-- Granting a payment again changes nothing.
+select is((select status::text from public.grant_payment((select id from public.payments where provider_session_id = 'cs_year'))),
+  'paid', 'granting a paid payment again keeps it paid');
+-- A checkout without a buyer is refused.
+select throws_ok(
+  $$select public.record_checkout('cs_nobody', null, '00000000-0000-0000-0000-00000000e601', 990, true)$$,
+  '22004', null, 'a checkout without a buyer is refused');
 
 -- An unknown offer is refused.
 select throws_ok(

@@ -97,6 +97,10 @@ declare
 begin
   select * into strict pay from public.payments where id = payment for update;
   perform pg_advisory_xact_lock(hashtextextended(pay.user_id::text || pay.program_id::text, 0));
+  -- Only a pending payment is granted, once.
+  if pay.status <> 'pending' then
+    return pay;
+  end if;
 
   first_block := public.next_block_for(pay.user_id, pay.program_id);
   if first_block is null then
@@ -127,7 +131,8 @@ $$;
 
 -- S3, S4: records a checkout session once (the first event about it copies the offer), and grants
 -- it the first time it is reported paid. Pending stays pending until paid; failed, paid and
--- unfulfilled never change again. Raises no_data_found (P0002) for an unknown offer.
+-- unfulfilled never change again (Stripe sends no paid event after a failed voucher). Raises
+-- no_data_found (P0002) for an unknown offer and null_value_not_allowed (22004) without a buyer.
 create function public.record_checkout(session text, buyer uuid, offer uuid, amount numeric, paid boolean)
 returns public.payments
 language plpgsql
@@ -137,6 +142,9 @@ declare
   pay public.payments;
   o public.program_offers;
 begin
+  if buyer is null then
+    raise exception 'checkout % has no buyer', session using errcode = 'null_value_not_allowed';
+  end if;
   select * into pay from public.payments where provider_session_id = session for update;
   if not found then
     select * into o from public.program_offers where id = offer;
