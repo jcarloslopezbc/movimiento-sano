@@ -5,8 +5,8 @@ import { Suspense } from "react";
 
 import { DraftNotice, HealthDisclaimer } from "@/features/onboarding/ui/legal-texts";
 import { OnboardingForm } from "@/features/onboarding/ui/onboarding-form";
+import { OnboardingScreen } from "@/features/onboarding/ui/onboarding-screen";
 import { isOnboardingDue } from "@/features/onboarding/ui/require-onboarded";
-import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = {
   title: "Cuéntanos de ti",
@@ -24,21 +24,10 @@ async function Questionnaire() {
 
 export default function OnboardingPage() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10">
-      <Card className="w-full max-w-lg">
-        <CardContent className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2 text-center">
-            <p className="eyebrow">Bienvenida</p>
-            <h1 className="text-3xl">Cuéntanos de ti</h1>
-            <p className="text-muted-foreground">
-              Con tus respuestas adaptamos tu entrenamiento. Solo te lo preguntamos una vez.
-            </p>
-          </div>
-          <Suspense>
-            <Questionnaire />
-          </Suspense>
-        </CardContent>
-      </Card>
-    </main>
+    <OnboardingScreen>
+      <Suspense>
+        <Questionnaire />
+      </Suspense>
+    </OnboardingScreen>
   );
 }
