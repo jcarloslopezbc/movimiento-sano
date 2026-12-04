@@ -1,7 +1,7 @@
 -- Workout sessions and set logs (docs/technical-spec.md §4.3, §4.4; odd/tasks/e5-workout-session.md S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000a01', 'log-student-a@test.local', '{}'),
@@ -34,6 +34,13 @@ insert into public.enrollments (id, user_id, program_id, status, starts_on, sour
   ('00000000-0000-0000-0000-000000002401', '00000000-0000-0000-0000-000000000a01', '00000000-0000-0000-0000-00000000a401', 'active', public.access_today(), 'manual'),
   ('00000000-0000-0000-0000-000000002402', '00000000-0000-0000-0000-000000000a02', '00000000-0000-0000-0000-00000000a401', 'active', public.access_today(), 'manual');
 
+-- Student A also has an enrollment in another program (regression: a session must pair an
+-- enrollment with a day of the same program).
+insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a402', 'logs-b', 'Logs B', 'core_sano', 48, true);
+insert into public.enrollments (id, user_id, program_id, status, starts_on, source) values
+  ('00000000-0000-0000-0000-000000002411', '00000000-0000-0000-0000-000000000a01', '00000000-0000-0000-0000-00000000a402', 'active', public.access_today(), 'manual');
+
 -- Student A logs a workout.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000a01", "role": "authenticated"}';
@@ -43,6 +50,11 @@ select lives_ok(
     values ('00000000-0000-0000-0000-000000003401', '00000000-0000-0000-0000-000000000a01', '00000000-0000-0000-0000-000000002401',
             '00000000-0000-0000-0000-00000000e401', 1, 1, 1, '00000000-0000-0000-0000-00000000c001')$$,
   'a student opens a session on a day she has unlocked');
+select throws_ok(
+  $$insert into public.workout_sessions (user_id, enrollment_id, workout_day_id, block_position, week, day_index, client_id)
+    values ('00000000-0000-0000-0000-000000000a01', '00000000-0000-0000-0000-000000002411',
+            '00000000-0000-0000-0000-00000000e402', 1, 1, 2, '00000000-0000-0000-0000-00000000c0b1')$$,
+  '42501', null, 'a session pairs her enrollment with a day of the same program');
 select is(
   (select day_index::int from public.workout_sessions), 1, 'she reads her own session');
 select lives_ok(
