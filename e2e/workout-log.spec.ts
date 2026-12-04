@@ -156,11 +156,19 @@ test("without network her sets and the finish wait on the phone and are sent onc
   await expect(page.getByText("Sin conexión: tu sesión se marcará como completada en cuanto vuelva la conexión.")).toBeVisible();
   expect(countSets(email)).toBe(0);
 
+  // Signing out needs the network: offline the queue is kept, never wiped, and she stays here.
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Necesitas conexión para cerrar sesión" })).toBeVisible();
+  await expect(page).toHaveURL(/\/app/);
+  await first.getByLabel("RPE").fill("8");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+
   await context.setOffline(false);
   const days = page.getByRole("navigation", { name: "Días de la semana" });
   await expect(days.getByRole("link", { name: "Día 1 · Completado" })).toBeVisible({ timeout: 30_000 });
   expect(countSets(email)).toBe(1);
-  expect(runSqlForEmail(`select weight_kg from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("42.00");
+  expect(runSqlForEmail(`select weight_kg || ' ' || rpe from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("42.00 8.0");
 
   // Sign-out wipes the queue on this phone.
   await page.getByRole("button", { name: "Cerrar sesión" }).click();

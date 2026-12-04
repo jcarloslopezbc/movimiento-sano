@@ -46,27 +46,40 @@ export async function deleteOfflineDatabase(factory: IDBFactory = indexedDB): Pr
 }
 
 export async function createIndexedDbQueueStore(factory: IDBFactory = indexedDB): Promise<QueueStore> {
-  const db = await open(factory);
-  // Another tab deleting the database (sign-out) closes this connection.
-  db.onversionchange = () => db.close();
+  let current: Promise<IDBDatabase> | null = null;
+  // Deleting the database (sign-out, in this tab or another) closes this connection; the next
+  // operation opens a fresh one instead of failing on the closed one.
+  const connection = (): Promise<IDBDatabase> =>
+    (current ??= open(factory).then((db) => {
+      db.onversionchange = () => {
+        db.close();
+        current = null;
+      };
+      return db;
+    }));
+  await connection();
   return {
     async put(entry) {
+      const db = await connection();
       const tx = db.transaction(STORE, "readwrite");
       tx.objectStore(STORE).put(entry);
       await done(tx);
     },
     async list(userId) {
+      const db = await connection();
       return (await all(db)).filter((entry) => entry.userId === userId).sort((a, b) => a.seq - b.seq);
     },
     async remove(id, seq) {
+      const db = await connection();
       // Read and delete in one transaction, so a newer version stored meanwhile is never deleted.
       const tx = db.transaction(STORE, "readwrite");
       const store = tx.objectStore(STORE);
-      const current = (await request(store.get(id))) as StoredEntry | undefined;
-      if (current?.seq === seq) store.delete(id);
+      const stored = (await request(store.get(id))) as StoredEntry | undefined;
+      if (stored?.seq === seq) store.delete(id);
       await done(tx);
     },
     async removeOthers(userId) {
+      const db = await connection();
       const tx = db.transaction(STORE, "readwrite");
       const store = tx.objectStore(STORE);
       const entries = (await request(store.getAll())) as StoredEntry[];
@@ -74,6 +87,7 @@ export async function createIndexedDbQueueStore(factory: IDBFactory = indexedDB)
       await done(tx);
     },
     async clear() {
+      const db = await connection();
       const tx = db.transaction(STORE, "readwrite");
       tx.objectStore(STORE).clear();
       await done(tx);
