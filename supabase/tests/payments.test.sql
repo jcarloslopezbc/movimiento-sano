@@ -3,7 +3,7 @@
 -- records checkouts, students read their own payments, and offers never exceed the program.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(43);
 
 -- Fixtures (as postgres): one published program with three offers.
 insert into auth.users (id, email) values
@@ -11,6 +11,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000602', 'oxxo@test.local'),
   ('00000000-0000-0000-0000-000000000603', 'year@test.local'),
   ('00000000-0000-0000-0000-000000000604', 'late@test.local'),
+  ('00000000-0000-0000-0000-000000000605', 'gone@test.local'),
+  ('00000000-0000-0000-0000-000000000606', 'refunded@test.local'),
   ('00000000-0000-0000-0000-0000000006c0', 'coach@test.local');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000006c0';
 insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
@@ -23,6 +25,12 @@ insert into public.program_offers (id, program_id, title, periods, price_mxn, ac
 insert into public.enrollments (user_id, program_id, status, starts_on, ends_on, source, block_from, block_to) values
   ('00000000-0000-0000-0000-000000000604', '00000000-0000-0000-0000-00000000a601', 'expired',
    public.access_today() - 400, public.access_today() - 30, 'manual', 1, 10);
+-- Refunded and pending enrollments do not count as bought.
+insert into public.enrollments (user_id, program_id, status, starts_on, ends_on, source, block_from, block_to) values
+  ('00000000-0000-0000-0000-000000000606', '00000000-0000-0000-0000-00000000a601', 'refunded',
+   public.access_today() - 100, null, 'manual', 1, 2),
+  ('00000000-0000-0000-0000-000000000606', '00000000-0000-0000-0000-00000000a601', 'pending',
+   public.access_today() - 50, null, 'manual', 3, 4);
 
 -- Only the service role records checkouts.
 set local role authenticated;
@@ -133,6 +141,24 @@ select throws_ok(
   $$select public.record_checkout('cs_nobody', null, '00000000-0000-0000-0000-00000000e601', 990, true)$$,
   '22004', null, 'a checkout without a buyer is refused');
 
+-- Refunded and pending enrollments are not bought blocks: the purchase starts at block 1.
+select public.record_checkout('cs_refunded', '00000000-0000-0000-0000-000000000606', '00000000-0000-0000-0000-00000000e601', 990, true);
+select results_eq(
+  $$select block_from::int, block_to::int from public.enrollments
+    where user_id = '00000000-0000-0000-0000-000000000606' and stripe_ref = 'cs_refunded'$$,
+  $$values (1, 2)$$,
+  'refunded and pending enrollments do not move the next purchase');
+
+-- A voucher paid after its buyer's account was deleted grants nothing and is kept for a refund.
+select public.record_checkout('cs_gone', '00000000-0000-0000-0000-000000000605', '00000000-0000-0000-0000-00000000e601', 990, false);
+reset role;
+delete from auth.users where id = '00000000-0000-0000-0000-000000000605';
+set local role service_role;
+select is((select status::text from public.record_checkout('cs_gone', '00000000-0000-0000-0000-000000000605', '00000000-0000-0000-0000-00000000e601', 990, true)),
+  'unfulfilled', 'a voucher paid after its buyer was deleted is unfulfilled');
+select is((select count(*)::int from public.enrollments where stripe_ref = 'cs_gone'), 0,
+  'a voucher of a deleted buyer grants nothing');
+
 -- An unknown offer is refused.
 select throws_ok(
   $$select public.record_checkout('cs_bad', '00000000-0000-0000-0000-000000000602', '00000000-0000-0000-0000-00000000e699', 990, true)$$,
@@ -149,7 +175,7 @@ select throws_ok($$update public.payments set status = 'paid' where provider_ses
 select is(public.next_purchasable_block('00000000-0000-0000-0000-00000000a601'), 3,
   'next_purchasable_block still answers for the caller');
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000006c0", "role": "authenticated"}';
-select is((select count(*)::int from public.payments), 8, 'staff read every payment');
+select is((select count(*)::int from public.payments), 10, 'staff read every payment');
 reset role;
 set local role anon;
 select throws_ok($$select count(*) from public.payments$$, '42501', null, 'anonymous visitors read no payments');
@@ -164,6 +190,9 @@ select lives_ok(
   $$insert into public.program_offers (program_id, title, periods, price_mxn, access_months)
     values ('00000000-0000-0000-0000-00000000a601', 'Seis', 6, 1, 1)$$,
   'an offer of 6 bimesters (12 blocks) is accepted');
+select throws_ok(
+  $$update public.program_offers set periods = 7 where id = '00000000-0000-0000-0000-00000000e602'$$,
+  '23514', null, 'an existing offer cannot grow past 12 blocks');
 select throws_ok(
   $$update public.programs set months_per_period = 3 where id = '00000000-0000-0000-0000-00000000a601'$$,
   '23514', null, 'months per period cannot grow past what an offer can sell');

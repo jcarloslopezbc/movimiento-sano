@@ -96,9 +96,14 @@ declare
   granted uuid;
 begin
   select * into strict pay from public.payments where id = payment for update;
-  perform pg_advisory_xact_lock(hashtextextended(pay.user_id::text || pay.program_id::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended(coalesce(pay.user_id::text, '') || pay.program_id::text, 0));
   -- Only a pending payment is granted, once.
   if pay.status <> 'pending' then
+    return pay;
+  end if;
+  -- The buyer's account was deleted while the voucher was pending: nobody to grant; staff refund it.
+  if pay.user_id is null then
+    update public.payments set status = 'unfulfilled' where id = payment returning * into pay;
     return pay;
   end if;
 
@@ -129,7 +134,8 @@ begin
 end;
 $$;
 
--- S3, S4: records a checkout session once (the first event about it copies the offer), and grants
+-- S3, S4: records a checkout session once (the first event about it copies the offer; later events
+-- are matched by session id only, their buyer, offer and amount are not compared), and grants
 -- it the first time it is reported paid. Pending stays pending until paid; failed, paid and
 -- unfulfilled never change again (Stripe sends no paid event after a failed voucher). Raises
 -- no_data_found (P0002) for an unknown offer and null_value_not_allowed (22004) without a buyer.
