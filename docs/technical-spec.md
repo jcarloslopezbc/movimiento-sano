@@ -201,7 +201,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 | Table | Key columns |
 | --- | --- |
 | `profiles` | `user_id` (auth.users), `role` (`student`, `coach`, `admin`), `display_name`, `timezone` |
-| `onboarding_answers` | `user_id`, `goal` (`strength`, `muscle_gain`, `fat_loss`, `recomposition`), `environment`, `level`, `postpartum_status`, `conditions text[]`, `health_disclaimer_accepted_at` |
+| `onboarding_answers` | `user_id` (one row per student, written once after her first purchase), `goal` (`strength`, `muscle_gain`, `fat_loss`, `recomposition`), `environment`, `level`, `postpartum_status` (`no`, `under_6_months`, `over_6_months`), `conditions text[]` (library condition tags), `legal_version`, `health_disclaimer_accepted_at`, `privacy_accepted_at` (`odd/tasks/e4-onboarding.md`) |
 | `enrollments` | `user_id`, `program_id`, `status` (`pending`, `active`, `paused`, `expired`, `refunded`), `starts_on`, `ends_on`, `source` (`stripe`, `manual`, `transfer`), `stripe_ref`, `unlock_offset`, `block_from`/`block_to` (null = whole program) |
 | `subscriptions` (Phase 2) | `user_id`, `product` (`technique_review`), `status` (`active`, `past_due`, `canceled`), `current_period_end`, `stripe_subscription_id` |
 | `payments` | `user_id`, `program_id`, `offer_id`, copy of the offer's `offer_periods` and `access_months`, `provider` (`stripe`, `transfer`), `provider_session_id unique` (Checkout session id or transfer reference `MS-XXXXXXXX`), `amount_mxn`, `status` (`pending`, `paid`, `failed`, `unfulfilled`), `enrollment_id` |

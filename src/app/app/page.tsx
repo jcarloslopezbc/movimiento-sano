@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { signOutAction } from "@/features/auth/ui/actions";
+import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 import { Button, buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
@@ -12,10 +13,12 @@ export const metadata: Metadata = {
   title: "Tu Guía Anual",
 };
 
-// Placeholder for the student home (E5: today screen). The proxy guarantees a session here.
+// Placeholder for the student home (E5: today screen). The proxy guarantees a session here; a
+// student who owes the onboarding is sent there first (odd/tasks/e4-onboarding.md S1).
 async function Greeting() {
   // Per-request content: Supabase reads the clock to validate the session.
   await connection();
+  await requireOnboarded();
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getClaims();
   const email = typeof data?.claims.email === "string" ? data.claims.email : "";
