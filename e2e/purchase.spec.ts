@@ -50,4 +50,7 @@ test("a student requests a bank transfer and sees the CLABE and her reference", 
   await page.goto("/app/compra/transferencia/MS-00000000");
   await expect(page.getByText("This page could not be found.")).toBeVisible();
   await expect(page.getByText(CLABE)).toHaveCount(0);
+  // A reference that is not of our format is not found either.
+  await page.goto("/app/compra/transferencia/not-a-reference");
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
 });
