@@ -1,0 +1,91 @@
+import { randomUUID } from "node:crypto";
+
+import { expect, test } from "@playwright/test";
+
+import { createUserWithPassword, runSqlForEmail, SECRET_KEY, signInWithPassword, uniqueEmail } from "./support";
+
+// Today screen (odd/tasks/e5-workout-session.md S1, S2, S6).
+test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run today e2e tests");
+
+const PASSWORD = "hoy de prueba 2026";
+
+// A published program whose block 1 uses a home/basic routine: day 1 with a follow-along video and
+// two exercises (one with a demo), day 2 without a video. The student starts today.
+function enrollWithHomeRoutine(email: string, environment: string, level: string) {
+  const slug = uniqueEmail("hoy").split("@")[0]!.toLowerCase();
+  const dayVideo = randomUUID();
+  const demoVideo = randomUUID();
+  runSqlForEmail(
+    `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published)
+                values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id),
+          b as (insert into public.blocks (program_id, position, title) select id, 1, 'Bloque base' from p returning id),
+          t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
+                select id, 'home', 'basic', 'Casa básico ${slug}', 4 from p returning id),
+          m as (insert into public.block_templates (block_id, workout_template_id, week_offset) select b.id, t.id, 0 from b, t),
+          dv as (insert into public.videos (provider, provider_id, title) values ('bunny', '${dayVideo}', 'Rutina día 1') returning id),
+          ev as (insert into public.videos (provider, provider_id, title) values ('bunny', '${demoVideo}', 'Sentadilla demo') returning id),
+          e1 as (insert into public.exercises (name, demo_video_id) select 'Sentadilla ${slug}', id from ev returning id),
+          e2 as (insert into public.exercises (name) values ('Plancha ${slug}') returning id),
+          d1 as (insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title, video_id)
+                 select t.id, 1, 4, 1, 'Pierna en casa', dv.id from t, dv returning id),
+          d2 as (insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
+                 select id, 1, 4, 2, 'Core en casa' from t returning id)
+     select 1;
+     -- One statement each, so the exercises keep their order.
+     insert into public.day_exercises (workout_day_id, position, exercise_id, sets_scheme, rest_seconds, tempo, intensity_type, intensity_value)
+     select d.id, 1, e.id, '[{"reps": 12, "count": 3}]', 60, '3-1-2-0', 'rpe', 7
+       from public.workout_days d join public.workout_templates t on t.id = d.workout_template_id, public.exercises e
+      where t.title = 'Casa básico ${slug}' and d.day_index = 1 and e.name = 'Sentadilla ${slug}';
+     insert into public.day_exercises (workout_day_id, position, exercise_id, sets_scheme)
+     select d.id, 2, e.id, '[{"seconds": 30, "count": 2}]'
+       from public.workout_days d join public.workout_templates t on t.id = d.workout_template_id, public.exercises e
+      where t.title = 'Casa básico ${slug}' and d.day_index = 1 and e.name = 'Plancha ${slug}';
+     with p as (select id from public.programs where slug = '${slug}')
+     insert into public.enrollments (user_id, program_id, status, starts_on, source)
+     select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual'
+       from auth.users u, p where u.email = :'email';
+     insert into public.onboarding_answers (user_id, goal, environment, level, postpartum_status, legal_version)
+     select id, 'strength', '${environment}', '${level}', 'no', 'draft-2026-12-04' from auth.users where email = :'email';`,
+    email,
+  );
+  return { dayVideo, demoVideo };
+}
+
+test("a student sees today's day of her routine, its video and its exercises, and can open another day", async ({ page }) => {
+  const email = uniqueEmail("hoy-casa");
+  await createUserWithPassword(email, PASSWORD);
+  const { dayVideo, demoVideo } = enrollWithHomeRoutine(email, "home", "basic");
+  await signInWithPassword(page, email, PASSWORD);
+
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(page.getByText("Bloque 1 · Semana 1 · Día 1")).toBeVisible();
+  await expect(page.getByTitle("Rutina día 1")).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${dayVideo}`);
+
+  const exercises = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem");
+  await expect(exercises).toHaveCount(2);
+  await expect(exercises.nth(0)).toContainText("Sentadilla");
+  await expect(exercises.nth(0)).toContainText("12×3 · RPE 7 · Descanso 60 s · Tempo 3-1-2-0");
+  await expect(exercises.nth(1)).toContainText("30s×2");
+  await exercises.nth(0).getByText("Ver demostración").click();
+  await expect(page.getByTitle("Sentadilla demo")).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${demoVideo}`);
+  await expect(exercises.nth(1).getByText("Ver demostración")).toHaveCount(0);
+
+  const days = page.getByRole("navigation", { name: "Días de la semana" });
+  await expect(days.getByRole("link", { name: "Día 1 · hoy" })).toHaveAttribute("aria-current", "page");
+  await days.getByRole("link", { name: "Día 2" }).click();
+  await expect(page).toHaveURL("/app?dia=2");
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await expect(page.getByTitle("Rutina día 1")).toHaveCount(0);
+  await expect(page.getByText(`Entraste como ${email}.`)).toBeVisible();
+});
+
+test("without a routine for her environment and level she is told it is being prepared", async ({ page }) => {
+  const email = uniqueEmail("hoy-gym");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "gym", "advanced");
+  await signInWithPassword(page, email, PASSWORD);
+
+  await expect(page.getByRole("heading", { level: 1, name: "Tu rutina se está preparando" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Ejercicios" })).toHaveCount(0);
+});

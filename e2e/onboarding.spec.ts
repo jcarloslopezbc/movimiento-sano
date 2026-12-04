@@ -78,7 +78,7 @@ test("after her first purchase a student answers the onboarding once, and the pu
   await page.getByRole("button", { name: "Empezar" }).click();
 
   await expect(page).toHaveURL("/app");
-  await expect(page.getByRole("heading", { level: 1, name: "Tu Guía Anual" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Tu rutina se está preparando" })).toBeVisible();
   expect(storedAnswers(email)).toBe("fat_loss|home|basic|under_6_months|Dolor lumbar,Rodilla|draft-2026-12-04|true|true");
 
   // Answered: the onboarding is no longer offered and the other pages open.

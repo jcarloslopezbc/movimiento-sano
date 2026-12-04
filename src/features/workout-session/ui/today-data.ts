@@ -1,0 +1,49 @@
+import "server-only";
+
+import { redirect } from "next/navigation";
+
+import { LOGIN_PATH } from "@/features/auth/domain/route-guard";
+import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
+
+import { readToday } from "../application/read-today";
+import { accessToday } from "../domain/today";
+import type { Today, Video } from "../domain/workout";
+import { readBunnyEmbedEnv } from "../infrastructure/bunny-embed";
+import { createSupabaseWorkoutRepository } from "../infrastructure/supabase-workout-repository";
+import { playerUrl } from "../infrastructure/video-player";
+
+export type PlayableVideo = { title: string; url: string };
+
+export type TodayPage =
+  | Exclude<Today, { status: "ready" }>
+  | (Omit<Extract<Today, { status: "ready" }>, "day" | "exercises" | "days"> & {
+      days: { dayIndex: number; title: string }[];
+      day: { dayIndex: number; title: string; video: PlayableVideo | null };
+      exercises: (Omit<Extract<Today, { status: "ready" }>["exercises"][number], "demoVideo"> & { demoVideo: PlayableVideo | null })[];
+    });
+
+function parseDayIndex(raw: string | string[] | undefined): number | null {
+  const value = typeof raw === "string" ? Number(raw) : NaN;
+  return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
+}
+
+// The Today screen's data (odd/tasks/e5-workout-session.md S1, S2, S6): videos become signed
+// player URLs only here, after the RLS-checked read.
+export async function loadToday(dia: string | string[] | undefined): Promise<TodayPage> {
+  const supabase = await createServerSupabase();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (typeof userId !== "string") redirect(LOGIN_PATH);
+
+  const today = await readToday(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), dayIndex: parseDayIndex(dia) });
+  if (today.status !== "ready") return today;
+
+  const bunny = readBunnyEmbedEnv();
+  const play = (video: Video | null): PlayableVideo | null => (video ? { title: video.title, url: playerUrl(video, bunny) } : null);
+  return {
+    ...today,
+    days: today.days.map(({ dayIndex, title }) => ({ dayIndex, title })),
+    day: { dayIndex: today.day.dayIndex, title: today.day.title, video: play(today.day.video) },
+    exercises: today.exercises.map((exercise) => ({ ...exercise, demoVideo: play(exercise.demoVideo) })),
+  };
+}

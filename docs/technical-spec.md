@@ -258,7 +258,7 @@ Resolves: enrollment → current block/week → `block_templates` → `workout_d
 ### 5.5 Signed video embeds
 
 - Enable Embed View Token Authentication on the Bunny Stream library.
-- Server-side signer: `token = sha256_hex(securityKey + videoGuid + expiresUnix)`; embed URL `https://iframe.mediadelivery.net/embed/{libraryId}/{videoGuid}?token={token}&expires={expires}`. Verify the exact formula against current Bunny docs before implementing.
+- Server-side signer: `token = sha256_hex(securityKey + videoGuid + expiresUnix)`; embed URL `https://player.mediadelivery.net/embed/{libraryId}/{videoGuid}?token={token}&expires={expires}` (verified 2026-12-04 against https://bunny.net/docs/stream-embed-token-authentication; implemented in `src/features/workout-session/infrastructure/bunny-embed.ts`, key `BUNNY_STREAM_EMBED_TOKEN_KEY`, unsigned while unset).
 - TTL ~4 h. Signed only after the RLS-checked content query succeeds. Security key never reaches the client.
 - Also enable allowed-referrer restriction to the app domain.
 - YouTube/Loom demos: migrate to Bunny during content load (they are public today).

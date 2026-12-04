@@ -334,7 +334,7 @@ function offerRow(input: OfferInput) {
 // Stored set group: exactly one target key (`reps`, `seconds` or `minutes`), an optional range end
 // (`<target>_max`), `count` and an optional `load_hint`; `reps` may be "max" (spec §4.1).
 type SetGroupRow = Record<string, unknown>;
-type DayExerciseRow = {
+export type DayExerciseRow = {
   id: string;
   workout_day_id: string;
   position: number;
@@ -355,7 +355,7 @@ type DayExerciseRow = {
   alternative: { name: string } | null;
 };
 
-const DAY_EXERCISE_COLUMNS =
+export const DAY_EXERCISE_COLUMNS =
   "id, workout_day_id, position, exercise_id, alternative_exercise_id, superset_group, sets_scheme, rest_seconds, rest_seconds_max, " +
   "tempo, intensity_type, intensity_value, intensity_value_max, goal_tag, requires_review, notes_md, " +
   "exercise:exercises!day_exercises_exercise_id_fkey(name), alternative:exercises!day_exercises_alternative_exercise_id_fkey(name)";

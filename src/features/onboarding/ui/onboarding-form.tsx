@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useId, type ReactNode } from "react";
+import { startTransition, useActionState, useId, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -96,8 +96,15 @@ function Acceptance({ name, state, children }: { name: "acceptDisclaimer" | "acc
 
 export function OnboardingForm({ disclaimer }: { disclaimer: ReactNode }) {
   const [state, action, pending] = useActionState(submitOnboardingAction, INITIAL_ONBOARDING_STATE);
+  // Submitted by hand, not as `<form action>`: React resets a form action's fields when the action's
+  // transition ends, which can come after the page streams and wipe answers she just fixed.
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => action(formData));
+  }
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form onSubmit={submit} className="flex flex-col gap-6">
       <SingleChoice name="goal" legend="Objetivo" options={GOALS} state={state} />
       <SingleChoice name="environment" legend="Dónde entrenas" options={ENVIRONMENTS} state={state} />
       <SingleChoice name="level" legend="Nivel" options={LEVELS} state={state} />
