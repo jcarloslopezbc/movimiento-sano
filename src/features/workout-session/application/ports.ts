@@ -1,6 +1,18 @@
-import type { ActiveEnrollment, DaySummary, Profile, Routine, TodayExercise } from "../domain/workout";
+import type { ActiveEnrollment, DaySummary, LoggedSet, OpenSession, Profile, Routine, SetValues, TodayExercise } from "../domain/workout";
 
-// What the Today screen needs from storage (Supabase student client in production: RLS hides
+// Storage refused a write for good (a constraint or a permission): sending it again cannot succeed,
+// so the phone's queue drops it instead of retrying (S5). Any other write failure is retryable.
+export class RefusedWriteError extends Error {
+  constructor(what: string, options?: ErrorOptions) {
+    super(`Storage refused ${what}`, options);
+    this.name = "RefusedWriteError";
+  }
+}
+
+// Where a session lives: her enrollment, the routine day, and her block and week in the block.
+export type SessionKey = { enrollmentId: string; dayId: string; blockPosition: number; week: number };
+
+// What the Today screen and set logging need from storage (Supabase student client in production: RLS hides
 // every block, routine, day and video she has not unlocked). Reads throw when storage fails.
 export interface WorkoutRepository {
   // Her active enrollment today (the latest started when several); null without one.
@@ -15,4 +27,19 @@ export interface WorkoutRepository {
   days(templateId: string, week: number): Promise<DaySummary[]>;
   // The exercises of a day in order, with their demo videos.
   exercises(dayId: string): Promise<TodayExercise[]>;
+  // Day indexes she completed in a block week (sessions with `completed_at`).
+  completedDays(enrollmentId: string, blockPosition: number, week: number): Promise<number[]>;
+  // The day's open session (not finished); null when she has not started it.
+  openSession(key: SessionKey): Promise<OpenSession | null>;
+  // Writes throw RefusedWriteError when storage refuses them for good.
+  // Opens the day's session; the same `clientId` or an already open session returns that session.
+  createSession(key: SessionKey & { userId: string; clientId: string }): Promise<OpenSession>;
+  // The sets of a session.
+  loggedSets(sessionId: string): Promise<LoggedSet[]>;
+  // Her latest logged values per exercise (by `exercise_id`), leaving out one session.
+  latestSetValues(exerciseIds: string[], excludeSessionId: string | null): Promise<Record<string, SetValues>>;
+  // Upsert on `clientId`: a retry updates the set it created.
+  saveSet(set: { sessionId: string; dayExerciseId: string; setIndex: number; clientId: string; values: SetValues }): Promise<void>;
+  // Marks the session finished (the day completed).
+  completeSession(sessionId: string): Promise<void>;
 }

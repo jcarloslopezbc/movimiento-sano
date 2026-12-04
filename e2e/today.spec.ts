@@ -65,11 +65,31 @@ test("a student sees today's day of her routine, its video and its exercises, an
   const exercises = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem");
   await expect(exercises).toHaveCount(2);
   await expect(exercises.nth(0)).toContainText("Sentadilla");
-  await expect(exercises.nth(0)).toContainText("12×3 · RPE 7 · Descanso 60 s · Tempo 3-1-2-0");
+  await expect(exercises.nth(0)).toContainText("12×3");
+  await expect(exercises.nth(0)).toContainText("RPE 7");
+  await expect(exercises.nth(0)).toContainText("Descanso 60 s");
+  await expect(exercises.nth(0)).toContainText("Tempo 3-1-2-0");
   await expect(exercises.nth(1)).toContainText("30s×2");
   await exercises.nth(0).getByText("Ver demostración").click();
   await expect(page.getByTitle("Sentadilla demo")).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${demoVideo}`);
+  await page.getByRole("button", { name: "Cerrar demostración" }).click();
+  await expect(page.getByTitle("Sentadilla demo")).toHaveCount(0);
   await expect(exercises.nth(1).getByText("Ver demostración")).toHaveCount(0);
+
+  // Tempo cue and rest timer (odd/tasks/e5-workout-session.md S4).
+  await expect(exercises.nth(0)).toContainText("Baja en 3 s · Pausa 1 s abajo · Sube en 2 s · Sin pausa arriba");
+  const timer = page.getByRole("timer", { name: "Descanso restante" });
+  await expect(timer).toHaveCount(0);
+  const firstSet = exercises.nth(0).getByRole("group", { name: "Serie 1" });
+  await firstSet.getByLabel("Peso (kg)").fill("20");
+  await firstSet.getByLabel("Repeticiones").fill("12");
+  await firstSet.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(firstSet.getByText("Guardada")).toBeVisible();
+  await expect(timer).toHaveText(/^(01:00|00:5\d)$/);
+  await page.getByRole("button", { name: "Agregar 15 segundos" }).click();
+  await expect(timer).toHaveText(/^01:(1[0-5]|0\d)$/);
+  await page.getByRole("button", { name: "Saltar" }).click();
+  await expect(timer).toHaveCount(0);
 
   const days = page.getByRole("navigation", { name: "Días de la semana" });
   await expect(days.getByRole("link", { name: "Día 1 · hoy" })).toHaveAttribute("aria-current", "page");

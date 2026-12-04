@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import { redirect } from "next/navigation";
 
 import { LOGIN_PATH } from "@/features/auth/domain/route-guard";
@@ -16,9 +18,13 @@ export type PlayableVideo = { title: string; url: string };
 
 export type TodayPage =
   | Exclude<Today, { status: "ready" }>
-  | (Omit<Extract<Today, { status: "ready" }>, "day" | "exercises" | "days"> & {
+  | (Omit<Extract<Today, { status: "ready" }>, "day" | "exercises" | "days" | "session"> & {
       days: { dayIndex: number; title: string }[];
-      day: { dayIndex: number; title: string; video: PlayableVideo | null };
+      day: { id: string; dayIndex: number; title: string; video: PlayableVideo | null };
+      // Client id of the day's session: the open one, or a fresh id its first set opens it with.
+      sessionClientId: string;
+      // The student the page is for: her offline queue is kept apart from other users of the phone.
+      userId: string;
       exercises: (Omit<Extract<Today, { status: "ready" }>["exercises"][number], "demoVideo"> & { demoVideo: PlayableVideo | null })[];
     });
 
@@ -40,10 +46,13 @@ export async function loadToday(dia: string | string[] | undefined): Promise<Tod
 
   const bunny = readBunnyEmbedEnv();
   const play = (video: Video | null): PlayableVideo | null => (video ? { title: video.title, url: playerUrl(video, bunny) } : null);
+  const { session, ...rest } = today;
   return {
-    ...today,
+    ...rest,
+    sessionClientId: session?.clientId ?? randomUUID(),
+    userId,
     days: today.days.map(({ dayIndex, title }) => ({ dayIndex, title })),
-    day: { dayIndex: today.day.dayIndex, title: today.day.title, video: play(today.day.video) },
+    day: { id: today.day.id, dayIndex: today.day.dayIndex, title: today.day.title, video: play(today.day.video) },
     exercises: today.exercises.map((exercise) => ({ ...exercise, demoVideo: play(exercise.demoVideo) })),
   };
 }

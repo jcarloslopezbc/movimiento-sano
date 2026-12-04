@@ -5,6 +5,7 @@ import type { WorkoutRepository } from "./ports";
 import { readToday } from "./read-today";
 
 const ENROLLMENT: ActiveEnrollment = {
+  id: "e-1",
   programId: "p-1",
   programTitle: "Guía anual",
   startsOn: "2026-12-01",
@@ -25,6 +26,13 @@ function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutReposito
     routineForBlock: vi.fn(async () => ({ templateId: "t-1", title: "Casa básico", weekOffset: 4 })),
     days: vi.fn(async () => DAYS),
     exercises: vi.fn(async () => []),
+    completedDays: vi.fn(async () => []),
+    openSession: vi.fn(async () => null),
+    createSession: vi.fn(async () => ({ id: "s-1", clientId: "c-s-1" })),
+    loggedSets: vi.fn(async () => []),
+    latestSetValues: vi.fn(async () => ({})),
+    saveSet: vi.fn(async () => undefined),
+    completeSession: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -42,7 +50,38 @@ describe("readToday", () => {
 
   it("opens the day she asks for, and skips completed days for the next one", async () => {
     expect(await readToday(repository(), { userId: "u-1", today: "2026-12-01", dayIndex: 2 })).toMatchObject({ day: DAYS[1], nextDayIndex: 1 });
-    expect(await readToday(repository(), { userId: "u-1", today: "2026-12-01", completedDays: [1] })).toMatchObject({ day: DAYS[1], nextDayIndex: 2 });
+  });
+
+  it("skips the days she completed in this block week for the next one", async () => {
+    const repo = repository({ completedDays: vi.fn(async () => [1]) });
+    expect(await readToday(repo, { userId: "u-1", today: "2027-01-12" })).toMatchObject({ day: DAYS[1], nextDayIndex: 2, completedDays: [1] });
+    expect(repo.completedDays).toHaveBeenCalledWith("e-1", 2, 3);
+  });
+
+  it("keeps the last day as the next one once the whole week is completed", async () => {
+    const repo = repository({ completedDays: vi.fn(async () => [1, 2]) });
+    expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toMatchObject({ status: "ready", day: DAYS[1], nextDayIndex: 2, completedDays: [1, 2] });
+  });
+
+  it("returns the sets logged in the day's open session and her latest values per exercise as prefill", async () => {
+    const squat = { id: "de-1", exerciseId: "x-1" };
+    const plank = { id: "de-2", exerciseId: "x-2" };
+    const logged = { clientId: "c-1", dayExerciseId: "de-1", setIndex: 1, weightKg: 40, reps: 10, durationS: null, rpe: null };
+    const earlier = { weightKg: 35, reps: 12, durationS: null, rpe: 7 };
+    const repo = repository({
+      exercises: vi.fn(async () => [squat, plank] as never),
+      openSession: vi.fn(async () => ({ id: "s-9", clientId: "c-s-9" })),
+      loggedSets: vi.fn(async () => [logged, { ...logged, dayExerciseId: "de-other", clientId: "c-2" }]),
+      latestSetValues: vi.fn(async () => ({ "x-1": earlier })),
+    });
+    const today = await readToday(repo, { userId: "u-1", today: "2026-12-01" });
+    expect(today).toMatchObject({ session: { id: "s-9" } });
+    if (today.status !== "ready") throw new Error("expected ready");
+    expect(today.exercises[0]).toMatchObject({ loggedSets: [logged], prefill: earlier });
+    expect(today.exercises[1]).toMatchObject({ loggedSets: [], prefill: null });
+    expect(repo.openSession).toHaveBeenCalledWith({ enrollmentId: "e-1", dayId: "d-1", blockPosition: 1, week: 1 });
+    expect(repo.loggedSets).toHaveBeenCalledWith("s-9");
+    expect(repo.latestSetValues).toHaveBeenCalledWith(["x-1", "x-2"], "s-9");
   });
 
   it("says why there is no workout: no enrollment, not started, no onboarding, no routine", async () => {
