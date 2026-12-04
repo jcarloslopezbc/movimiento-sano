@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { enqueue, type FinishEntryInput, type FlushResult, flushQueue, type QueueEntry, type QueueStore, type SendOutcome, type SetEntryInput } from "../application/sync-queue";
 import { createIndexedDbQueueStore, deleteOfflineDatabase } from "../infrastructure/indexeddb-queue-store";
 import { createMemoryQueueStore } from "../infrastructure/memory-queue-store";
+import { SESSION_ENDED } from "./session-messages";
 import { finishSessionAction, saveSetAction } from "./workout-actions";
 
 // Offline logging on the Today screen (odd/tasks/e5-workout-session.md S5): every set and the
@@ -19,6 +20,8 @@ export type SaveOutcome = EntryStatus;
 type OfflineSync = {
   online: boolean;
   pending: number;
+  // Why the queue is stuck when only she can unblock it (her session ended); null otherwise.
+  notice: string | null;
   statuses: Readonly<Record<string, EntryStatus>>;
   saveSet: (input: SetEntryInput) => Promise<SaveOutcome>;
   finish: (input: FinishEntryInput) => Promise<SaveOutcome>;
@@ -58,14 +61,35 @@ async function openStore(): Promise<QueueStore> {
   }
 }
 
-function toOutcome(result: { status: string; message?: string; retry?: boolean }): SendOutcome {
+function toOutcome(result: { status: string; message?: string; retry?: boolean; signedOut?: boolean }): SendOutcome {
   if (result.status === "saved" || result.status === "finished") return { status: "done" };
-  return result.retry ? { status: "retry" } : { status: "rejected", message: result.message ?? "No pudimos guardar." };
+  // A server hiccup retries silently; an ended session needs her, so its message is shown.
+  if (result.retry) return result.signedOut ? { status: "retry", message: result.message } : { status: "retry" };
+  return { status: "rejected", message: result.message ?? "No pudimos guardar." };
+}
+
+// With her session cookie gone, the proxy answers the action with a redirect to the login page, so
+// the call throws like a lost connection. Online, a read-only probe tells the two apart: /app
+// redirects only when she is signed out.
+async function sessionEnded(): Promise<boolean> {
+  if (!navigator.onLine) return false;
+  try {
+    const response = await fetch("/app", { method: "HEAD", redirect: "manual", cache: "no-store" });
+    return response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400);
+  } catch {
+    return false;
+  }
 }
 
 function send(userId: string) {
-  return async (entry: QueueEntry): Promise<SendOutcome> =>
-    entry.kind === "set" ? toOutcome(await saveSetAction({ ...entry.input, userId })) : toOutcome(await finishSessionAction({ ...entry.input, userId }));
+  return async (entry: QueueEntry): Promise<SendOutcome> => {
+    try {
+      return entry.kind === "set" ? toOutcome(await saveSetAction({ ...entry.input, userId })) : toOutcome(await finishSessionAction({ ...entry.input, userId }));
+    } catch (error) {
+      if (await sessionEnded()) return { status: "retry", message: SESSION_ENDED };
+      throw error;
+    }
+  };
 }
 
 export function OfflineSyncProvider({ userId, children }: { userId: string; children: React.ReactNode }) {
@@ -73,6 +97,7 @@ export function OfflineSyncProvider({ userId, children }: { userId: string; chil
   const store = useRef<Promise<QueueStore> | null>(null);
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const [pending, setPending] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<Record<string, EntryStatus>>({});
 
   const getStore = useCallback(() => (store.current ??= openStore()), []);
@@ -83,6 +108,7 @@ export function OfflineSyncProvider({ userId, children }: { userId: string; chil
       const result = await flushQueue(queue, userId, send(userId));
       const waiting = await queue.list(userId);
       setPending(result.pending);
+      setNotice(result.waiting?.message ?? null);
       setStatuses((current) => {
         const next = { ...current };
         for (const id of result.sent) next[id] = { state: "saved" };
@@ -116,10 +142,11 @@ export function OfflineSyncProvider({ userId, children }: { userId: string; chil
   }, [flush, router]);
 
   useEffect(() => {
-    if (pending === 0 || !online) return;
+    // Signed out: retrying every 15 s cannot help; reconnecting or coming back to the screen still flushes.
+    if (pending === 0 || !online || notice) return;
     const id = window.setInterval(() => void flush(), RETRY_MS);
     return () => window.clearInterval(id);
-  }, [pending, online, flush]);
+  }, [pending, online, notice, flush]);
 
   const submit = useCallback(
     async (entry: QueueEntry): Promise<SaveOutcome> => {
@@ -138,7 +165,7 @@ export function OfflineSyncProvider({ userId, children }: { userId: string; chil
   const saveSet = useCallback((input: SetEntryInput) => submit({ kind: "set", id: input.clientId, userId, input }), [submit, userId]);
   const finish = useCallback((input: FinishEntryInput) => submit({ kind: "finish", id: `finish:${input.sessionClientId}`, userId, input }), [submit, userId]);
 
-  const value = useMemo(() => ({ online, pending, statuses, saveSet, finish }), [online, pending, statuses, saveSet, finish]);
+  const value = useMemo(() => ({ online, pending, notice, statuses, saveSet, finish }), [online, pending, notice, statuses, saveSet, finish]);
   return <OfflineSyncContext.Provider value={value}>{children}</OfflineSyncContext.Provider>;
 }
 

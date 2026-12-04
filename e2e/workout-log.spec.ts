@@ -210,3 +210,28 @@ test("a set left on the phone is sent when she comes back, shows as saved and ca
   expect(countSets(email)).toBe(1);
   expect(runSqlForEmail(`select weight_kg from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("45.00");
 });
+
+// Her session ended with the screen open: the set waits on the phone, she is told to sign in again,
+// and it is sent once she does.
+test("when her session ended she is told to sign in again and her set is sent once she does", async ({ page, context }) => {
+  const email = uniqueEmail("expirada");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithTwoDays(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  await context.clearCookies();
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Tu sesión terminó. Vuelve a entrar para continuar." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Sesión terminada" })).toBeVisible();
+  expect(countSets(email)).toBe(0);
+
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(() => countSets(email), { timeout: 30_000 }).toBe(1);
+  await expect(page.getByRole("alert").filter({ hasText: "Tu sesión terminó" })).toHaveCount(0);
+});

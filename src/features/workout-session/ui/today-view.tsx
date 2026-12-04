@@ -16,7 +16,7 @@ import { RestTimerBar, RestTimerProvider } from "./rest-timer";
 import { countPlannedSets, savedSetKeys, supersetRails } from "./session-layout";
 import { SessionProgressBar, SessionProgressProvider } from "./session-progress";
 import { FinishButton, SetRows } from "./set-logger";
-import { SyncStatus } from "./sync-status";
+import { SyncNotice, SyncStatus } from "./sync-status";
 import type { TodayPage } from "./today-data";
 
 // The Today screen (odd/tasks/e5-workout-session.md S1-S3), laid out after the Stitch design
@@ -122,7 +122,9 @@ function Workout({ today }: { today: Ready }) {
             })}
           </nav>
 
-          {completed ? <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p> : null}
+          {completed ? null : <SyncNotice />}
+
+        {completed ? <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p> : null}
 
           {today.day.video ? (
             <section aria-label="Video de la sesión">

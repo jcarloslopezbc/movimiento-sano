@@ -61,6 +61,20 @@ describe("flushQueue", () => {
     expect(await flushQueue(store, ME, send)).toEqual({ sent: [], rejected: [], pending: 1 });
   });
 
+  it("reports why an entry has to wait (her session ended) and keeps it", async () => {
+    const store = createMemoryQueueStore();
+    await enqueue(store, set("a"), 1);
+    await enqueue(store, set("b"), 2);
+    const { sent, send } = recorder({ a: { status: "retry", message: "Tu sesión terminó. Vuelve a entrar para continuar." } });
+    expect(await flushQueue(store, ME, send)).toEqual({
+      sent: [],
+      rejected: [],
+      pending: 2,
+      waiting: { id: "a", message: "Tu sesión terminó. Vuelve a entrar para continuar." },
+    });
+    expect(sent).toEqual(["a"]);
+  });
+
   it("drops an entry the server refuses for good, reports why, and goes on", async () => {
     const store = createMemoryQueueStore();
     await enqueue(store, set("a"), 1);

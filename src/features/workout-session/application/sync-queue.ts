@@ -28,11 +28,12 @@ export interface QueueStore {
 }
 
 // done: stored on the server. rejected: refused for good (invalid data, no workout today).
-// retry: keep it and stop for now (server unavailable, signed out). A thrown error (no network)
-// counts as retry.
-export type SendOutcome = { status: "done" } | { status: "rejected"; message: string } | { status: "retry" };
+// retry: keep it and stop for now (server unavailable, signed out), with what she should know when
+// it is up to her (her session ended). A thrown error (no network) counts as a silent retry.
+export type SendOutcome = { status: "done" } | { status: "rejected"; message: string } | { status: "retry"; message?: string };
 
-export type FlushResult = { sent: string[]; rejected: { id: string; message: string }[]; pending: number };
+// `waiting`: the entry the flush stopped at, when the server said why.
+export type FlushResult = { sent: string[]; rejected: { id: string; message: string }[]; pending: number; waiting?: { id: string; message: string } };
 
 export async function enqueue(store: QueueStore, entry: QueueEntry, now: number): Promise<void> {
   await store.put({ ...entry, seq: now });
@@ -60,7 +61,10 @@ export async function flushQueue(store: QueueStore, userId: string, send: (entry
     } catch {
       outcome = { status: "retry" };
     }
-    if (outcome.status === "retry") break;
+    if (outcome.status === "retry") {
+      if (outcome.message) result.waiting = { id: entry.id, message: outcome.message };
+      break;
+    }
     await store.remove(entry.id, entry.seq);
     if (outcome.status === "done") result.sent.push(entry.id);
     else result.rejected.push({ id: entry.id, message: outcome.message });
