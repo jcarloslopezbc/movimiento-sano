@@ -34,11 +34,13 @@ async function Instructions({ params }: { params: PageProps<"/app/compra/transfe
   // Per-request content: the transfer is hers (RLS plus the user filter), so any other reference is a 404.
   await connection();
   const { reference } = await params;
+  // References look like MS-XXXXXXXX; anything else (including malformed escapes) is not hers.
+  if (!/^MS-[0-9A-F]{8}$/.test(reference)) notFound();
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getUser();
   const result = await readTransferInstructions(
     { repository: createSupabaseEnrollmentRepository(supabase) },
-    { userId: data.user?.id ?? null, reference: decodeURIComponent(reference) },
+    { userId: data.user?.id ?? null, reference },
   );
   if (result.status === "not_found") notFound();
   const { transfer, account } = result;

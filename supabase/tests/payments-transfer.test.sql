@@ -19,6 +19,9 @@ insert into public.program_offers (id, program_id, title, periods, price_mxn, ac
   ('00000000-0000-0000-0000-00000000e703', '00000000-0000-0000-0000-00000000a702', 'Borrador', null, 4490, 15, true),
   ('00000000-0000-0000-0000-00000000e704', '00000000-0000-0000-0000-00000000a701', 'Año', null, 4490, 15, true);
 
+-- Start from the shipped state of the one settings row (a local database may hold e2e data).
+update public.payment_settings set transfer_enabled = false, clabe = null, bank = null, recipient = null;
+
 -- S8: transfer details, off until staff set them.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000701", "role": "authenticated"}';
@@ -105,9 +108,9 @@ select isnt(
   (select provider_session_id from public.payments where status = 'paid' and user_id = '00000000-0000-0000-0000-000000000701'),
   'after a confirmed transfer a new request gets a new reference');
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000007c0", "role": "authenticated"}';
-select is((select status::text from public.reject_transfer((select id from public.payments where status = 'pending'))),
+select is((select status::text from public.reject_transfer((select id from public.payments where status = 'pending' and user_id = '00000000-0000-0000-0000-000000000701'))),
   'failed', 'staff reject a transfer that never arrived');
-select is((select status::text from public.confirm_transfer((select id from public.payments where status = 'failed'))),
+select is((select status::text from public.confirm_transfer((select id from public.payments where status = 'failed' and user_id = '00000000-0000-0000-0000-000000000701'))),
   'failed', 'a rejected transfer cannot be confirmed afterwards');
 reset role;
 select is((select count(*)::int from public.enrollments where user_id = '00000000-0000-0000-0000-000000000701'), 1,

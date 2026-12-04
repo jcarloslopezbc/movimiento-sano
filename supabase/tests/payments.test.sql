@@ -175,7 +175,8 @@ select throws_ok($$update public.payments set status = 'paid' where provider_ses
 select is(public.next_purchasable_block('00000000-0000-0000-0000-00000000a601'), 3,
   'next_purchasable_block still answers for the caller');
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000006c0", "role": "authenticated"}';
-select is((select count(*)::int from public.payments), 10, 'staff read every payment');
+select is((select count(*)::int from public.payments where program_id = '00000000-0000-0000-0000-00000000a601'), 10,
+  'staff read every payment');
 reset role;
 set local role anon;
 select throws_ok($$select count(*) from public.payments$$, '42501', null, 'anonymous visitors read no payments');
