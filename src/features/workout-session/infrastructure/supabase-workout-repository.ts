@@ -6,6 +6,7 @@ import { DAY_EXERCISE_COLUMNS, type DayExerciseRow, toDayExercises } from "@/fea
 
 import type { WorkoutRepository } from "../application/ports";
 import type { LoggedSet, SetValues, Video } from "../domain/workout";
+import { writeError } from "./write-error";
 
 // Student client: RLS returns only what she has unlocked (blocks, routines, days, exercises,
 // videos), so an empty answer means "not yours yet", never someone else's data.
@@ -148,7 +149,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         )
         .select("id, client_id")
         .single();
-      if (error) fail("the session", error);
+      if (error) throw writeError("the session", error);
       return { id: data.id, clientId: data.client_id };
     },
 
@@ -202,12 +203,12 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         },
         { onConflict: "client_id" },
       );
-      if (error) fail("the set", error);
+      if (error) throw writeError("the set", error);
     },
 
     async completeSession(sessionId) {
       const { error } = await supabase.from("workout_sessions").update({ completed_at: new Date().toISOString() }).eq("id", sessionId).is("completed_at", null);
-      if (error) fail("the session", error);
+      if (error) throw writeError("the session", error);
     },
   };
 }

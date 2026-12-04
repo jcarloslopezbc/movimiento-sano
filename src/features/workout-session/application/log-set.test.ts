@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ActiveEnrollment } from "../domain/workout";
 import { finishSession, logSet } from "./log-set";
-import type { WorkoutRepository } from "./ports";
+import { RefusedWriteError, type WorkoutRepository } from "./ports";
 
 const ENROLLMENT: ActiveEnrollment = {
   id: "e-1",
@@ -78,6 +78,16 @@ describe("logSet", () => {
     expect(await logSet(repository({ activeEnrollment: vi.fn(async () => null) }), REQUEST)).toEqual({ status: "no_workout" });
     expect(await logSet(repository({ saveSet: vi.fn(async () => { throw new Error("down"); }) }), REQUEST)).toEqual({ status: "unavailable" });
   });
+
+  // A write the database refuses for good (a constraint, RLS) must not be retried by the phone's
+  // queue forever (S5): it is "refused", not "unavailable".
+  it("says when storage refuses the set for good", async () => {
+    const refuse = vi.fn(async () => {
+      throw new RefusedWriteError("the set");
+    });
+    expect(await logSet(repository({ saveSet: refuse }), REQUEST)).toEqual({ status: "refused" });
+    expect(await logSet(repository({ createSession: refuse }), REQUEST)).toEqual({ status: "refused" });
+  });
 });
 
 describe("finishSession", () => {
@@ -97,5 +107,6 @@ describe("finishSession", () => {
     const request = { userId: "u-1", today: "2027-01-12", dayId: "d-1", sessionClientId: "c-session" };
     expect(await finishSession(repository({ activeEnrollment: vi.fn(async () => null) }), request)).toEqual({ status: "no_workout" });
     expect(await finishSession(repository({ completeSession: vi.fn(async () => { throw new Error("down"); }) }), request)).toEqual({ status: "unavailable" });
+    expect(await finishSession(repository({ completeSession: vi.fn(async () => { throw new RefusedWriteError("the session"); }) }), request)).toEqual({ status: "refused" });
   });
 });

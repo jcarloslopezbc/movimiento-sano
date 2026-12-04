@@ -1,6 +1,6 @@
 import { currentPosition } from "../domain/today";
 import type { OpenSession, SetValues } from "../domain/workout";
-import type { SessionKey, WorkoutRepository } from "./ports";
+import { RefusedWriteError, type SessionKey, type WorkoutRepository } from "./ports";
 
 // S3: logging sets and finishing the session. The session of a day opens with its first set, in
 // the block and week she is in now; every write is an upsert on a client id, so a retry never
@@ -39,7 +39,8 @@ async function ensureSession(repository: WorkoutRepository, request: SessionRequ
   }
 }
 
-export type LogSetResult = { status: "saved" } | { status: "invalid" } | { status: "no_workout" } | { status: "unavailable" };
+// refused: storage turned the write down for good (constraint, RLS); unavailable: try again later.
+export type LogSetResult = { status: "saved" } | { status: "invalid" } | { status: "no_workout" } | { status: "refused" } | { status: "unavailable" };
 
 export async function logSet(
   repository: WorkoutRepository,
@@ -51,12 +52,12 @@ export async function logSet(
     if (!session) return { status: "no_workout" };
     await repository.saveSet({ sessionId: session.id, dayExerciseId: request.dayExerciseId, setIndex: request.setIndex, clientId: request.clientId, values: request.values });
     return { status: "saved" };
-  } catch {
-    return { status: "unavailable" };
+  } catch (error) {
+    return error instanceof RefusedWriteError ? { status: "refused" } : { status: "unavailable" };
   }
 }
 
-export type FinishSessionResult = { status: "finished" } | { status: "no_workout" } | { status: "unavailable" };
+export type FinishSessionResult = { status: "finished" } | { status: "no_workout" } | { status: "refused" } | { status: "unavailable" };
 
 // Finishing marks the day completed, also when she logged no set.
 export async function finishSession(repository: WorkoutRepository, request: SessionRequest): Promise<FinishSessionResult> {
@@ -65,7 +66,7 @@ export async function finishSession(repository: WorkoutRepository, request: Sess
     if (!session) return { status: "no_workout" };
     await repository.completeSession(session.id);
     return { status: "finished" };
-  } catch {
-    return { status: "unavailable" };
+  } catch (error) {
+    return error instanceof RefusedWriteError ? { status: "refused" } : { status: "unavailable" };
   }
 }
