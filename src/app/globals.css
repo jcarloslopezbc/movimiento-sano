@@ -18,6 +18,7 @@
   --brand-strong: #e6003d;
   --brand-dark: #d4003a;
   --brand-soft: #ffe3ea;
+  --brand-deep: #b80032; /* red text on --brand-soft: 5.5:1 (brand-dark there is only 4.5:1) */
   --brand-night: #0a0619;
   --cream: #fff8f5;
   --ink: #1b1530;
@@ -37,12 +38,18 @@
   --primary-hover: var(--brand-dark);
   --primary-foreground: #ffffff;
   --secondary: var(--brand-soft);
-  --secondary-foreground: var(--brand-dark);
+  --secondary-foreground: var(--brand-deep);
   --muted: #f8ede9;
   --muted-foreground: var(--ink-soft);
   --accent: var(--brand-soft);
-  --accent-foreground: var(--brand-dark);
+  --accent-foreground: var(--brand-deep);
   --destructive: #b42318;
+  /* Status tones (Stitch "Entrenamiento de Hoy"): saved sets use success,
+     hypertrophy goals and offline notices use warning. */
+  --success: #dcfce7;
+  --success-foreground: #166534;
+  --warning: #fef9c3;
+  --warning-foreground: #854d0e;
   --border: var(--line);
   --input: #e4d3ce;
   --ring: var(--brand);
@@ -69,6 +76,10 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -76,6 +87,7 @@
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
   --color-brand-soft: var(--brand-soft);
+  --color-brand-deep: var(--brand-deep);
   --color-brand-night: var(--brand-night);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);

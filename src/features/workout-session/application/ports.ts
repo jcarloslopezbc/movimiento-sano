@@ -1,5 +1,14 @@
 import type { ActiveEnrollment, DaySummary, LoggedSet, OpenSession, Profile, Routine, SetValues, TodayExercise } from "../domain/workout";
 
+// Storage refused a write for good (a constraint or a permission): sending it again cannot succeed,
+// so the phone's queue drops it instead of retrying (S5). Any other write failure is retryable.
+export class RefusedWriteError extends Error {
+  constructor(what: string, options?: ErrorOptions) {
+    super(`Storage refused ${what}`, options);
+    this.name = "RefusedWriteError";
+  }
+}
+
 // Where a session lives: her enrollment, the routine day, and her block and week in the block.
 export type SessionKey = { enrollmentId: string; dayId: string; blockPosition: number; week: number };
 
@@ -22,6 +31,7 @@ export interface WorkoutRepository {
   completedDays(enrollmentId: string, blockPosition: number, week: number): Promise<number[]>;
   // The day's open session (not finished); null when she has not started it.
   openSession(key: SessionKey): Promise<OpenSession | null>;
+  // Writes throw RefusedWriteError when storage refuses them for good.
   // Opens the day's session; the same `clientId` or an already open session returns that session.
   createSession(key: SessionKey & { userId: string; clientId: string }): Promise<OpenSession>;
   // The sets of a session.

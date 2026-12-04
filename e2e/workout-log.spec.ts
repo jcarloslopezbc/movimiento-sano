@@ -110,7 +110,7 @@ test("a student logs her sets, finds them after a reload, finishes the day and g
   expect(countSets(email)).toBe(3);
 
   // Finishing completes day 1 and makes day 2 today.
-  await page.getByRole("button", { name: "Terminar entrenamiento" }).click();
+  await page.getByRole("button", { name: "Finalizar sesión" }).click();
   const days = page.getByRole("navigation", { name: "Días de la semana" });
   await expect(days.getByRole("link", { name: "Día 1 · Completado" })).toBeVisible();
   await expect(days.getByRole("link", { name: "Día 2 · hoy" })).toHaveAttribute("aria-current", "page");
@@ -126,4 +126,112 @@ test("a student logs her sets, finds them after a reload, finishes the day and g
   await days.getByRole("link", { name: "Día 1 · Completado" }).click();
   await expect(page.getByText("Completado. ¡Buen trabajo!")).toBeVisible();
   await expect(page.getByRole("button", { name: "Guardar serie" })).toHaveCount(0);
+});
+
+// Offline logging (odd/tasks/e5-workout-session.md S5): with the screen open and no network, sets and
+// the finish stay on the phone and reach the server once, in order, when the network returns.
+test("without network her sets and the finish wait on the phone and are sent once when it returns", async ({ page, context }) => {
+  const email = uniqueEmail("offline");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithTwoDays(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  const status = page.getByRole("status").filter({ hasText: /Sincronizado|Sin conexión|Enviando/ });
+  await expect(status).toHaveText("Sincronizado");
+
+  await context.setOffline(true);
+  await expect(status).toHaveText("Sin conexión");
+  const squat = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0);
+  const first = squat.getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+  // Saved again with new values while still offline: one set, the latest values.
+  await first.getByLabel("Peso (kg)").fill("42");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+  await expect(status).toHaveText("Sin conexión · Guardado en el teléfono");
+  await page.getByRole("button", { name: "Finalizar sesión" }).click();
+  await expect(page.getByText("Sin conexión: tu sesión se marcará como completada en cuanto vuelva la conexión.")).toBeVisible();
+  expect(countSets(email)).toBe(0);
+
+  // Signing out needs the network: offline the queue is kept, never wiped, and she stays here.
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Necesitas conexión para cerrar sesión" })).toBeVisible();
+  await expect(page).toHaveURL(/\/app/);
+  await first.getByLabel("RPE").fill("8");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+
+  await context.setOffline(false);
+  const days = page.getByRole("navigation", { name: "Días de la semana" });
+  await expect(days.getByRole("link", { name: "Día 1 · Completado" })).toBeVisible({ timeout: 30_000 });
+  expect(countSets(email)).toBe(1);
+  expect(runSqlForEmail(`select weight_kg || ' ' || rpe from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("42.00 8.0");
+
+  // Sign-out wipes the queue on this phone.
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  const databases = await page.evaluate(async () => (await indexedDB.databases()).map((database) => database.name));
+  expect(databases).not.toContain("movimiento-sano");
+});
+
+// A set left on the phone when she closed the screen offline is sent the next time she opens it;
+// the screen then shows it as saved, and saving it again updates that same set.
+test("a set left on the phone is sent when she comes back, shows as saved and can be saved again", async ({ page, context }) => {
+  const email = uniqueEmail("pendiente");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithTwoDays(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  await context.setOffline(true);
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+  await page.close();
+  await context.setOffline(false);
+  expect(countSets(email)).toBe(0);
+
+  const again = await context.newPage();
+  await again.goto("/app");
+  const row = again.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await expect(row.getByText("Guardada", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(row.getByLabel("Peso (kg)")).toHaveValue("40");
+  expect(countSets(email)).toBe(1);
+
+  await row.getByLabel("Peso (kg)").fill("45");
+  await row.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(row.getByText("Guardada", { exact: true })).toBeVisible();
+  await expect(row.getByRole("alert")).toHaveCount(0);
+  expect(countSets(email)).toBe(1);
+  expect(runSqlForEmail(`select weight_kg from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("45.00");
+});
+
+// Her session ended with the screen open: the set waits on the phone, she is told to sign in again,
+// and it is sent once she does.
+test("when her session ended she is told to sign in again and her set is sent once she does", async ({ page, context }) => {
+  const email = uniqueEmail("expirada");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithTwoDays(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  await context.clearCookies();
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Tu sesión terminó. Vuelve a entrar para continuar." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Sesión terminada" })).toBeVisible();
+  expect(countSets(email)).toBe(0);
+
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(() => countSets(email), { timeout: 30_000 }).toBe(1);
+  await expect(page.getByRole("alert").filter({ hasText: "Tu sesión terminó" })).toHaveCount(0);
 });
