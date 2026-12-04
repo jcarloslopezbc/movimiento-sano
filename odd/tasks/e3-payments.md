@@ -19,7 +19,7 @@ Context: spec §2 (payments row), §4.2, §5.1-§5.2; `odd/tasks/e2-sale-periods
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
 | T1 | S3 S7 | inline | done (L5-L8) | 3b9c13b, 7b4db9e, 78f8e4e |
-| T1b | S4 S8 | inline | open | |
+| T1b | S4 S8 | inline | done (L12) | see git log |
 | T2 | S1 S2 | inline | open | |
 | T3 | S3 | inline | open | |
 | T4 | S1 S4 S6 | inline | open | |
@@ -48,3 +48,6 @@ Route evidence: sequential slices sharing the schema; no parallel units, no writ
 - L9 (2026-12-03, user): "Si tengo una cuenta de prueba en stripe, seria solo para pago con tarjeta. Hay que contemplar el pago por trasnferencia pero para esto seria enviarle la ifnormacion por correo o mostrarlo los datos de la cuenta clabe, banco y destinatario, esto deberia ser configurable por el administrador". New requirement: bank transfer payment with admin-configurable CLABE, bank and recipient, shown to the student and/or sent by email. Open: how a transfer becomes access, and whether OXXO stays.
 - L10 (2026-12-03, user, on how a transfer becomes access): "Admin confirma en panel (Recommended)".
 - L11 (2026-12-03, user, on OXXO): "Quitar OXXO (Recommended)". Stripe takes cards only; cash is covered by the transfer. S2 and S4 rewritten; T1b added; T3-T5 adjusted. T1's pending state (S4 of T1, async voucher) now serves transfers; its Stripe async path stays harmless (cards are paid at completion).
+- L12: T1b (`supabase/migrations/20261204130000_transfer_payments.sql`): `payment_settings` (one row; CLABE 18 digits, bank, recipient; transfers can only be enabled with all three; signed-in users read, staff update), `payments.provider` 'stripe' or 'transfer', enrollment source `transfer` (Stripe ref only for cards), `request_transfer(offer)` (signed-in student; one pending per student and offer; reference `MS-XXXXXXXX` in `provider_session_id`; refuses when disabled 55000, offer not on sale P0002, nothing left 23514), `confirm_transfer` / `reject_transfer` (staff; confirm goes through `grant_payment`). Checks: RED observed (relation missing), GREEN `supabase/tests/payments-transfer.test.sql` 31/31, pgTAP 295 (10 files). Risk: item 2 → independent verifier.
+- L13: Independent verifier of c96f89e: S4 and S8 met, no blockers (buyer is always the caller, offer data server-side, staff-only confirm/reject, idempotent, replaced `grant_payment` differs only in source/stripe_ref, T1 path unchanged). Added its probe: staff cannot confirm a card payment as a transfer (P0002). Advisories kept: a 32-bit reference collision raises 23505 (the student retries); the UI must check `transfer_enabled` before showing details; `confirm_transfer` returns a rejected/unfulfilled row unchanged (callers check `status`). pgTAP 296. Scratch /tmp/tmp.fjaalnk3Im removed.
+- L14: Native review of 7b4db9e..11f39f7 (T1b; lenses risk, reliability; consent granted): approved, acknowledged (lineage review-9bf9a9688987d0b6, authority burned). Its two test suggestions added: a second confirmed transfer grants blocks 3-4; `reject_transfer` refuses students (42501), leaves a confirmed transfer paid and refuses a card payment (P0002). Transfer tests 36/36.
