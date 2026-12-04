@@ -126,26 +126,38 @@ async function seedLibrary(db: SupabaseClient, seed: SeedData): Promise<number> 
 }
 
 type Resolve = (specifier: string, context: unknown) => unknown;
-// `registerHooks` (Node 22.15+) is newer than the installed @types/node.
-const { registerHooks } = nodeModule as unknown as { registerHooks(hooks: { resolve(specifier: string, context: unknown, nextResolve: Resolve): unknown }): void };
+type RegisterHooks = (hooks: { resolve(specifier: string, context: unknown, nextResolve: Resolve): unknown }) => void;
 
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try {
-      return nextResolve(specifier, context);
-    } catch (error) {
-      const missingFile = (error as { code?: string }).code === "ERR_MODULE_NOT_FOUND";
-      if (missingFile && specifier.startsWith(".") && !/\.\w+$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
-      throw error;
-    }
-  },
-});
+// Lets this script import the CMS modules (see the header). `registerHooks` needs Node 22.15+ and is
+// newer than the installed @types/node; on an older Node it returns false and only the routine is
+// skipped, so the program and the library still seed.
+function registerTsResolve(): boolean {
+  const { registerHooks } = nodeModule as unknown as { registerHooks?: RegisterHooks };
+  if (typeof registerHooks !== "function") return false;
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      try {
+        return nextResolve(specifier, context);
+      } catch (error) {
+        const missingFile = (error as { code?: string }).code === "ERR_MODULE_NOT_FOUND";
+        if (missingFile && specifier.startsWith(".") && !/\.\w+$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
+        throw error;
+      }
+    },
+  });
+  return true;
+}
 
 // The base gym routine of the program, built through the CMS repository. A routine with the same
 // title already in the program is kept untouched (the coach may have edited it). Catalog exercises
 // are matched by name ignoring case and only added, never edited. A routine that fails half way is
 // removed again so the next run does not mistake it for a finished one.
 async function seedRoutine(db: SupabaseClient) {
+  if (!registerTsResolve()) {
+    console.error(`Routine skipped: it needs Node 22.15 or newer (running ${process.version}).`);
+    process.exitCode = 2;
+    return;
+  }
   const { exerciseKey, dayExerciseInput, parseRoutinePlan } = await import("./routine-plan.ts");
   const { createSupabaseContentRepository } = await import("../../src/features/program/infrastructure/supabase-content-repository.ts");
   const plan = parseRoutinePlan(JSON.parse(readFileSync(new URL("./rutina-gym-base.json", import.meta.url), "utf8")));
@@ -184,8 +196,12 @@ async function seedRoutine(db: SupabaseClient) {
       }
     }
   } catch (error) {
-    await repository.deleteTemplate(template.value);
-    fail(`Could not create the routine (removed again): ${error instanceof Error ? error.message : String(error)}`);
+    const reason = error instanceof Error ? error.message : String(error);
+    const removed = await repository.deleteTemplate(template.value);
+    if (removed.status !== "ok") {
+      fail(`Could not create the routine (${reason}), nor remove it again (${removed.status}): delete "${plan.routine.title}" in the CMS before the next run.`);
+    }
+    fail(`Could not create the routine (removed again): ${reason}`);
   }
   const rows = plan.days.reduce((total, day) => total + day.exercises.length, 0);
   console.log(`Routine "${plan.routine.title}": created (${plan.days.length} days, ${rows} exercise rows); catalog exercises created ${exercisesCreated}, kept ${plan.exercises.length - exercisesCreated}. Mapped to no block.`);
