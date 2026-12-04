@@ -161,7 +161,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000007c0", "role": "authenticated"}';
 select is(
   (select status::text from public.reject_transfer((select id from public.payments
-     where user_id = '00000000-0000-0000-0000-000000000701' and status = 'paid' order by created_at desc, provider_session_id limit 1))),
+     where user_id = '00000000-0000-0000-0000-000000000701' and provider = 'transfer' and status = 'paid' limit 1))),
   'paid', 'rejecting a confirmed transfer leaves it paid');
 select throws_ok($$select public.reject_transfer((select id from public.payments where provider_session_id = 'cs_card'))$$, 'P0002', null,
   'staff cannot reject a card payment as a transfer');

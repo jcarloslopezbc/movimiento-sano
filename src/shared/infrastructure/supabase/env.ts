@@ -50,3 +50,16 @@ export function readSupabaseAuthSecretKey(
   }
   return value;
 }
+
+// Server-only secret API key for the few server paths that act without a signed-in student
+// (the Stripe webhook records a payment). It bypasses Row Level Security: never expose it, and
+// use it only through `createServiceSupabase`.
+export function readSupabaseSecretKey(
+  source: Record<string, string | undefined> = process.env,
+): string {
+  const value = source.SUPABASE_SECRET_KEY;
+  if (!value?.startsWith("sb_secret_")) {
+    throw new Error("Invalid or missing SUPABASE_SECRET_KEY: use a secret API key (sb_secret_...)");
+  }
+  return value;
+}
