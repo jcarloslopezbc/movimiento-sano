@@ -30,12 +30,12 @@ function FormMessage({ state }: { state: LoginState }) {
 }
 
 // Password with a 44 px show/hide toggle (Stitch "Inicio de Sesión").
-function PasswordField({ invalid }: { invalid: boolean }) {
+function PasswordField({ id, invalid }: { id: string; invalid: boolean }) {
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">
       <Input
-        id="password"
+        id={id}
         name="password"
         type={shown ? "text" : "password"}
         autoComplete="current-password"
@@ -49,7 +49,7 @@ function PasswordField({ invalid }: { invalid: boolean }) {
         size="icon-touch"
         aria-label="Mostrar contraseña"
         aria-pressed={shown}
-        aria-controls="password"
+        aria-controls={id}
         onClick={() => setShown((value) => !value)}
         className="absolute top-0 right-0 text-muted-foreground"
       >
@@ -59,8 +59,9 @@ function PasswordField({ invalid }: { invalid: boolean }) {
   );
 }
 
-// The other way in, under a divider: password from the code flow, code from the password flow.
-const SWITCH = "border-t pt-3";
+// Divider above the secondary actions: the other way in (password or code) and, on the code
+// step, changing the email or resending the code.
+const DIVIDER = "border-t pt-3";
 
 export function LoginForm({
   next,
@@ -95,7 +96,7 @@ export function LoginForm({
         <Button type="submit" name="intent" value="send" size="lg" disabled={pending}>
           {pending ? "Enviando…" : "Enviar código"}
         </Button>
-        <div className={SWITCH}>
+        <div className={DIVIDER}>
           <Button
             type="submit"
             name="intent"
@@ -132,13 +133,13 @@ export function LoginForm({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="password">Contraseña</Label>
-          <PasswordField invalid={Boolean(state.error)} />
+          <PasswordField id="password" invalid={Boolean(state.error)} />
         </div>
         <FormMessage state={state} />
         <Button type="submit" name="intent" value="password-sign-in" size="lg" disabled={pending}>
           {pending ? "Entrando…" : "Entrar"}
         </Button>
-        <div className={SWITCH}>
+        <div className={DIVIDER}>
           <Button
             type="submit"
             name="intent"
@@ -178,7 +179,7 @@ export function LoginForm({
           required
           autoFocus
           aria-invalid={Boolean(state.error) || undefined}
-          placeholder="••••••"
+          placeholder={"•".repeat(LOGIN_CODE_LENGTH)}
           className="h-14 text-center font-display text-2xl tracking-[0.5em] tabular-nums placeholder:text-muted-foreground/40"
         />
       </div>
@@ -186,7 +187,7 @@ export function LoginForm({
       <Button type="submit" name="intent" value="verify" size="lg" disabled={pending}>
         {pending ? "Entrando…" : "Entrar"}
       </Button>
-      <div className={`flex justify-between gap-2 ${SWITCH}`}>
+      <div className={`flex justify-between gap-2 ${DIVIDER}`}>
         <Button
           type="submit"
           name="intent"

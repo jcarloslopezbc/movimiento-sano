@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   createStudent,
+  createUserWithPassword,
   runSqlForEmail,
   SECRET_KEY,
   signInWithPassword,
@@ -749,4 +750,18 @@ test("the password can be shown and hidden again before signing in", async ({ pa
   await reveal.click();
   await expect(password).toHaveAttribute("type", "password");
   await expect(password).toHaveValue("mi clave secreta");
+});
+
+test("a student signs in with her password while it is shown", async ({ page }) => {
+  const email = uniqueEmail("clave-visible");
+  await createUserWithPassword(email, "mi clave visible 2026");
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Entrar con contraseña" }).click();
+  // Wait for the password step; filling earlier would type into the replaced email form.
+  await expect(page.getByLabel("Contraseña", { exact: true })).toBeVisible();
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill("mi clave visible 2026");
+  await page.getByRole("button", { name: "Mostrar contraseña" }).click();
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page).toHaveURL(/\/app/);
 });
