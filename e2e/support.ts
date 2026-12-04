@@ -52,13 +52,14 @@ export async function signInWithPassword(page: Page, email: string, password: st
 
 // Runs SQL on the local database as postgres. The email travels as a psql variable
 // (`:'email'`), never inside the SQL text.
-export function runSqlForEmail(sql: string, email: string) {
+// Runs SQL as postgres with :'email' set; returns what psql printed (unaligned, tuples only).
+export function runSqlForEmail(sql: string, email: string): string {
   try {
-    execFileSync(
+    return execFileSync(
       "docker",
       ["exec", "-i", DB_CONTAINER, "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-v", `email=${email}`],
-      { input: sql, stdio: ["pipe", "pipe", "pipe"] },
-    );
+      { input: sql, stdio: ["pipe", "pipe", "pipe"], encoding: "utf8" },
+    ).trim();
   } catch (error) {
     throw new Error(
       `SQL failed in the "${DB_CONTAINER}" container (is local Supabase running? set SUPABASE_DB_CONTAINER if it has another name): ${String((error as { stderr?: Buffer }).stderr ?? "").trim()}`,
