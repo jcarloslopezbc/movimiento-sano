@@ -149,7 +149,7 @@ Required before production:
 
 Design system (`src/app/globals.css`, `src/shared/ui/primitives/`):
 
-- Tokens come from lauravizcaya.com and the Movimiento Sano logos: cream background `#fff8f5`, ink `#1b1530`, brand red `#ff0a45`, soft red `#ffe3ea`, radius 14/24 px, soft shadows. Fonts: Quicksand (headings, buttons) and Source Sans 3 (body), via `next/font`.
+- Tokens come from lauravizcaya.com and the Movimiento Sano logos: cream background `#fff8f5`, ink `#1b1530` (soft ink `#4a4560` for secondary text), brand red `#ff0a45`, soft red `#ffe3ea`, muted surface `#f8ede9`, lines and borders `#f1e4e0`, input borders `#e4d3ce`, a decorative rainbow gradient (`--rainbow`: blue, green, yellow `#facc15`, orange `#fb923c`, brand red, purple), radius 14/24 px, soft shadows. Fonts: Quicksand (headings, buttons) and Source Sans 3 (body), via `next/font`.
 - Accessibility: white text on `#ff0a45` is 3.9:1 (fails WCAG AA), so filled buttons use `#e6003d` (4.74:1) and red text uses `#d4003a`. `#ff0a45` stays for the logo, focus ring and decoration.
 - shadcn/ui (style `base-nova`, Base UI primitives) with components under `@/shared/ui/primitives`. Light theme only: `dark:` classes apply only under a `.dark` ancestor, never from the phone's dark mode.
 
@@ -185,7 +185,8 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 
 | Table | Key columns |
 | --- | --- |
-| `programs` | `slug`, `title`, `kind` (`annual_guide`, `core_sano`, `mujer_fuerte`), `duration_weeks`, `is_published` |
+| `programs` | `slug`, `title`, `kind` (`annual_guide`, `core_sano`, `mujer_fuerte`), `duration_weeks`, `is_published`, `months_per_period` (1–12, default 2: blocks sold per period) |
+| `program_offers` | `program_id`, `title`, `periods` (N periods, or null = the whole program; one offer per count and program), `price_mxn`, `access_months` (1–60), `is_active`; an offer never sells more than 12 blocks. Students read active offers of published programs (`odd/tasks/e2-sale-periods.md`, `odd/tasks/e3-payments.md`) |
 | `blocks` | `program_id`, `position` (1–12), `title`, `quote`, `goal_md`, `guidelines_md`, `rpe_min`, `rpe_max`, `rir_target`, `progression_rule` (enum, see §6) |
 | `weeks` | `block_id`, `position` (1–4), `focus_md` (e.g. "Week 3: add 2–5% load") |
 | `workout_templates` | `program_id`, `environment` (`gym`, `home`), `level` (`basic`, `intermediate`, `advanced`), `title`, `cover_weeks` (e.g. 8), `progression_md` (how it progresses week by week, optional) |
@@ -221,7 +222,8 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 
 - Content tables: `select` for users with an active enrollment in the program; drip enforced by a `block_unlocked(user_id, block_id)` SQL function (see §5). Write access only for `coach` and `admin`.
 - Log tables: students `select/insert/update` where `user_id = auth.uid()`; coach `select` all.
-- `payments`, `alerts`: coach/admin only (student sees own enrollment status via a view).
+- `payments`: students read their own (transfer page, card result); staff read all; students and staff write only through SQL functions (`request_transfer`, `confirm_transfer`, `reject_transfer`); the webhook writes with the service role (`record_checkout`). `payment_settings`: every signed-in user reads it, staff update it; the app shows the bank details only while transfers are enabled. `alerts`: coach/admin only.
+- `onboarding_answers`: a student inserts her own row once and reads it; staff read all; no update or delete through the API; the acceptance stamps are set by the database (`odd/tasks/e4-onboarding.md`).
 - RLS tests are mandatory in CI (pgTAP or Supabase test helpers).
 - Roles (`supabase/migrations/*_profiles_and_roles.sql`): every auth user gets a `profiles` row (trigger on `auth.users`, role `student`, display name from sign-up metadata cut to 80 characters, time zone `America/Mexico_City`). Display names are trimmed on every write (spaces, tabs, line breaks and Unicode spaces at both ends, with `normalize_display_name()`) and a blank one is stored as null (`*_profiles_trim_display_name.sql`, `*_profiles_trim_unicode_spaces.sql`). Policies read the role with `has_role(role)` (security definer, reads `profiles`), so a role change applies on the next request; there is no role claim in the JWT. Users read their own profile and update only `display_name` and `timezone` (column grants); coach and admin read every profile; only an admin changes roles, with `set_role(user_id, role)`, which refuses to remove the last admin (it locks the admin rows, so two admins stepping down at once cannot both succeed). No anonymous access. Tests: `supabase/tests/*.test.sql`, run by `supabase test db` in CI; the lock is proved in CI by `supabase/tests/last-admin-lock.sh` (two psql sessions).
 - Content and enrollments (`supabase/migrations/*_content_and_enrollments.sql`): an enrollment grants access when its status is `active`, today (always `America/Mexico_City`, never the student-editable `profiles.timezone`) is between `starts_on` and `ends_on` (open end allowed) and the program is published. Students read programs; routines only when an unlocked block of theirs uses them; blocks, weeks and block-routine mappings up to `enrollment_current_block(starts_on, unlock_offset, today)` (§5.2, plus the coach override, capped at 12), checked by `block_unlocked(user_id, block_id)`; routine days and their exercises only when an unlocked block maps to their weeks (`block_templates.week_offset + 1..4`); exercises and library items with any active enrollment; videos only of unlocked days, exercise demos and the library; their own enrollments, read only. Coach and admin read and write every content table and enrollment. A student asking `block_unlocked` about someone else gets false. Positions (`blocks`, `weeks`, `day_exercises`) are unique per parent but checked at commit, so the CMS can swap them in one transaction. Payments (E3, `*_payments.sql`, `*_transfer_payments.sql`, `odd/tasks/e3-payments.md`): students read their own payments, staff read all; only the service role records Stripe checkouts (`record_checkout`, `fail_checkout`, `grant_payment`); a signed-in student requests a transfer (`request_transfer`) and only staff confirm or reject it; `payment_settings` is readable by signed-in users and updatable by staff; offers never sell more than 12 blocks (triggers). `storefront_programs()` gives a signed-in student the title and months per period of published programs on sale; `find_user_by_email` and `user_emails` are staff only. Tests: `supabase/tests/payments.test.sql`, `payments-transfer.test.sql`, `storefront.test.sql`, `staff-user-lookup.test.sql`. The CMS reorders blocks with `set_block_order(program, ordered)` (staff only; the list must name every block of the program once; renumbers 1..n atomically). A block maps only to a routine of its own program, and a mapped block or routine cannot move to another program (triggers, `*_content_routine_mapping.sql`). Library items are ordered per category: a new item, or one moved to another category, goes last in its category (trigger), and the CMS renumbers a category with `set_library_order(category, ordered)` (staff only; every item of the category once; a per-category transaction lock serializes it with inserts) (`*_content_library_order.sql`). Day exercises follow the same rule per day: a new one goes last in its day and the CMS renumbers a day with `set_day_exercise_order(day, ordered)` (`*_content_day_exercise_order.sql`); the CMS writes `sets_scheme` groups as in §4.1 and warns, without refusing the save, when an RPE prescription falls outside the RPE range of a block that uses the day (`odd/tasks/e2-routine-standard.md` S5). Routine standard (`*_content_routine_standard.sql`): intensity and rest ranges (each end above its start), an alternative exercise (never the exercise itself; deleting it from the catalog leaves the row without it), the routine's progression text. Sale periods (`*_content_sale_periods.sql`, `odd/tasks/e2-sale-periods.md`): `programs.months_per_period` (default 2); `program_offers` (N consecutive periods or the whole program, price in MXN, access months, on sale; signed-in users read active offers of published programs); an enrollment may hold a block range (`block_from`, `block_to`; null = whole program) and its drip counts from the first block bought; `program_outline(program)` gives an enrolled student the period, number and title of every block with purchased/unlocked flags; `next_purchasable_block(program)` says where her next purchase starts (purchases go in order). Locked content (`*_content_locked_periods.sql`): routines and day videos follow the unlocked blocks. Tests: `supabase/tests/content.test.sql`, `supabase/tests/content-order.test.sql`, `supabase/tests/content-routines.test.sql`, `supabase/tests/content-library.test.sql`, `supabase/tests/content-day-exercises.test.sql`, `supabase/tests/content-periods.test.sql`, `supabase/tests/content-routine-standard.test.sql`.
@@ -313,7 +315,7 @@ The engine suggests only; it never changes the prescription automatically.
 | Privacy | Health-related data (pain, postpartum status) is sensitive personal data under Mexican LFPDPPP: explicit consent at onboarding, privacy notice, data export and deletion on request, encryption at rest (Supabase default), least-privilege access |
 | Security | RLS on every table; Stripe and Bunny secrets server-only; webhook signature verification; rate limiting on auth and upload endpoints |
 | Availability | Managed services SLA; daily Postgres backups (Supabase PITR on paid plan) |
-| Browser support | Last 2 versions of Safari iOS, Chrome Android, Chrome/Edge/Firefox/Safari desktop. iOS install via "Add to Home Screen" (guided in onboarding) |
+| Browser support | Last 2 versions of Safari iOS, Chrome Android, Chrome/Edge/Firefox/Safari desktop. iOS install via "Add to Home Screen" (install guide planned; not part of E4, `odd/tasks/e4-onboarding.md`) |
 
 ## 9. Content migration
 
@@ -347,6 +349,9 @@ The engine suggests only; it never changes the prescription automatically.
 | E8 Progress | Per-exercise charts, adherence, block completion |
 | E9 Library | Catalog, filters, condition mapping |
 | E10 Content migration + pilot | §9, pilot cohort, fixes |
+| E11 Agentic admin | Client request (2026-12-04): the coach configures programs by chat. A layer over the existing admin use cases (agent tools), under her staff session; v1 drafts and queries; publishing, prices, transfer confirmation and manual grants need explicit confirmation; audit log. Scheduled after E4; its order relative to E5–E10 is not decided |
+
+Status (2026-12-04): E1–E4 delivered to staging (`odd/tasks/e1-*.md`, `e2-*.md`, `e3-payments.md`, `e4-onboarding.md`). Next: E5.
 
 ### Phase 2
 
@@ -361,11 +366,11 @@ Harbiz-style personalized coaching (1:1 plans, coach-client messaging) replacing
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | Content inconsistencies (§1.3) | Wrong prescriptions seeded | Block seed until client resolves; staging review by Laura |
-| iOS PWA limits (push only when installed, storage eviction) | Lower engagement on iOS | Install guide in onboarding; email fallback; Capacitor in Phase 3 |
+| iOS PWA limits (push only when installed, storage eviction) | Lower engagement on iOS | Install guide (planned, not in E4); email fallback; Capacitor in Phase 3 |
 | Video leakage via screen recording | Content piracy | Accept; signed URLs + referrer lock stop link sharing, not recording |
 | Overlap with existing Wix + Traineeks stack | Duplicate tools, confused students | Annual Guide only in Phase 1; Traineeks stays for 1:1 until Phase 3 |
 | Health liability | Student injury claims | Disclaimer + consent, pain alerts to coach, engine never auto-increases load |
-| Bank transfers confirmed by hand | Access delays until the admin confirms | Pending transfer page with the reference; admin pending list; email with the details (pending an email provider) |
+| Bank transfers confirmed by hand | Access delays until the admin confirms | Pending transfer page with the reference; admin pending list; email with the details (Resend, `pagos@mail.lauravizcaya.com`) |
 | Single VPS shared with other workloads | Outage of app (purchases, login) if the VPS or Hostinger fails; noisy neighbors | Stateless app, offline logging, container resource limits, DR runbook (§3.5); add a second node + load balancer if needed |
 | VPS not hardened (SSH open to any source) | Server compromise | §3.5 hardening checklist before production |
 
@@ -373,7 +378,9 @@ Harbiz-style personalized coaching (1:1 plans, coach-client messaging) replacing
 
 Resolved 2026-11-24: pricing (one-time annual), scope (Annual Guide only), PDF buyers (no migration), technique review (monthly premium), brand (Movimiento Sano). See §2.
 
-1. Domain for the app (subdomain of movimientosano.online, or a new one?) and email sender.
-2. Annual price and premium monthly price (MXN).
-3. Who owns the Bunny account and can grant API access?
-4. Content issues in §1.3.
+Resolved since (2026-12-04):
+
+1. ~~Domain for the app and email sender~~: `staging.lauravizcaya.com`; email from `mail.lauravizcaya.com` (Resend). Production domain still open (§3.4).
+2. ~~Annual price and premium monthly price~~: prices are offers the coach sets in the CMS (`program_offers`); the premium subscription is Phase 2.
+3. ~~Bunny account and API access~~: library `79941`, API key provided for the CMS picker (`odd/tasks/e2-content.md` L34).
+4. ~~Content issues in §1.3~~: settled in the CMS by the coach (§1.3).
