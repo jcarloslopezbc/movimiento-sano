@@ -3,7 +3,7 @@
 -- staff confirm it (same grant as a card) or reject it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(32);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000701', 'transfer@test.local'),
@@ -134,6 +134,11 @@ reset role;
 set local role service_role;
 select is((select provider from public.record_checkout('cs_card', '00000000-0000-0000-0000-000000000702', '00000000-0000-0000-0000-00000000e701', 990, false)),
   'stripe', 'card checkouts stay Stripe payments');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000007c0", "role": "authenticated"}';
+select throws_ok($$select public.confirm_transfer((select id from public.payments where provider_session_id = 'cs_card'))$$, 'P0002', null,
+  'staff cannot confirm a card payment as a transfer');
 reset role;
 
 select * from finish();
