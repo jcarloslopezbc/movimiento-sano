@@ -505,6 +505,8 @@ describe("day exercises", () => {
         sets_scheme: [
           { reps: 10, count: 3 },
           { reps: "diez", count: 1 },
+          { reps: 0, count: 1 },
+          { reps: 10, count: 0 },
           { reps: 10, reps_max: 8, count: 1 },
           { seconds: 30, reps: 10, count: 1 },
           { minutes: 5 },

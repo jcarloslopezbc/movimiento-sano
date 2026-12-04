@@ -2,7 +2,7 @@
 -- (odd/tasks/e2-routine-standard.md S2-S4).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(16);
 
 insert into public.programs (id, slug, title, kind, duration_weeks) values
   ('00000000-0000-0000-0000-00000000a501', 'routine-standard-test', 'A', 'core_sano', 8);
@@ -47,10 +47,23 @@ select throws_ok(
     ('00000000-0000-0000-0000-00000000d501', 2, '00000000-0000-0000-0000-00000000f501', '00000000-0000-0000-0000-00000000f501')$$,
   '23514', null, 'an exercise is not its own alternative');
 
+select throws_ok(
+  $$insert into public.day_exercises (workout_day_id, position, exercise_id, rest_seconds, rest_seconds_max) values
+    ('00000000-0000-0000-0000-00000000d501', 2, '00000000-0000-0000-0000-00000000f501', 120, 120)$$,
+  '23514', null, 'a rest range cannot end at its start');
+select throws_ok(
+  $$insert into public.day_exercises (workout_day_id, position, exercise_id, intensity_type, intensity_value, intensity_value_max) values
+    ('00000000-0000-0000-0000-00000000d501', 2, '00000000-0000-0000-0000-00000000f501', 'rpe', 9, 8)$$,
+  '23514', null, 'an intensity range cannot end below its start');
+
 delete from public.exercises where id = '00000000-0000-0000-0000-00000000f502';
 select is(
   (select alternative_exercise_id from public.day_exercises where id = '00000000-0000-0000-0000-0000000de501'), null,
   'deleting the alternative from the catalog keeps the day exercise without it');
+
+select throws_ok(
+  $$delete from public.exercises where id = '00000000-0000-0000-0000-00000000f501'$$,
+  '23503', null, 'the main exercise of a day cannot be deleted from the catalog');
 
 update public.workout_templates set progression_md = 'Semanas 1-2: técnica (RPE 7-8).'
   where id = '00000000-0000-0000-0000-00000000c501';

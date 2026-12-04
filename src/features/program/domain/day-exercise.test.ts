@@ -59,6 +59,20 @@ describe("formatSetsScheme", () => {
     expect(formatSetsScheme([])).toBe("");
   });
 
+  it.each(["10×3 @ 2x10 kg", "30s @min 5", "30S x 3", "20 MIN", "10 -15 x4", "MÁXIMAS", "10 seg x 2 @ 10-15 kg"])(
+    "reads %s the same after writing it back",
+    (notation) => {
+      const first = parseSetsScheme(notation);
+      if (!("value" in first)) throw new Error(`${notation} did not parse`);
+      expect(parseSetsScheme(formatSetsScheme(first.value))).toEqual(first);
+    },
+  );
+
+  it("refuses max reps with a unit or a range, and an empty range", () => {
+    expect(parseSetsScheme("máx-15")).toEqual({ problem: "invalid" });
+    expect(parseSetsScheme("10 a 15")).toEqual({ problem: "invalid" });
+  });
+
   it("reads back what it writes", () => {
     const groups: SetGroup[] = [reps(10, 4, { amountMax: 15, loadHint: "barra" }), reps("max", 3), { count: 2, unit: "seconds", amount: 30 }];
     expect(parseSetsScheme(formatSetsScheme(groups))).toEqual({ value: groups });
@@ -229,6 +243,15 @@ describe("blocksOutsideRpe", () => {
     expect(blocksOutsideRpe(rpe(9, 10), { weekFrom: 3, weekTo: 6 }, blocks)).toEqual([block(1, 0, 6, 7), block(2, 4, 7, 8)]);
     expect(blocksOutsideRpe(rpe(6.5, 7), weeks1to2, blocks)).toEqual([]);
     expect(blocksOutsideRpe(rpe(5), weeks1to2, blocks)).toEqual([block(1, 0, 6, 7)]);
+  });
+
+  it("checks a day spanning two blocks against each, decimals included", () => {
+    const blocks = [block(1, 0, 7, 8), block(2, 4, 8, 9)];
+    const weeks3to6 = { weekFrom: 3, weekTo: 6 };
+    expect(blocksOutsideRpe(rpe(7.5), weeks3to6, blocks)).toEqual([block(2, 4, 8, 9)]);
+    expect(blocksOutsideRpe(rpe(8.5), weeks3to6, blocks)).toEqual([block(1, 0, 7, 8)]);
+    expect(blocksOutsideRpe(rpe(9, 10), weeks3to6, blocks)).toEqual(blocks);
+    expect(blocksOutsideRpe(rpe(5), weeks1to2, [block(4, 0, 6, null)])).toEqual([block(4, 0, 6, null)]);
   });
 
   it("does not warn without an RPE prescription, or against a block without a range", () => {
