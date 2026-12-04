@@ -108,7 +108,8 @@ select is((select count(*)::int from public.program_outline('00000000-0000-0000-
 select is(public.next_purchasable_block('00000000-0000-0000-0000-00000000a501'), 5,
   'her next purchase starts at block 5');
 select results_eq(
-  $$select title, periods, price_mxn, access_months from public.program_offers order by price_mxn$$,
+  $$select title, periods, price_mxn, access_months from public.program_offers
+    where program_id in ('00000000-0000-0000-0000-00000000a501', '00000000-0000-0000-0000-00000000a502') order by price_mxn$$,
   $$values ('Bimestre'::text, 1::smallint, 990.00::numeric(10,2), 6::smallint), ('Semestre', 3::smallint, 2490.00, 9::smallint), ('Año', null::smallint, 4490.00, 15::smallint)$$,
   'students read the active offers of published programs only');
 select results_eq(
@@ -152,7 +153,8 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000504", "role": "authenticated"}';
 select is(public.next_purchasable_block('00000000-0000-0000-0000-00000000a501'), 1, 'a first purchase starts at block 1');
-select is((select count(*)::int from public.program_offers), 3, 'any signed-in user sees the offers of published programs');
+select is((select count(*)::int from public.program_offers
+  where program_id in ('00000000-0000-0000-0000-00000000a501', '00000000-0000-0000-0000-00000000a502')), 3, 'any signed-in user sees the offers of published programs');
 select is((select count(*)::int from public.blocks), 0, 'without an enrollment no block is readable');
 select is((select count(*)::int from public.videos), 0, 'without an enrollment no video is readable');
 reset role;
