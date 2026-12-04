@@ -503,7 +503,7 @@ test("a coach builds a routine day: catalog exercises, sets notation, intensity,
   await form.getByLabel("Valor de intensidad").fill("7");
   await form.getByRole("button", { name: "Agregar ejercicio" }).click();
   await expect(form).toContainText("Revisa los campos marcados.");
-  await expect(form).toContainText("Escribe repeticiones×series separadas con +");
+  await expect(form).toContainText("Escribe objetivo×series separadas con +");
   await expect(form.getByLabel("Series")).toHaveValue("quince");
 
   await form.getByLabel("Ejercicio").selectOption({ label: squat });
@@ -555,6 +555,112 @@ test("a coach builds a routine day: catalog exercises, sets notation, intensity,
   await page.getByRole("button", { name: "Quitar del día" }).first().click();
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list.getByRole("listitem").first()).toContainText(`1. ${squat}`);
+});
+
+test("a coach writes a routine in the standard format: ranges, max reps, time, alternatives, progression and the RPE warning", async ({ page }) => {
+  await signInAsCoach(page);
+  const slug = uniqueEmail("estandar").split("@")[0]!.toLowerCase();
+  const barbell = `Press militar con barra ${slug}`;
+  const machine = `Press militar en máquina ${slug}`;
+  for (const name of [barbell, machine]) {
+    await page.goto("/admin/ejercicios");
+    const exercise = page.getByRole("form", { name: "Nuevo ejercicio" });
+    await exercise.getByLabel("Nombre").fill(name);
+    await exercise.getByRole("button", { name: "Crear ejercicio" }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  }
+
+  // Block 1 is the month's reference: RPE 6 to 7.
+  await createProgram(page, "Programa estándar", slug);
+  await createBlock(page, "Base");
+  await blockTitles(page).filter({ hasText: "Base" }).click();
+  const block = page.getByRole("form", { name: "Datos del bloque" });
+  await block.getByLabel("RPE mínimo").fill("6");
+  await block.getByLabel("RPE máximo").fill("7");
+  await block.getByRole("button", { name: "Guardar bloque" }).click();
+  await expect(block.getByRole("status")).toHaveText("Guardado.");
+  await page.getByRole("link", { name: /^←/ }).click();
+
+  // The routine keeps its progression text.
+  const routine = page.getByRole("form", { name: "Nueva rutina" });
+  await routine.getByLabel("Título").fill("Gym estándar");
+  await routine.getByLabel("Entorno").selectOption({ label: "Gimnasio" });
+  await routine.getByLabel("Nivel").selectOption({ label: "Básico" });
+  await routine.getByLabel("Duración en semanas").fill("8");
+  await routine.getByRole("textbox", { name: "Progresión", exact: true }).fill("Semanas 1-2: técnica, cargas moderadas (RPE 7-8).");
+  await routine.getByRole("button", { name: "Crear rutina" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Gym estándar" })).toBeVisible();
+  const data = page.getByRole("form", { name: "Datos de la rutina" });
+  await expect(data.getByRole("textbox", { name: "Progresión", exact: true })).toHaveValue("Semanas 1-2: técnica, cargas moderadas (RPE 7-8).");
+  // Saving the routine again keeps the text.
+  await data.getByLabel("Título").fill("Gym estándar A");
+  await data.getByRole("button", { name: "Guardar rutina" }).click();
+  await expect(data.getByRole("status")).toHaveText("Guardado.");
+  await page.reload();
+  await expect(page.getByRole("form", { name: "Datos de la rutina" }).getByRole("textbox", { name: "Progresión", exact: true })).toHaveValue(
+    "Semanas 1-2: técnica, cargas moderadas (RPE 7-8).",
+  );
+
+  const assign = page.getByRole("form", { name: "Asignar bloque" });
+  await assign.getByLabel("Bloque", { exact: true }).selectOption({ label: "Bloque 1: Base" });
+  await assign.getByRole("button", { name: "Asignar bloque" }).click();
+  await expect(page.getByRole("list", { name: "Bloques que usan la rutina" })).toContainText("Bloque 1: Base → semanas 1 a 4");
+  const day = page.getByRole("form", { name: "Nuevo día" });
+  await day.getByLabel("Título del día").fill("Tren superior");
+  await day.getByLabel("Día (1-5)").fill("2");
+  await day.getByLabel("Hasta la semana").fill("2");
+  await day.getByRole("button", { name: "Crear día" }).click();
+  await page.getByRole("link", { name: "Ejercicios del día 2, semanas 1 a 2" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Tren superior" })).toBeVisible();
+
+  // Ranges must end above their start, and an exercise is not its own alternative.
+  const form = page.getByRole("form", { name: "Nuevo ejercicio del día" });
+  await form.getByLabel("Ejercicio").selectOption({ label: barbell });
+  await form.getByLabel("Alternativa").selectOption({ label: barbell });
+  await form.getByLabel("Series").fill("15-10×3");
+  await form.getByLabel("Descanso (segundos)").fill("120");
+  await form.getByLabel("Descanso máximo (segundos)").fill("60");
+  await form.getByLabel("Intensidad", { exact: true }).selectOption({ label: "RPE" });
+  await form.getByLabel("Valor de intensidad").fill("9");
+  await form.getByLabel("Valor máximo de intensidad").fill("9");
+  await form.getByRole("button", { name: "Agregar ejercicio" }).click();
+  await expect(form).toContainText("Revisa los campos marcados.");
+  await expect(form).toContainText("Elige otro ejercicio de la lista, distinto del principal.");
+  await expect(form).toContainText("un rango termina arriba de su inicio");
+  await expect(form).toContainText("Debe ser mayor que el descanso y no pasar de 3600 segundos.");
+  await expect(form).toContainText("Debe ser mayor que el valor de intensidad y estar dentro de su escala.");
+
+  // RPE 9 to 10 is outside block 1 (6 to 7): a warning, and the exercise is saved.
+  await form.getByLabel("Alternativa").selectOption({ label: machine });
+  await form.getByLabel("Series").fill("10-15×4 + máx×1");
+  await form.getByLabel("Descanso máximo (segundos)").fill("300");
+  await form.getByLabel("Valor máximo de intensidad").fill("10");
+  await form.getByRole("button", { name: "Agregar ejercicio" }).click();
+  const list = page.getByRole("list", { name: "Ejercicios del día" });
+  const first = list.getByRole("listitem").first();
+  await expect(first).toContainText(`1. ${barbell}`);
+  await expect(first).toContainText(`10-15×4 + máx×1 · RPE 9 a 10 · descanso 2:00 a 5:00 · o ${machine}`);
+  await expect(first.getByRole("note")).toHaveText("El RPE está fuera del rango del bloque (bloque 1: 6 a 7).");
+
+  // Timed sets and a duration; RPE inside the block's range warns nothing.
+  await form.getByLabel("Ejercicio").selectOption({ label: machine });
+  await form.getByLabel("Series").fill("20s + 30s + 40s + 20min @escaladora");
+  await form.getByLabel("Intensidad", { exact: true }).selectOption({ label: "RPE" });
+  await form.getByLabel("Valor de intensidad").fill("6.5");
+  await form.getByRole("button", { name: "Agregar ejercicio" }).click();
+  const second = list.getByRole("listitem").nth(1);
+  await expect(second).toContainText("20s×1 + 30s×1 + 40s×1 + 20min×1 @escaladora · RPE 6.5");
+  await expect(second.getByRole("note")).toHaveCount(0);
+
+  // The row's form reads back the stored values.
+  await page.reload();
+  await page.getByText(`Editar ${barbell}`).click();
+  const edit = page.getByRole("form", { name: `Datos de 1. ${barbell}` });
+  await expect(edit.getByLabel("Series")).toHaveValue("10-15×4 + máx×1");
+  await expect(edit.getByLabel("Alternativa")).toHaveValue(/.+/);
+  await expect(edit.getByLabel("Alternativa").locator("option:checked")).toHaveText(machine);
+  await expect(edit.getByLabel("Descanso máximo (segundos)")).toHaveValue("300");
+  await expect(edit.getByLabel("Valor máximo de intensidad")).toHaveValue("10");
 });
 
 test("a coach sets how the program is sold: months per period, offers, and the period of each routine", async ({ page }) => {

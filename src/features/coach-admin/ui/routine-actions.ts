@@ -43,7 +43,7 @@ export async function saveTemplateAction(
 ): Promise<FormState> {
   const repository = await staffContentRepository();
   if (!isUuid(programId) || (templateId !== null && !isUuid(templateId))) return GONE;
-  const values = read(formData, ["environment", "level", "title", "coverWeeks"]);
+  const values = read(formData, ["environment", "level", "title", "coverWeeks", "progressionMd"]);
   const result = await saveTemplate(repository, programId, values, templateId ?? undefined);
   if (result.status === "saved") {
     refresh();

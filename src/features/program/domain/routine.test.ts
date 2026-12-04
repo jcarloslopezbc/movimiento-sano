@@ -6,8 +6,14 @@ describe("parseTemplateInput", () => {
   it("accepts a routine", () => {
     expect(parseTemplateInput({ environment: "gym", level: "basic", title: " Gym básico ", coverWeeks: "8" })).toEqual({
       ok: true,
-      value: { environment: "gym", level: "basic", title: "Gym básico", coverWeeks: 8 },
+      value: { environment: "gym", level: "basic", title: "Gym básico", coverWeeks: 8, progressionMd: null },
     });
+  });
+
+  it("keeps an optional progression text, trimmed", () => {
+    expect(
+      parseTemplateInput({ environment: "gym", level: "basic", title: "Gym", coverWeeks: "8", progressionMd: " Semanas 1-2: técnica. " }),
+    ).toMatchObject({ ok: true, value: { progressionMd: "Semanas 1-2: técnica." } });
   });
 
   it.each([
