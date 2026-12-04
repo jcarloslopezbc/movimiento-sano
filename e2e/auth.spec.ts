@@ -371,9 +371,9 @@ test("a password sign-in answer takes at least 500 ms, with or without an accoun
     const page = await browser.newPage();
     await page.goto("/login");
     await page.getByRole("button", { name: "Entrar con contraseña" }).click();
-    await expect(page.getByLabel("Contraseña")).toBeVisible();
+    await expect(page.getByLabel("Contraseña", { exact: true })).toBeVisible();
     await page.getByLabel("Correo electrónico").fill(email);
-    await page.getByLabel("Contraseña").fill(password);
+    await page.getByLabel("Contraseña", { exact: true }).fill(password);
     const started = Date.now();
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     if (outcome === "error") await expect(page.locator("form").getByRole("alert")).toBeVisible();
@@ -733,4 +733,20 @@ test("Supabase itself rejects passwords shorter than 8 characters", async ({ pag
 
   expect(response.status).toBe(422);
   expect(await response.json()).toMatchObject({ error_code: "weak_password" });
+});
+
+test("the password can be shown and hidden again before signing in", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Entrar con contraseña" }).click();
+  const password = page.getByLabel("Contraseña", { exact: true });
+  await password.fill("mi clave secreta");
+  await expect(password).toHaveAttribute("type", "password");
+  const reveal = page.getByRole("button", { name: "Mostrar contraseña" });
+  await expect(reveal).toHaveAttribute("aria-pressed", "false");
+  await reveal.click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(reveal).toHaveAttribute("aria-pressed", "true");
+  await reveal.click();
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue("mi clave secreta");
 });

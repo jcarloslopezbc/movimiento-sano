@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { EyeIcon, EyeOffIcon, KeyRoundIcon, MailIcon } from "lucide-react";
+import { useActionState, useState } from "react";
 
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
@@ -27,6 +28,39 @@ function FormMessage({ state }: { state: LoginState }) {
   }
   return null;
 }
+
+// Password with a 44 px show/hide toggle (Stitch "Inicio de Sesión").
+function PasswordField({ invalid }: { invalid: boolean }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <Input
+        id="password"
+        name="password"
+        type={shown ? "text" : "password"}
+        autoComplete="current-password"
+        required
+        aria-invalid={invalid || undefined}
+        className="pr-12"
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-touch"
+        aria-label="Mostrar contraseña"
+        aria-pressed={shown}
+        aria-controls="password"
+        onClick={() => setShown((value) => !value)}
+        className="absolute top-0 right-0 text-muted-foreground"
+      >
+        {shown ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
+      </Button>
+    </div>
+  );
+}
+
+// The other way in, under a divider: password from the code flow, code from the password flow.
+const SWITCH = "border-t pt-3";
 
 export function LoginForm({
   next,
@@ -61,16 +95,21 @@ export function LoginForm({
         <Button type="submit" name="intent" value="send" size="lg" disabled={pending}>
           {pending ? "Enviando…" : "Enviar código"}
         </Button>
-        <Button
-          type="submit"
-          name="intent"
-          value="use-password"
-          variant="link"
-          formNoValidate
-          disabled={pending}
-        >
-          Entrar con contraseña
-        </Button>
+        <div className={SWITCH}>
+          <Button
+            type="submit"
+            name="intent"
+            value="use-password"
+            variant="link"
+            size="touch"
+            formNoValidate
+            disabled={pending}
+            className="mx-auto flex text-secondary-foreground"
+          >
+            <KeyRoundIcon aria-hidden="true" data-icon="inline-start" />
+            Entrar con contraseña
+          </Button>
+        </div>
       </form>
     );
   }
@@ -93,29 +132,27 @@ export function LoginForm({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="password">Contraseña</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            aria-invalid={Boolean(state.error) || undefined}
-          />
+          <PasswordField invalid={Boolean(state.error)} />
         </div>
         <FormMessage state={state} />
         <Button type="submit" name="intent" value="password-sign-in" size="lg" disabled={pending}>
           {pending ? "Entrando…" : "Entrar"}
         </Button>
-        <Button
-          type="submit"
-          name="intent"
-          value="use-code"
-          variant="link"
-          formNoValidate
-          disabled={pending}
-        >
-          Entrar con un código
-        </Button>
+        <div className={SWITCH}>
+          <Button
+            type="submit"
+            name="intent"
+            value="use-code"
+            variant="link"
+            size="touch"
+            formNoValidate
+            disabled={pending}
+            className="mx-auto flex text-secondary-foreground"
+          >
+            <MailIcon aria-hidden="true" data-icon="inline-start" />
+            Entrar con un código
+          </Button>
+        </div>
       </form>
     );
   }
@@ -141,21 +178,24 @@ export function LoginForm({
           required
           autoFocus
           aria-invalid={Boolean(state.error) || undefined}
-          className="text-center font-display text-2xl tracking-[0.3em]"
+          placeholder="••••••"
+          className="h-14 text-center font-display text-2xl tracking-[0.5em] tabular-nums placeholder:text-muted-foreground/40"
         />
       </div>
       <FormMessage state={state} />
       <Button type="submit" name="intent" value="verify" size="lg" disabled={pending}>
         {pending ? "Entrando…" : "Entrar"}
       </Button>
-      <div className="flex justify-between gap-2">
+      <div className={`flex justify-between gap-2 ${SWITCH}`}>
         <Button
           type="submit"
           name="intent"
           value="change-email"
           variant="link"
+          size="touch"
           formNoValidate
           disabled={pending}
+          className="text-secondary-foreground"
         >
           Usar otro correo
         </Button>
@@ -164,8 +204,10 @@ export function LoginForm({
           name="intent"
           value="resend"
           variant="link"
+          size="touch"
           formNoValidate
           disabled={pending}
+          className="text-secondary-foreground"
         >
           Reenviar código
         </Button>

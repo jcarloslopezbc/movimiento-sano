@@ -1,0 +1,26 @@
+import Image from "next/image";
+
+import { Card, CardContent } from "@/shared/ui/primitives/card";
+
+// The sign-in screen laid out after the Stitch design "Inicio de Sesión": the brand logo, one white
+// card with the heading and the form, and the brand's rainbow line at the foot.
+export function LoginScreen({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-8">
+      <Image src="/brand/logo.png" alt="Movimiento Sano by Laura Vizcaya" width={640} height={343} priority className="mx-auto h-auto w-40" />
+      <Card>
+        <CardContent className="flex flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <p className="eyebrow">Tu Guía Anual</p>
+            <h1 className="text-[1.75rem]">Inicia sesión</h1>
+            <p className="text-sm text-pretty text-muted-foreground">
+              Usa el correo con el que compraste tu Guía Anual. Te enviaremos un enlace y un código para entrar, sin contraseña.
+            </p>
+          </div>
+          {children}
+        </CardContent>
+      </Card>
+      <div aria-hidden="true" className="rainbow-bar mx-auto h-1 w-24" />
+    </main>
+  );
+}

@@ -44,9 +44,9 @@ export async function signInWithPassword(page: Page, email: string, password: st
   await page.goto("/login");
   await page.getByRole("button", { name: "Entrar con contraseña" }).click();
   // Wait for the password step; filling earlier would type into the replaced email form.
-  await expect(page.getByLabel("Contraseña")).toBeVisible();
+  await expect(page.getByLabel("Contraseña", { exact: true })).toBeVisible();
   await page.getByLabel("Correo electrónico").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
