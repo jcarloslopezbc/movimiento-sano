@@ -18,22 +18,26 @@ Client-facing requirements: Claude Doc "Plataforma de Entrenamiento Laura Vizcay
 ### 1.2 Content inventory (from PDFs)
 
 - **Daily workout videos**: Bunny Stream, library id `79941`, URLs `https://iframe.mediadelivery.net/play/79941/<videoGuid>`. Each block's weekly table links days 1–4 to a video.
-- **Gym routine downloads**: 4 unique Google Drive files, linked in months 1, 3, 5, 7, 9, 11 (one 8-week routine spans two 4-week blocks).
+- **Gym routine downloads**: 4 unique Google Drive files, linked in months 1, 3, 5, 7, 9, 11 (one 8-week routine spans two 4-week blocks). Out of scope: routines are followed in the app, not downloaded (decision 2026-12-03, `odd/tasks/e2-content.md` L65).
 - **Library** (~56 videos, Bunny):
   - Hypopressives: 13 (basic 4, intermediate 3, advanced 6), 21–48 min
   - Joint mobility: 16, tagged by body zone (hip, spine, shoulders, ankle, legs, neck, full body), 13–26 min
   - Abdominal girdle / pelvic floor: 17, 7–28 min
   - Therapeutic: 10, tagged by condition (low back pain, knee valgus, knee, piriformis syndrome, back pain, ankle, plantar fasciitis, hand/wrist, hyperkyphosis), 10–50 min
 - **Exercise demos** in the gym routine: YouTube (5), Loom (1), Bunny (1).
-- **Gym routine exercise row schema**: exercise name, reps scheme (e.g. `15×1 + 10×3`), rest, tempo (e.g. `3-1-2-0`, `TUT2`), intensity (RIR / RPE / %RM), 4 weight cells, coaching notes, color tag (red = strength, yellow = hypertrophy), supersets, "send video for review" flag, cardio finishers (burpees, stair climber).
+- **Gym routine exercise row schema**: exercise name, reps scheme (e.g. `15×1 + 10×3`), rest, tempo (e.g. `3-1-2-0`, `TUT2`), intensity (RIR / RPE / %RM), 4 weight cells, coaching notes, color tag (red = strength, yellow = hypertrophy), supersets, "send video for review" flag, cardio finishers (burpees, stair climber). The standard routine format (§4.1 `day_exercises`, `odd/tasks/e2-routine-standard.md`) covers it, plus ranges, max reps, timed sets, durations and an alternative exercise; the weight cells are the student's log (§4.3), not content.
 
-### 1.3 Content issues to resolve with the client (blocking for seed data)
+### 1.3 Content issues found in the PDFs (not blocking)
 
-1. Blocks 7–10 share title and near-identical copy.
-2. Block 1 says RPE 6–7; gym routine weeks 1–2 say RPE 9–10.
-3. Home routines are referenced but were not provided.
-4. Mapping of the 4 Drive routines to the 6 link occurrences (months 1, 3, 5, 7, 9, 11) is unclear.
-5. Basic / intermediate / advanced variants per routine: different exercises or only load?
+The PDFs are the reference for how the program runs today, not content to copy exactly: every program, block, routine, day, exercise and library item is configurable in the CMS (decision 2026-12-03, `odd/tasks/e2-content.md` L65). The seed (§9, `supabase/seed/README.md`) loads a starting point; the coach adjusts it. The issues found in the PDFs are settled there, not by the seed:
+
+| Issue in the PDFs | Where it is configured |
+| --- | --- |
+| Blocks 7–10 share title and near-identical copy | Each block's title and copy |
+| Block 1 says RPE 6–7; the gym routine's weeks 1–2 say RPE 7–8 (exercises up to 10) | The block's RPE range is the month's reference; each exercise's RPE is the prescription, and the CMS warns when it falls outside the range |
+| Home routines are referenced but were not provided | Routines per environment (`gym`, `home`) |
+| Mapping of the 4 Drive routines to months 1, 3, 5, 7, 9, 11 | Which routine weeks each block uses (`block_templates`); downloads are out of scope (§1.2) |
+| Basic / intermediate / advanced variants | Routines per level; the student's environment and level come from onboarding (`onboarding_answers`, E4) |
 
 ## 2. Product decisions (engineering view)
 

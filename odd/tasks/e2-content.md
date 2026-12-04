@@ -10,7 +10,7 @@ Branch: `feat/e2-content-schema` (T1, merged #14), `feat/e2-content-feature` (T2
 - S3: Spec §4.4: "Content tables: `select` for users with an active enrollment in the program; drip enforced by a `block_unlocked(user_id, block_id)` SQL function (see §5). Write access only for `coach` and `admin`." §5.2: "`current_block = floor(days_since(enrollment.starts_on) / 28) + 1`, capped at 12. Block N is readable when `N <= current_block`. … Computed in SQL so RLS and UI agree." Confirmed by the user (L4): "active" = status `active` and today in `America/Mexico_City` (L7; was the student's time zone) within `starts_on`..`ends_on`; only published programs are readable by students; workout days and their exercises are readable when an unlocked block maps (`block_templates`) to their weeks; `exercises`, `videos` and `library_items` are shared, readable with any active enrollment. Students read their own enrollments; staff read and write all.
 - S4: Spec §4.4: "RLS tests are mandatory in CI (pgTAP or Supabase test helpers)."
 - S5: Spec §7: "Content CMS: CRUD for programs, blocks, weeks, templates, days, exercises, library items. Drag-and-drop ordering. Markdown editor for copy. Bunny video picker (list library via Bunny API, server-side key)."
-- S6: Spec §11 E2 "seed scripts"; §1.3 lists 5 content questions "blocking for seed data": only unambiguous content is seeded until the client answers.
+- S6: Spec §11 E2 "seed scripts". Rewritten by L65: the PDFs are the reference, not content to copy exactly; everything is configurable in the CMS, so the seed is a starting point and the §1.3 issues are not blocking.
 
 ## Tasks
 
@@ -23,8 +23,8 @@ Branch: `feat/e2-content-schema` (T1, merged #14), `feat/e2-content-feature` (T2
 | T3c | S1 S5 | inline | done (L30-L33) | 8723ddb |
 | T3d | S1 S5 | inline | done (L39-L42) | b78a5f6, fix commit after it (L42) |
 | T4 | S5 | inline | done (L34-L37) | 16c674a |
-| T5 | S6 | inline | partial (L50-L52): program and library seeded; routines wait for §1.3 | |
-| T6 | S1-S6 | inline | pending | |
+| T5 | S6 | inline | done (L50-L52, L65): program, blocks, weeks, library; base gym routine in `odd/tasks/e2-routine-standard.md` | PR #22, PR #24 |
+| T6 | S1-S6 | inline | done (L66) | see L66 |
 
 - T1 (E2.1): migration with the content tables, enums, `enrollments`, `updated_at` trigger, `block_unlocked()`, grants and RLS; pgTAP tests. Risk: items 1-2.
 - T2 (E2.2): feature `program` (spec §3.3 name; was `content`): domain + validation, `ContentRepository` port, CMS use cases and Supabase adapter for programs, blocks and weeks; `set_block_order()` for drag-and-drop. Routines, days, exercises and library follow the same pattern with their CMS screens (T3). Risk: item 2 (new staff-guarded DB function).
@@ -104,3 +104,6 @@ Route evidence: sequential slices sharing the schema; no parallel units, no writ
 - L62 (2026-12-02, user, on access duration: "Por cada oferta (Recomendado)"): each offer has its own access duration in months from the purchase (example: bimester 6, semester 9, year 15), editable in the panel; no program-wide "extra days".
 - L63 (2026-12-02, user: "sí, arranca"): the sale periods work is tracked in its own feature document `odd/tasks/e2-sale-periods.md` (branch `feat/e2-sale-periods`).
 - L64 (2026-12-02, user: "cuando acabes guarda todo y seguimos mañana"): paused. Open: PR #23 (sale periods, CI green, not merged). Pending from the user: send the client questions (Claude Doc, L56), authorize seeding staging (`--remote` + staging secret key), add `BUNNY_STREAM_API_KEY` in Coolify, run the local library seed with the real Bunny key (titles in the local DB are stand-in titles). Next: merge #23 on request; rest of T5 after the client answers; T6 docs.
+- L65 (2026-12-03, user): "Porque son bloqueantes? lo que queremos es que todo esto sea configurable, no una copia exacta de los pdfs, estos fueron para sentar las bases de como actualmente se lleva a cabo"; on downloads: "sí, quedan fuera". Decision: the §1.3 issues are not blocking; each is configured in the CMS (block titles and RPE, routines per environment and level, block mapping, day videos, library texts, exercise goal); the seed is a starting point; T5 closed. Gym routine downloads (Drive PDFs) are out of scope: routines are followed in the app. The student's environment and level come from onboarding (spec `onboarding_answers`, E4). The client questions doc (L56) becomes an optional review list for the coach, not a blocker.
+- L66: T6 inline (docs only): spec §1.2 (downloads out of scope; standard format covers the row schema), §1.3 rewritten as "not blocking" with where each issue is configured; `src/features/coach-admin/README.md` gains sale periods and the routine standard (program README and spec §4.1/§4.4 notes were updated with each feature). Check: structural readback. E2 closed.
+- L67 (2026-12-03, user: "dejemos hasta aqui guarda todo y continuamos despues"): paused. Branch `docs/e2-close` (local, not pushed) holds T6 (ddb5d2a) and this log. Next: push and open its PR on request, merge after CI. Then E3 (payments), with follow-ups A2-A5 (`odd/tasks/e2-sale-periods.md` L6) and the routine standard advisories (`odd/tasks/e2-routine-standard.md` L5).
