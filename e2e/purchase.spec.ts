@@ -10,8 +10,10 @@ const PASSWORD = "compra de prueba 2026";
 // The same details e2e/payments-admin.spec.ts saves: both specs write the one shared row in parallel.
 const CLABE = "012180001234567891";
 const BANK = "BBVA";
+// Shown in groups of four, as in the Stitch design; copied without spaces.
+const CLABE_SHOWN = "0121 8000 1234 5678 91";
 
-test("a student requests a bank transfer and sees the CLABE and her reference", async ({ page }) => {
+test("a student requests a bank transfer and sees the CLABE and her reference", async ({ page, context }) => {
   const email = uniqueEmail("buyer");
   const slug = uniqueEmail("sale").split("@")[0]!.toLowerCase();
   const programTitle = `Programa ${slug}`;
@@ -31,7 +33,8 @@ test("a student requests a bank transfer and sees the CLABE and her reference", 
   await signInWithPassword(page, email, PASSWORD);
   await expect(page).toHaveURL("/app");
 
-  await page.getByRole("link", { name: "Comprar un programa" }).click();
+  // Without an enrollment the Today screen also links to the purchase; use the account navigation.
+  await page.getByRole("navigation", { name: "Tu cuenta" }).getByRole("link", { name: "Comprar un programa" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Elige tu programa" })).toBeVisible();
   const offer = page.getByRole("listitem").filter({ hasText: `Dos meses ${slug}` });
   await expect(offer.getByText("$1,500.00")).toBeVisible();
@@ -40,16 +43,27 @@ test("a student requests a bank transfer and sees the CLABE and her reference", 
 
   await offer.getByRole("button", { name: /Pagar por transferencia/ }).click();
   await expect(page).toHaveURL(/\/app\/compra\/transferencia\/MS-[0-9A-F]{8}$/);
-  await expect(page.getByText(CLABE)).toBeVisible();
+  await expect(page.getByText(CLABE_SHOWN)).toBeVisible();
   await expect(page.getByText(BANK)).toBeVisible();
-  await expect(page.getByText(/^MS-[0-9A-F]{8}$/)).toBeVisible();
+  const reference = page.getByText(/^MS-[0-9A-F]{8}$/);
+  await expect(reference).toBeVisible();
+  await expect(page.getByText("Pago pendiente por confirmar")).toBeVisible();
   await expect(page.getByText("Tu acceso se abre cuando confirmemos tu transferencia.")).toBeVisible();
+
+  // Copy buttons put the exact values on the clipboard.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copiar CLABE" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "CLABE copiada" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CLABE);
+  await page.getByRole("button", { name: "Copiar referencia" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Referencia copiada" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await reference.textContent());
 
   // Another reference is not hers: the not-found page, without any transfer details. The page
   // streams inside Suspense, so the HTTP status is already 200 when notFound() runs.
   await page.goto("/app/compra/transferencia/MS-00000000");
   await expect(page.getByText("This page could not be found.")).toBeVisible();
-  await expect(page.getByText(CLABE)).toHaveCount(0);
+  await expect(page.getByText(CLABE_SHOWN)).toHaveCount(0);
   // A reference that is not of our format is not found either.
   await page.goto("/app/compra/transferencia/not-a-reference");
   await expect(page.getByText("This page could not be found.")).toBeVisible();
