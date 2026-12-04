@@ -7,8 +7,9 @@ import { signOutAction } from "@/features/auth/ui/actions";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 import { loadToday } from "@/features/workout-session/ui/today-data";
+import { SignOutButton } from "@/features/workout-session/ui/sign-out-button";
 import { TodayView } from "@/features/workout-session/ui/today-view";
-import { Button, buttonVariants } from "@/shared/ui/primitives/button";
+import { buttonVariants } from "@/shared/ui/primitives/button";
 
 export const metadata: Metadata = {
   title: "Hoy",
@@ -53,11 +54,7 @@ export default function AppHome(props: PageProps<"/app">) {
         <Link href="/app/cuenta" className={buttonVariants({ variant: "secondary", size: "lg" })}>
           Mi cuenta
         </Link>
-        <form action={signOutAction}>
-          <Button type="submit" variant="outline" size="lg" className="w-full">
-            Cerrar sesión
-          </Button>
-        </form>
+        <SignOutButton signOut={signOutAction} />
       </nav>
     </main>
   );

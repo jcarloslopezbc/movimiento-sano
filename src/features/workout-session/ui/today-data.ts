@@ -23,6 +23,8 @@ export type TodayPage =
       day: { id: string; dayIndex: number; title: string; video: PlayableVideo | null };
       // Client id of the day's session: the open one, or a fresh id its first set opens it with.
       sessionClientId: string;
+      // The student the page is for: her offline queue is kept apart from other users of the phone.
+      userId: string;
       exercises: (Omit<Extract<Today, { status: "ready" }>["exercises"][number], "demoVideo"> & { demoVideo: PlayableVideo | null })[];
     });
 
@@ -48,6 +50,7 @@ export async function loadToday(dia: string | string[] | undefined): Promise<Tod
   return {
     ...rest,
     sessionClientId: session?.clientId ?? randomUUID(),
+    userId,
     days: today.days.map(({ dayIndex, title }) => ({ dayIndex, title })),
     day: { id: today.day.id, dayIndex: today.day.dayIndex, title: today.day.title, video: play(today.day.video) },
     exercises: today.exercises.map((exercise) => ({ ...exercise, demoVideo: play(exercise.demoVideo) })),

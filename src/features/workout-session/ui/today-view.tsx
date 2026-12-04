@@ -9,12 +9,14 @@ import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { formatIntensity, formatRest } from "../domain/present";
 import { DemoDialog } from "./demo-dialog";
+import { OfflineSyncProvider } from "./offline-sync";
 import { Player } from "./player";
 import { describeTempo } from "./rest-and-tempo";
 import { RestTimerBar, RestTimerProvider } from "./rest-timer";
 import { countPlannedSets, savedSetKeys, supersetRails } from "./session-layout";
 import { SessionProgressBar, SessionProgressProvider } from "./session-progress";
 import { FinishButton, SetRows } from "./set-logger";
+import { SyncNotice, SyncStatus } from "./sync-status";
 import type { TodayPage } from "./today-data";
 
 // The Today screen (odd/tasks/e5-workout-session.md S1-S3), laid out after the Stitch design
@@ -85,13 +87,17 @@ function Workout({ today }: { today: Ready }) {
   const completed = today.completedDays.includes(today.day.dayIndex);
   const rails = supersetRails(today.exercises);
   return (
+    <OfflineSyncProvider userId={today.userId}>
     <SessionProgressProvider total={completed ? 0 : countPlannedSets(today.exercises)} savedKeys={savedSetKeys(today.exercises)}>
       <RestTimerProvider>
         <div className="flex flex-col gap-4">
           <header className="sticky top-0 z-20 -mx-4 flex flex-col gap-1 border-b bg-background/95 px-4 pt-4 pb-3 backdrop-blur">
-            <p className="eyebrow">
-              Bloque {today.blockPosition} · Semana {today.weekInBlock} · Día {today.day.dayIndex}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="eyebrow">
+                Bloque {today.blockPosition} · Semana {today.weekInBlock} · Día {today.day.dayIndex}
+              </p>
+              {completed ? null : <SyncStatus />}
+            </div>
             <h1 className="text-[1.75rem]">{today.day.title}</h1>
             <p className="text-sm text-muted-foreground">
               {today.blockTitle} · {today.routineTitle}
@@ -116,7 +122,9 @@ function Workout({ today }: { today: Ready }) {
             })}
           </nav>
 
-          {completed ? <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p> : null}
+          {completed ? null : <SyncNotice />}
+
+        {completed ? <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p> : null}
 
           {today.day.video ? (
             <section aria-label="Video de la sesión">
@@ -169,6 +177,7 @@ function Workout({ today }: { today: Ready }) {
         </div>
       </RestTimerProvider>
     </SessionProgressProvider>
+    </OfflineSyncProvider>
   );
 }
 
