@@ -56,3 +56,9 @@ export class CheckoutRejectedError extends Error {
     this.name = "CheckoutRejectedError";
   }
 }
+
+// Sends the student the details she needs to make her transfer (S4: "enviarle la informacion por
+// correo"). Throws when the email could not be sent.
+export interface TransferMailer {
+  sendTransferInstructions(instructions: { to: string; reference: string; amountMxn: number; account: TransferAccount }): Promise<void>;
+}

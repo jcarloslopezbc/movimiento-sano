@@ -43,6 +43,8 @@ export default defineConfig({
               : {}),
             // The picker talks to the stand-in, never to the real library.
             BUNNY_STREAM_API_URL: `http://127.0.0.1:${BUNNY_MOCK_PORT}`,
+            // Never email test addresses through the real Resend account (bounces hurt the domain).
+            RESEND_API_KEY: "",
             BUNNY_STREAM_API_KEY: "e2e-bunny-key",
             BUNNY_STREAM_LIBRARY_ID: "79941",
           },
