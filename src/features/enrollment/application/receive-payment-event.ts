@@ -1,0 +1,41 @@
+import { paidTheOfferPrice, toCents } from "../domain/checkout";
+import type { EnrollmentRepository, PaymentGateway } from "./ports";
+
+export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch";
+
+// Handles one provider webhook (S3). Verifies the signature, and grants only a paid session whose
+// amount is the offer's price (R1-001). Storage failures throw so the caller answers 5xx and the
+// provider retries; replays are safe because the database is idempotent per session id.
+export async function receivePaymentEvent(
+  deps: { repository: EnrollmentRepository; gateway: PaymentGateway },
+  rawBody: string,
+  signature: string | null,
+): Promise<ReceiveOutcome> {
+  const parsed = deps.gateway.parseWebhook(rawBody, signature);
+  if (parsed.status === "invalid_signature") return "invalid_signature";
+  if (parsed.event.type !== "checkout_completed") return "ignored";
+
+  const { checkout } = parsed.event;
+  if (!checkout.paid) return "not_paid";
+
+  const offer = await deps.repository.getOffer(checkout.offerId);
+  if (!offer) {
+    console.error(`Stripe session ${checkout.sessionId} paid for an unknown offer ${checkout.offerId}; nothing granted, refund it`);
+    return "unknown_offer";
+  }
+  if (!paidTheOfferPrice(checkout, offer)) {
+    console.error(
+      `Stripe session ${checkout.sessionId} paid ${checkout.amountCents} ${checkout.currency}, offer ${offer.id} costs ${toCents(offer.priceMxn)} mxn; nothing granted, refund it`,
+    );
+    return "amount_mismatch";
+  }
+
+  await deps.repository.recordCheckout({
+    sessionId: checkout.sessionId,
+    userId: checkout.userId,
+    offerId: offer.id,
+    amountMxn: offer.priceMxn,
+    paid: true,
+  });
+  return "recorded";
+}
