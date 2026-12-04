@@ -1,7 +1,7 @@
 import { paidTheOfferPrice, toCents } from "../domain/checkout";
-import type { EnrollmentRepository, PaymentGateway } from "./ports";
+import { CheckoutRejectedError, type EnrollmentRepository, type PaymentGateway } from "./ports";
 
-export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch";
+export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch" | "rejected";
 
 // Handles one provider webhook (S3). Verifies the signature, and grants only a paid session whose
 // amount is the offer's price (R1-001). Storage failures throw so the caller answers 5xx and the
@@ -30,12 +30,18 @@ export async function receivePaymentEvent(
     return "amount_mismatch";
   }
 
-  await deps.repository.recordCheckout({
-    sessionId: checkout.sessionId,
-    userId: checkout.userId,
-    offerId: offer.id,
-    amountMxn: offer.priceMxn,
-    paid: true,
-  });
+  try {
+    await deps.repository.recordCheckout({
+      sessionId: checkout.sessionId,
+      userId: checkout.userId,
+      offerId: offer.id,
+      amountMxn: offer.priceMxn,
+      paid: true,
+    });
+  } catch (error) {
+    if (!(error instanceof CheckoutRejectedError)) throw error;
+    console.error(`Stripe session ${checkout.sessionId} was refused by the database; nothing granted, refund it`, error.message);
+    return "rejected";
+  }
   return "recorded";
 }

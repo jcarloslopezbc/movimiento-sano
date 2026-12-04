@@ -28,3 +28,12 @@ export interface PaymentGateway {
   // Verifies the provider's signature over the raw body and reads the event.
   parseWebhook(rawBody: string, signature: string | null): WebhookParse;
 }
+
+// The database refused a checkout for good (invalid or contradictory data): retrying cannot help,
+// so the webhook answers 2xx and staff refund it.
+export class CheckoutRejectedError extends Error {
+  constructor(reason: string, options?: ErrorOptions) {
+    super(`The checkout was refused: ${reason}`, options);
+    this.name = "CheckoutRejectedError";
+  }
+}

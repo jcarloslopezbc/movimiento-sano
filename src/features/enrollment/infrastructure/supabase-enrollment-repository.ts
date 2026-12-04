@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { CheckoutOffer } from "../domain/checkout";
-import type { EnrollmentRepository } from "../application/ports";
+import { CheckoutRejectedError, type EnrollmentRepository } from "../application/ports";
 
 type OfferRow = { id: string; program_id: string; title: string; price_mxn: number | string; access_months: number; is_active: boolean };
 
@@ -38,7 +38,14 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
 
     async recordCheckout({ sessionId, userId, offerId, amountMxn, paid }) {
       const { error } = await supabase.rpc("record_checkout", { session: sessionId, buyer: userId, offer: offerId, amount: amountMxn, paid });
+      if (error && isPermanent(error.code)) throw new CheckoutRejectedError(`${error.code} ${error.message}`, { cause: error });
       if (error) throw new Error(`Could not record the checkout: ${error.message}`, { cause: error });
     },
   };
+}
+
+// Data errors (class 22), constraint violations (class 23) and an unknown offer (P0002) fail the
+// same way on every retry.
+function isPermanent(code: string | undefined): boolean {
+  return code !== undefined && (code.startsWith("22") || code.startsWith("23") || code === "P0002");
 }

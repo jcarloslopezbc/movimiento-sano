@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeEnrollmentRepository, OFFER } from "../application/fake-gateway.test-support";
-import type { EnrollmentRepository } from "../application/ports";
+import { CheckoutRejectedError, type EnrollmentRepository } from "../application/ports";
 import { createStripePaymentGateway } from "../infrastructure/stripe-payment-gateway";
 
 vi.mock("server-only", () => ({}));
@@ -16,7 +16,7 @@ function session(overrides: Record<string, unknown> = {}) {
     id: "cs_test_1",
     object: "checkout.session",
     client_reference_id: "user-1",
-    metadata: { user_id: "user-1", offer_id: OFFER.id },
+    metadata: { source: "guia-anual", user_id: "user-1", offer_id: OFFER.id },
     amount_total: 199990,
     currency: "mxn",
     payment_status: "paid",
@@ -77,6 +77,24 @@ describe("handleStripeWebhook", () => {
     const response = await run(signed(event("checkout.session.completed", session({ client_reference_id: null, metadata: {} }))), repository);
     expect(response.status).toBe(200);
     expect(repository.recordCheckout).not.toHaveBeenCalled();
+  });
+
+  it("does not grant a session this app did not create, or whose buyer does not match, and answers 200", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository();
+    const foreign = session({ metadata: { user_id: "user-1", offer_id: OFFER.id } });
+    expect((await run(signed(event("checkout.session.completed", foreign)), repository)).status).toBe(200);
+    const otherBuyer = session({ metadata: { source: "guia-anual", user_id: "user-2", offer_id: OFFER.id } });
+    expect((await run(signed(event("checkout.session.completed", otherBuyer)), repository)).status).toBe(200);
+    expect(repository.recordCheckout).not.toHaveBeenCalled();
+  });
+
+  it("answers 200 when the database refuses the checkout for good, so Stripe does not retry", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const refusing = fakeEnrollmentRepository({ recordCheckout: vi.fn(async () => { throw new CheckoutRejectedError("22P02"); }) });
+    const response = await run(signed(event("checkout.session.completed", session())), refusing);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: true, outcome: "rejected" });
   });
 
   it("ignores other events with a 200", async () => {

@@ -23,11 +23,15 @@ export function readStripeEnv(source: Record<string, string | undefined> = proce
   };
 }
 
+// Marks the sessions this app creates, so a session of another integration on the same Stripe
+// account is never granted.
+const CHECKOUT_SOURCE = "guia-anual";
+
 function toCompletedCheckout(session: Stripe.Checkout.Session): CompletedCheckout | null {
   const userId = session.client_reference_id;
   const offerId = session.metadata?.offer_id;
   // Both come from the session this app created; without them it is not ours to grant.
-  if (!userId || !offerId || session.metadata?.user_id !== userId) return null;
+  if (!userId || !offerId || session.metadata?.user_id !== userId || session.metadata?.source !== CHECKOUT_SOURCE) return null;
   return {
     sessionId: session.id,
     userId,
@@ -48,7 +52,7 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
         // Cards only (L11). Stripe SDK 23 replaced `payment_method_types` with this filter.
         allowed_payment_method_types: ["card"],
         client_reference_id: userId,
-        metadata: { user_id: userId, offer_id: offer.id },
+        metadata: { source: CHECKOUT_SOURCE, user_id: userId, offer_id: offer.id },
         line_items: [
           {
             quantity: 1,
