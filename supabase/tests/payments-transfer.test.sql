@@ -3,7 +3,7 @@
 -- staff confirm it (same grant as a card) or reject it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(36);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000701', 'transfer@test.local'),
@@ -139,6 +139,32 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000007c0", "role": "authenticated"}';
 select throws_ok($$select public.confirm_transfer((select id from public.payments where provider_session_id = 'cs_card'))$$, 'P0002', null,
   'staff cannot confirm a card payment as a transfer');
+reset role;
+
+-- A second confirmed transfer continues after the blocks bought; reject guards.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000007c0", "role": "authenticated"}';
+update public.payment_settings set transfer_enabled = true;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000701", "role": "authenticated"}';
+select public.request_transfer('00000000-0000-0000-0000-00000000e701');
+select throws_ok($$select public.reject_transfer((select id from public.payments where status = 'pending'))$$, '42501', null,
+  'a student cannot reject her own transfer');
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000007c0", "role": "authenticated"}';
+select public.confirm_transfer((select id from public.payments where status = 'pending' and user_id = '00000000-0000-0000-0000-000000000701'));
+reset role;
+select results_eq(
+  $$select block_from::int, block_to::int from public.enrollments
+    where user_id = '00000000-0000-0000-0000-000000000701' order by block_from$$,
+  $$values (1, 2), (3, 4)$$,
+  'a second confirmed transfer grants blocks 3-4');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000007c0", "role": "authenticated"}';
+select is(
+  (select status::text from public.reject_transfer((select id from public.payments
+     where user_id = '00000000-0000-0000-0000-000000000701' and status = 'paid' order by created_at desc, provider_session_id limit 1))),
+  'paid', 'rejecting a confirmed transfer leaves it paid');
+select throws_ok($$select public.reject_transfer((select id from public.payments where provider_session_id = 'cs_card'))$$, 'P0002', null,
+  'staff cannot reject a card payment as a transfer');
 reset role;
 
 select * from finish();
