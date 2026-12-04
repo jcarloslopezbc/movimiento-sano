@@ -33,6 +33,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIGNED_OUT = "Tu sesión terminó. Vuelve a entrar para continuar.";
 const UNAVAILABLE = "No pudimos guardar. Inténtalo de nuevo en un momento.";
 const OTHER_USER = "Esta serie es de otra cuenta y no se guardó.";
+const REFUSED = "No pudimos guardar esto. Recarga la página e inténtalo de nuevo.";
 
 function number(value: unknown): number | null {
   return typeof value === "number" ? value : null;
@@ -64,6 +65,8 @@ export async function saveSetAction(input: SaveSetInput): Promise<SaveSetOutcome
       return { status: "error", message: "Revisa los datos de la serie.", retry: false };
     case "no_workout":
       return { status: "error", message: "No encontramos tu entrenamiento de hoy. Recarga la página.", retry: false };
+    case "refused":
+      return { status: "error", message: REFUSED, retry: false };
     case "unavailable":
       return { status: "error", message: UNAVAILABLE, retry: true };
   }
@@ -88,6 +91,8 @@ export async function finishSessionAction(input: FinishInput): Promise<FinishOut
       return { status: "finished" };
     case "no_workout":
       return { status: "error", message: "No encontramos tu entrenamiento de hoy. Recarga la página.", retry: false };
+    case "refused":
+      return { status: "error", message: REFUSED, retry: false };
     case "unavailable":
       return { status: "error", message: UNAVAILABLE, retry: true };
   }

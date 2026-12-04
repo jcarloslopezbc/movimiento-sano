@@ -90,6 +90,24 @@ function SetRow({ row, dayId, sessionClientId, dayExerciseId, logged, prefill, r
   const [pending, startTransition] = useTransition();
   // Stable per row: a re-save of the same set updates the same row (and a retry never duplicates).
   const [clientId, setClientId] = useState<string | null>(logged?.clientId ?? null);
+  // Typed into since the screen loaded: values from a later refresh never overwrite hers.
+  const [touched, setTouched] = useState(false);
+  const [seenLogged, setSeenLogged] = useState(logged);
+  // A refresh brought this set from the server (sent from the phone's queue after the screen
+  // loaded): adopt its client id, so saving it again updates that set instead of adding a second
+  // row the database refuses; and show its values unless she already typed.
+  if (logged !== seenLogged) {
+    setSeenLogged(logged);
+    if (logged && clientId === null) {
+      setClientId(logged.clientId);
+      if (!touched) {
+        setWeight(row.unit === "minutes" ? "" : text(logged.weightKg));
+        setAmount(text(timed ? logged.durationS : logged.reps));
+        setRpe(text(logged.rpe));
+        setEdited(false);
+      }
+    }
+  }
   const sync = useOfflineSync();
   const markSet = useMarkSet();
   const startRest = useStartRest();
@@ -105,6 +123,7 @@ function SetRow({ row, dayId, sessionClientId, dayExerciseId, logged, prefill, r
   function edit(update: (value: string) => void) {
     return (event: React.ChangeEvent<HTMLInputElement>) => {
       update(event.target.value);
+      setTouched(true);
       setEdited(true);
       setInvalid(false);
     };

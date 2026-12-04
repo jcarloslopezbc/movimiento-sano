@@ -168,3 +168,37 @@ test("without network her sets and the finish wait on the phone and are sent onc
   const databases = await page.evaluate(async () => (await indexedDB.databases()).map((database) => database.name));
   expect(databases).not.toContain("movimiento-sano");
 });
+
+// A set left on the phone when she closed the screen offline is sent the next time she opens it;
+// the screen then shows it as saved, and saving it again updates that same set.
+test("a set left on the phone is sent when she comes back, shows as saved and can be saved again", async ({ page, context }) => {
+  const email = uniqueEmail("pendiente");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithTwoDays(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  await context.setOffline(true);
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+  await page.close();
+  await context.setOffline(false);
+  expect(countSets(email)).toBe(0);
+
+  const again = await context.newPage();
+  await again.goto("/app");
+  const row = again.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await expect(row.getByText("Guardada", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(row.getByLabel("Peso (kg)")).toHaveValue("40");
+  expect(countSets(email)).toBe(1);
+
+  await row.getByLabel("Peso (kg)").fill("45");
+  await row.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(row.getByText("Guardada", { exact: true })).toBeVisible();
+  await expect(row.getByRole("alert")).toHaveCount(0);
+  expect(countSets(email)).toBe(1);
+  expect(runSqlForEmail(`select weight_kg from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("45.00");
+});
