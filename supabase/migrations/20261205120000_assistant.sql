@@ -141,6 +141,9 @@ begin
     update public.agent_actions
       set status = new_status, result = new_result, confirmed_by = (select auth.uid()), settled_at = now()
       where id = action and status = 'pending'
+        -- Only the owner of the conversation settles its proposals.
+        and exists (select 1 from public.agent_conversations c
+                    where c.id = conversation_id and c.owner_id = (select auth.uid()))
       returning *;
 end;
 $$;

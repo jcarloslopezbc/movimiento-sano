@@ -3,7 +3,7 @@
 -- action log is staff-readable, insert-as-self, and settled once through settle_agent_action.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000b01', 'coach1@test.local'),
@@ -53,13 +53,19 @@ select throws_ok($$insert into public.agent_actions (conversation_id, actor_id, 
 select throws_ok($$update public.agent_actions set status = 'confirmed'$$, '42501', null, 'actions have no direct update');
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000b02", "role": "authenticated"}';
-select is((select count(*)::int from public.agent_actions), 1, 'all staff read the action log');
+select is((select count(*)::int from public.agent_actions where id = '00000000-0000-0000-0000-00000000a001'), 1,
+  'all staff read the action log');
+select is((select count(*)::int from public.settle_agent_action('00000000-0000-0000-0000-00000000a001', 'confirmed', '{}')), 0,
+  'another coach cannot settle an action of her conversation');
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000b01", "role": "authenticated"}';
 select is((select status from public.settle_agent_action('00000000-0000-0000-0000-00000000a001', 'confirmed', '{"ok":true}')), 'confirmed',
-  'staff settle a pending action');
-select is((select confirmed_by from public.agent_actions), '00000000-0000-0000-0000-000000000b02'::uuid, 'who confirmed it is recorded');
+  'the owner settles a pending action');
+select is((select confirmed_by from public.agent_actions where id = '00000000-0000-0000-0000-00000000a001'),
+  '00000000-0000-0000-0000-000000000b01'::uuid, 'who confirmed it is recorded');
 select is((select count(*)::int from public.settle_agent_action('00000000-0000-0000-0000-00000000a001', 'rejected', '{}')), 0,
   'a settled action is not settled twice');
-select is((select status from public.agent_actions), 'confirmed', 'the first settlement stands');
+select is((select status from public.agent_actions where id = '00000000-0000-0000-0000-00000000a001'), 'confirmed', 'the first settlement stands');
 
 -- Students and anonymous visitors.
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000b03", "role": "authenticated"}';
