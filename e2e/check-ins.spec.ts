@@ -29,6 +29,9 @@ function seed(email: string, days: number, completedDays: number) {
           lv as (insert into public.videos (provider, provider_id, title) values ('bunny', '${libraryVideo}', 'Tobillo ${slug}') returning id)
      insert into public.library_items (video_id, category, body_zones, position)
      select lv.id, 'hypopressive', array['tobillo'], 0 from lv;
+     -- New items go last in their category; put this one first so leftovers of other runs never win.
+     update public.library_items set position = (select min(position) - 1 from public.library_items where category = 'hypopressive')
+     where video_id = (select id from public.videos where provider_id = '${libraryVideo}');
      insert into public.enrollments (user_id, program_id, status, starts_on, source)
      select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual'
        from auth.users u, public.programs p where u.email = :'email' and p.slug = '${slug}';

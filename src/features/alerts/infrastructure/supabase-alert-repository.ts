@@ -125,6 +125,8 @@ export function createSupabaseDashboardSource(
         .lte("starts_on", today)
         .or(`ends_on.is.null,ends_on.gte.${today}`)
         .order("starts_on", { ascending: false })
+        // Same start day: the newest enrollment first, so "recent" is stable.
+        .order("created_at", { ascending: false })
         .limit(ENROLLMENT_LIMIT);
       if (error) fail("list the active enrollments", error);
       const seen = new Set<string>();
