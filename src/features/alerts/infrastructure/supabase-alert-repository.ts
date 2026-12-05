@@ -1,0 +1,173 @@
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { ActiveStudent, AlertRepository, DashboardSource } from "../application/ports";
+import type { AlertKind, AlertRecord, AlertStatus } from "../domain/alerts";
+import type { AlertSettings } from "../domain/settings";
+
+// Staff client only: RLS lets staff read alerts, settings, enrollments and sessions, and the changes go
+// through `acknowledge_alert` and `resolve_alert`, which refuse anyone else.
+
+const RESOLVED_LIMIT = 50;
+
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`Could not ${what}: ${error.message}`, { cause: error });
+}
+
+type Emails = (ids: string[]) => Promise<Map<string, string>>;
+
+type AlertRow = {
+  id: string;
+  user_id: string;
+  kind: AlertKind;
+  status: AlertStatus;
+  payload: Record<string, unknown> | null;
+  created_at: string;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+  note: string | null;
+  check_in: { notes: string | null } | null;
+};
+
+const ALERT_COLUMNS = "id, user_id, kind, status, payload, created_at, acknowledged_at, resolved_at, note, check_in:check_ins(notes)";
+
+export function createSupabaseAlertRepository(supabase: SupabaseClient, emails: Emails): AlertRepository {
+  return {
+    async list() {
+      const [unresolved, resolved] = await Promise.all([
+        supabase.from("alerts").select(ALERT_COLUMNS).in("status", ["open", "acknowledged"]).order("created_at", { ascending: false }),
+        supabase.from("alerts").select(ALERT_COLUMNS).eq("status", "resolved").order("resolved_at", { ascending: false }).limit(RESOLVED_LIMIT),
+      ]);
+      if (unresolved.error) fail("list the alerts", unresolved.error);
+      if (resolved.error) fail("list the resolved alerts", resolved.error);
+      const rows = [...(unresolved.data as unknown as AlertRow[]), ...(resolved.data as unknown as AlertRow[])];
+      const byUser = await emails(rows.map((row) => row.user_id));
+      return rows.map(
+        (row): AlertRecord => ({
+          id: row.id,
+          userId: row.user_id,
+          student: byUser.get(row.user_id) ?? row.user_id,
+          kind: row.kind,
+          status: row.status,
+          payload: row.payload ?? {},
+          createdAt: row.created_at,
+          acknowledgedAt: row.acknowledged_at,
+          resolvedAt: row.resolved_at,
+          note: row.note,
+          checkInNote: row.check_in?.notes ?? null,
+        }),
+      );
+    },
+
+    async acknowledge(id) {
+      const { data, error } = await supabase.rpc("acknowledge_alert", { alert: id });
+      if (error) {
+        if (error.code === "P0002") return null;
+        fail("acknowledge the alert", error);
+      }
+      return { status: (data as { status: AlertStatus }).status };
+    },
+
+    async resolve(id, note) {
+      const { data, error } = await supabase.rpc("resolve_alert", { alert: id, resolution: note });
+      if (error) {
+        if (error.code === "P0002") return null;
+        fail("resolve the alert", error);
+      }
+      const row = data as { status: AlertStatus; note: string | null };
+      return { status: row.status, note: row.note };
+    },
+
+    async settings() {
+      const { data, error } = await supabase.from("alert_settings").select("fatigue_threshold, fatigue_weeks, inactive_days").single();
+      if (error) fail("read the alert settings", error);
+      return { fatigueThreshold: data.fatigue_threshold, fatigueWeeks: data.fatigue_weeks, inactiveDays: data.inactive_days };
+    },
+
+    async saveSettings(settings: AlertSettings) {
+      const { error } = await supabase
+        .from("alert_settings")
+        .update({ fatigue_threshold: settings.fatigueThreshold, fatigue_weeks: settings.fatigueWeeks, inactive_days: settings.inactiveDays })
+        .eq("id", true);
+      if (error) fail("save the alert settings", error);
+    },
+  };
+}
+
+type EnrollmentRow = {
+  id: string;
+  user_id: string;
+  program_id: string;
+  starts_on: string;
+  unlock_offset: number;
+  block_from: number | null;
+  block_to: number | null;
+  program: { title: string } | null;
+};
+
+const ENROLLMENT_LIMIT = 1000;
+
+// Same rule as `generate_alerts()` for who counts as active: status active, started, not ended, program
+// published. A student with several enrollments counts once, by the latest started (the rule of the
+// Today and Progress screens).
+export function createSupabaseDashboardSource(
+  supabase: SupabaseClient,
+  collaborators: { emails: Emails; pendingTransfers: DashboardSource["pendingTransfers"] },
+): DashboardSource {
+  return {
+    async activeStudents(today) {
+      const { data, error } = await supabase
+        .from("enrollments")
+        .select("id, user_id, program_id, starts_on, unlock_offset, block_from, block_to, program:programs!inner(title)")
+        .eq("status", "active")
+        .eq("program.is_published", true)
+        .lte("starts_on", today)
+        .or(`ends_on.is.null,ends_on.gte.${today}`)
+        .order("starts_on", { ascending: false })
+        // Same start day: the newest enrollment first, so "recent" is stable.
+        .order("created_at", { ascending: false })
+        .limit(ENROLLMENT_LIMIT);
+      if (error) fail("list the active enrollments", error);
+      const seen = new Set<string>();
+      const students: ActiveStudent[] = [];
+      for (const row of data as unknown as EnrollmentRow[]) {
+        if (seen.has(row.user_id) || !row.program) continue;
+        seen.add(row.user_id);
+        students.push({
+          userId: row.user_id,
+          enrollmentId: row.id,
+          programId: row.program_id,
+          programTitle: row.program.title,
+          startsOn: row.starts_on,
+          unlockOffset: row.unlock_offset,
+          blockFrom: row.block_from,
+          blockTo: row.block_to,
+        });
+      }
+      return students;
+    },
+
+    pendingTransfers: collaborators.pendingTransfers,
+    emails: collaborators.emails,
+
+    async lastSessions(enrollmentIds) {
+      const found = new Map<string, string>();
+      await Promise.all(
+        enrollmentIds.map(async (enrollmentId) => {
+          const { data, error } = await supabase
+            .from("workout_sessions")
+            .select("completed_at")
+            .eq("enrollment_id", enrollmentId)
+            .not("completed_at", "is", null)
+            .order("completed_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (error) fail("read the last session", error);
+          if (data?.completed_at) found.set(enrollmentId, data.completed_at as string);
+        }),
+      );
+      return found;
+    },
+  };
+}
