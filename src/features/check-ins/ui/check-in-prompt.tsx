@@ -1,5 +1,6 @@
 import { ClipboardCheckIcon } from "lucide-react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 
 import { buttonVariants } from "@/shared/ui/primitives/button";
@@ -7,10 +8,22 @@ import { buttonVariants } from "@/shared/ui/primitives/button";
 import { loadCheckIn } from "./check-in-data";
 
 // The Today screen's check-in prompt (odd/tasks/e7-check-ins.md S3): shown when she completed the
-// week or the week ended without a check-in, and nowhere else.
+// week or the week ended without a check-in, and nowhere else. If its data cannot be read it hides
+// itself, so the rest of Today still renders.
+async function loadPrompt() {
+  try {
+    return await loadCheckIn();
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Check-in prompt unavailable", error);
+    return null;
+  }
+}
+
 export async function CheckInPrompt() {
   await connection();
-  const page = await loadCheckIn();
+  const page = await loadPrompt();
+  if (!page) return null;
   if (page.status !== "ready" || !page.prompt) return null;
   const monthly = page.scopes.includes("month");
   return (
