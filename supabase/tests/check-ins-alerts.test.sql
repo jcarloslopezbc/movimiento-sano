@@ -1,7 +1,7 @@
 -- Check-ins and alerts (odd/tasks/e7-check-ins.md T1: S1, S2, S4 and the storage part of S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(69);
 
 create function pg_temp.rows_changed(stmt text) returns integer language plpgsql as $$
 declare n integer;
@@ -265,6 +265,32 @@ select is(
 select is(
   (select count(*)::int from public.alerts where user_id = '00000000-0000-0000-0000-000000007a05' and kind = 'inactive'), 1,
   'and is not reopened for the same gap');
+
+-- A resolved pain alert is not reopened by the daily catch-up. Timestamps are backdated in
+-- chronological order because now() is frozen inside the test transaction.
+-- Scenario 1: a second pain check-in arrives while the first alert is open; she resolves it.
+insert into public.check_ins (user_id, enrollment_id, scope, block_position, week, fatigue, progressed, pain, pain_zones) values
+  ('00000000-0000-0000-0000-000000007a0b', '00000000-0000-0000-0000-000000027a0b', 'week', 1, 1, 5, true, true, array['Lumbar']),
+  ('00000000-0000-0000-0000-000000007a0b', '00000000-0000-0000-0000-000000027a0b', 'week', 1, 2, 5, true, true, array['Lumbar']);
+update public.check_ins set created_at = now() - interval '3 hours'
+  where user_id = '00000000-0000-0000-0000-000000007a0b';
+update public.alerts set created_at = now() - interval '2 hours', status = 'resolved', resolved_at = now() - interval '1 hour', note = 'done'
+  where user_id = '00000000-0000-0000-0000-000000007a0b' and kind = 'pain_reported';
+select public.generate_alerts();
+select is(
+  (select count(*)::int from public.alerts where user_id = '00000000-0000-0000-0000-000000007a0b' and kind = 'pain_reported' and status <> 'resolved'),
+  0, 'a pain check-in that arrived while the alert was open does not reopen it once resolved');
+-- Scenario 2: she resolves the alert, then edits only her notes.
+insert into public.check_ins (user_id, enrollment_id, scope, block_position, week, fatigue, progressed, pain, pain_zones) values
+  ('00000000-0000-0000-0000-000000007a06', '00000000-0000-0000-0000-000000027a06', 'week', 1, 1, 5, true, true, array['Cadera']);
+update public.check_ins set created_at = now() - interval '3 hours' where user_id = '00000000-0000-0000-0000-000000007a06';
+update public.alerts set created_at = now() - interval '2 hours', status = 'resolved', resolved_at = now() - interval '1 hour', note = 'done'
+  where user_id = '00000000-0000-0000-0000-000000007a06' and kind = 'pain_reported';
+update public.check_ins set notes = 'a note' where user_id = '00000000-0000-0000-0000-000000007a06';
+select public.generate_alerts();
+select is(
+  (select count(*)::int from public.alerts where user_id = '00000000-0000-0000-0000-000000007a06' and kind = 'pain_reported' and status <> 'resolved'),
+  0, 'editing only the notes of a resolved pain check-in does not reopen its alert');
 
 -- Coach actions.
 set local role authenticated;

@@ -239,7 +239,9 @@ declare
 begin
   select * into strict settings from public.alert_settings;
 
-  -- Pain check-ins with no alert saved since (the save trigger normally covers them).
+  -- Pain check-ins the coach has not seen (the save trigger normally covers them): none when the
+  -- student has a pain alert raised, reviewed or resolved since the check-in was created. Never keyed
+  -- on updated_at, so editing a note cannot reopen a resolved alert.
   insert into public.alerts (user_id, kind, check_in_id, payload)
   select c.user_id, 'pain_reported', c.id,
          jsonb_build_object('pain_zones', to_jsonb(c.pain_zones), 'scope', c.scope, 'block_position', c.block_position, 'week', c.week)
@@ -247,7 +249,8 @@ begin
   where c.pain
     and not exists (
       select 1 from public.alerts a
-      where a.user_id = c.user_id and a.kind = 'pain_reported' and a.created_at >= c.updated_at)
+      where a.user_id = c.user_id and a.kind = 'pain_reported'
+        and greatest(a.created_at, a.acknowledged_at, a.resolved_at) >= c.created_at)
   on conflict do nothing;
   get diagnostics n = row_count;
   changed := changed + n;
