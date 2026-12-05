@@ -139,6 +139,24 @@ describe("runAssistant", () => {
     expect(JSON.parse((out[2]! as { content: string }).content)).toMatchObject({ status: "awaiting_confirmation" });
   });
 
+  it("records a draft tool's needs_confirmation as pending when it implements execute (S6b)", async () => {
+    const draft: AssistantTool = { ...confirmTool(), name: "edit_block", kind: "draft" };
+    const s = setup([call("t1", "edit_block", '{"blockId":"b1"}'), text("Espero tu confirmación")], [draft]);
+    const out = await s.run();
+
+    expect(draft.execute).not.toHaveBeenCalled();
+    expect(s.records).toMatchObject([{ tool: "edit_block", status: "pending", summary: "Publicar Fuerza", input: { blockId: "b1" } }]);
+    expect(s.events[0]).toEqual({ type: "proposal", actionId: "a1", summary: "Publicar Fuerza" });
+    expect(JSON.parse((out[2]! as { content: string }).content)).toMatchObject({ status: "awaiting_confirmation" });
+  });
+
+  it("fails a needs_confirmation from a tool that cannot execute it", async () => {
+    const noExecute: AssistantTool = { ...confirmTool(), kind: "draft", execute: undefined };
+    const s = setup([call("t1", "publish_program", "{}"), text("ok")], [noExecute]);
+    await s.run();
+    expect(s.records.map((r) => r.status)).toEqual(["failed"]);
+  });
+
   it("truncates huge tool results", async () => {
     const big = readTool(vi.fn<AssistantTool["run"]>(async () => ({ status: "ok", data: "x".repeat(50_000) })));
     const out = await setup([call("t1", "list_programs"), text("ok")], [big]).run();
