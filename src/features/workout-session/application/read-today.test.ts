@@ -18,11 +18,21 @@ const DAYS: DaySummary[] = [
   { id: "d-2", dayIndex: 2, title: "Torso", video: { provider: "bunny", providerId: "guid", libraryId: null, title: "Día 2" } },
 ];
 
+const BLOCK = { id: "b-2", title: "Bloque 2" };
+const RULE = {
+  rpeMin: null,
+  rpeMax: null,
+  rirTarget: null,
+  progressionRule: "single_variable",
+  fatigueGate: null,
+} as const;
+
 function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutRepository {
   return {
     activeEnrollment: vi.fn(async () => ENROLLMENT),
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
-    block: vi.fn(async () => ({ id: "b-2", title: "Bloque 2" })),
+    block: vi.fn(async () => BLOCK),
+    blockProgression: vi.fn(async () => RULE),
     routineForBlock: vi.fn(async () => ({ templateId: "t-1", title: "Casa básico", weekOffset: 4 })),
     days: vi.fn(async () => DAYS),
     exercises: vi.fn(async () => []),
@@ -31,6 +41,8 @@ function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutReposito
     createSession: vi.fn(async () => ({ id: "s-1", clientId: "c-s-1" })),
     loggedSets: vi.fn(async () => []),
     latestSetValues: vi.fn(async () => ({})),
+    recentSessions: vi.fn(async () => ({})),
+    latestWeeklyFatigue: vi.fn(async () => null),
     saveSet: vi.fn(async () => undefined),
     completeSession: vi.fn(async () => undefined),
     ...overrides,
@@ -92,5 +104,48 @@ describe("readToday", () => {
     expect(await readToday(repository({ routineForBlock: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual(noRoutine);
     expect(await readToday(repository({ days: vi.fn(async () => []) }), { userId: "u-1", today: "2026-12-01" })).toEqual(noRoutine);
     expect(await readToday(repository({ block: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual({ ...noRoutine, blockTitle: null });
+  });
+
+  describe("progression suggestion", () => {
+    const squat = { id: "de-1", exerciseId: "x-1", setsScheme: [{ count: 3, unit: "reps", amount: 8, amountMax: 12 }] };
+    const plank = { id: "de-2", exerciseId: "x-2", setsScheme: [{ count: 2, unit: "seconds", amount: 30 }] };
+    const topSession = { sets: [1, 2, 3].map(() => ({ weightKg: 40, reps: 12, durationS: null, rpe: 7 })) };
+    const withHistory = (overrides: Partial<WorkoutRepository> = {}) =>
+      repository({
+        exercises: vi.fn(async () => [squat, plank] as never),
+        recentSessions: vi.fn(async () => ({ "x-1": [topSession, topSession] })),
+        ...overrides,
+      });
+
+    async function ready(repo: WorkoutRepository) {
+      const today = await readToday(repo, { userId: "u-1", today: "2026-12-01" });
+      if (today.status !== "ready") throw new Error("expected ready");
+      return today;
+    }
+
+    it("suggests per exercise from its last completed sessions, and none without history (S5)", async () => {
+      const repo = withHistory();
+      const today = await ready(repo);
+      expect(today.exercises[0]?.suggestion).toMatchObject({ action: "add_load", amount: 2.5, unit: "kg" });
+      expect(today.exercises[1]?.suggestion).toBeNull();
+      expect(repo.recentSessions).toHaveBeenCalledWith(["x-1", "x-2"]);
+    });
+
+    it("passes the block's gate and her latest weekly fatigue to the engine", async () => {
+      const repo = withHistory({
+        blockProgression: vi.fn(async () => ({ ...RULE, progressionRule: "fatigue_gate" as const, fatigueGate: 8 })),
+        latestWeeklyFatigue: vi.fn(async () => 9),
+      });
+      const today = await ready(repo);
+      expect(today.exercises[0]?.suggestion).toMatchObject({ action: "hold" });
+      expect(repo.latestWeeklyFatigue).toHaveBeenCalledWith("e-1");
+    });
+
+    it("never changes the prefill or the prescription (S4)", async () => {
+      const earlier = { weightKg: 40, reps: 12, durationS: null, rpe: 7 };
+      const today = await ready(withHistory({ latestSetValues: vi.fn(async () => ({ "x-1": earlier })) }));
+      expect(today.exercises[0]).toMatchObject({ prefill: earlier, setsScheme: squat.setsScheme });
+      expect(today.exercises[0]?.suggestion).toMatchObject({ action: expect.any(String), reason: expect.any(String) });
+    });
   });
 });
