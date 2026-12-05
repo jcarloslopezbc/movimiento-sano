@@ -51,6 +51,9 @@ export default function AppHome(props: PageProps<"/app">) {
         <Link href="/app/progreso" className={buttonVariants({ variant: "secondary", size: "lg" })}>
           Mi progreso
         </Link>
+        <Link href="/app/biblioteca" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+          Biblioteca
+        </Link>
         <Link href="/app/compra" className={buttonVariants({ variant: "secondary", size: "lg" })}>
           Comprar un programa
         </Link>
