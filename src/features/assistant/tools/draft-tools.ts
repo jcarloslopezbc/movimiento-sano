@@ -8,13 +8,18 @@ import { LIBRARY_CATEGORIES } from "@/features/program/domain/library";
 import { PROGRESSION_RULES, PROGRAM_KINDS } from "@/features/program/domain/program";
 import { TRAINING_ENVIRONMENTS, TRAINING_LEVELS } from "@/features/program/domain/routine";
 
-import type { AssistantTool } from "../application/ports";
+import type { ContentRepository } from "@/features/program/application/ports";
+import type { Program } from "@/features/program/domain/program";
+import type { WorkoutTemplate } from "@/features/program/domain/routine";
+
+import type { AssistantTool, ToolOutcome } from "../application/ports";
 import type { AssistantToolDeps } from "./build-assistant-tools";
 import { type Args, bool, defineTool, error, failureMessage, id, int, list, num, oneOf, ok, type Props, type RawValue, requireIds, savedOutcome, str } from "./kit";
 
 // Drafts (S5): create and edit content through the admin use cases, so the validation is the one
 // the admin forms get. Nothing here publishes: new programs are created unpublished and edits keep
-// the stored publish state (publishing is a confirm tool, S6).
+// the stored publish state (publishing is a confirm tool, S6). Content of an already published
+// program is proposed and only written after "Confirmar" (S6b, `contentTool`).
 
 const PROGRAM: Props = {
   slug: str("URL slug: lowercase letters, digits and hyphens"),
@@ -93,7 +98,104 @@ function merge(current: Record<string, RawValue>, args: Args, fields: string[]):
 const text = (value: unknown): string => (value === null || value === undefined ? "" : String(value));
 const NOT_FOUND = error("Not found: check the ids with the list tools.");
 
+const LABELS: Record<string, string> = {
+  slug: "el slug", title: "el título", kind: "el tipo", durationWeeks: "la duración (semanas)", monthsPerPeriod: "los meses por periodo",
+  position: "la posición", quote: "la cita", goalMd: "el objetivo", guidelinesMd: "las pautas", rpeMin: "el RPE mínimo", rpeMax: "el RPE máximo",
+  rirTarget: "las repeticiones en reserva", fatigueGate: "el umbral de fatiga", progressionRule: "la regla de progresión",
+  environment: "el lugar", level: "el nivel", coverWeeks: "las semanas que cubre", progressionMd: "la progresión",
+  weekFrom: "la semana inicial", weekTo: "la semana final", dayIndex: "el día de la semana", exerciseId: "el ejercicio",
+  alternativeExerciseId: "el ejercicio alternativo", setsScheme: "las series", restSeconds: "el descanso (s)", restSecondsMax: "el descanso máximo (s)",
+  tempo: "el tempo", intensityType: "la escala de intensidad", intensityValue: "la intensidad", intensityValueMax: "la intensidad máxima",
+  goalTag: "la meta", supersetGroup: "el grupo de superserie", requiresReview: "la revisión de la coach", notesMd: "las notas",
+};
+
+// "cambiar el título a «X»; el descanso (s) a «60»": the fields the model sent, for the proposal card.
+function changes(args: Args, fields: string[]): string {
+  const given = fields.filter((field) => args.has(field)).map((field) => {
+    const value = text(args.raw[field]);
+    return `${LABELS[field] ?? field} a «${value.length > 60 ? `${value.slice(0, 57)}…` : value}»`;
+  });
+  return given.length > 0 ? `cambiar ${given.join("; ")}` : "sin cambios en los campos";
+}
+
+// Where a content tool's change lands: the program (published or not) and, when known, the routine.
+type Located = { program: Program; template: WorkoutTemplate | null };
+
+const dayTitle = (located: Located, args: Args): string => text(located.template?.days.find((day) => day.id === args.raw.dayId)?.title);
+
+// A repository whose writes succeed without storing anything: lets a proposal run the same use case
+// validation as the real write, so the coach is never asked to confirm input that would be refused.
+const WRITE_METHOD = /^(save|delete|set|create|update|register)/;
+function dryRun(repository: ContentRepository): ContentRepository {
+  return new Proxy(repository, {
+    get(target, property, receiver) {
+      if (typeof property === "string" && WRITE_METHOD.test(property)) return async () => ({ status: "ok", value: "dry-run" });
+      return Reflect.get(target, property, receiver);
+    },
+  });
+}
+
+type ContentSpec = {
+  name: string;
+  description: string;
+  properties: Props;
+  required: string[];
+  // Ids the model must pass as uuids.
+  ids: string[];
+  locate(args: Args): Promise<Located | null>;
+  write(repository: ContentRepository, args: Args): Promise<ToolOutcome>;
+  // What changes, for the proposal summary.
+  describe(args: Args, located: Located, repository: ContentRepository): Promise<string>;
+};
+
 export function draftTools({ content, library }: AssistantToolDeps): AssistantTool[] {
+  const programOf = async (programId: unknown): Promise<Program | null> => (await content.listPrograms()).find((program) => program.id === programId) ?? null;
+  const byProgramId = async (args: Args): Promise<Located | null> => {
+    const program = await programOf(args.raw.programId);
+    return program && { program, template: null };
+  };
+  const byTemplate = async (args: Args): Promise<Located | null> => {
+    const template = await content.getTemplate(args.raw.templateId as string);
+    const program = template && (await programOf(template.programId));
+    return program && template && { program, template };
+  };
+  // Only the day is known: find the routine that holds it.
+  const byDay = async (args: Args): Promise<Located | null> => {
+    for (const program of await content.listPrograms()) {
+      const template = (await content.listTemplates(program.id)).find((candidate) => candidate.days.some((day) => day.id === args.raw.dayId));
+      if (template) return { program, template };
+    }
+    return null;
+  };
+
+  // A draft on content of a published program (S6b): `run` validates and proposes, `execute` writes,
+  // through the same write; on an unpublished program `run` writes directly.
+  function contentTool(spec: ContentSpec): AssistantTool {
+    const checked = (args: Args) => requireIds(args, spec.ids);
+    return defineTool({
+      name: spec.name,
+      description: spec.description,
+      kind: "draft",
+      properties: spec.properties,
+      required: spec.required,
+      run: async (args) => {
+        const invalid = checked(args);
+        if (invalid) return error(invalid);
+        const located = await spec.locate(args);
+        if (!located) return NOT_FOUND;
+        if (!located.program.isPublished) return spec.write(content, args);
+        const trial = await spec.write(dryRun(content), args);
+        if (trial.status !== "ok") return trial;
+        const summary = `Editar el programa publicado «${located.program.title}»: ${await spec.describe(args, located, content)}`;
+        return { status: "needs_confirmation", proposal: { summary, input: args.raw } };
+      },
+      execute: async (args) => {
+        const invalid = checked(args);
+        return invalid ? error(invalid) : spec.write(content, args);
+      },
+    });
+  }
+
   return [
     defineTool({
       name: "create_program",
@@ -106,149 +208,152 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
         return savedOutcome(await saveProgram(content, raw as RawInput<never>), () => `Programa «${text(args.raw.title)}» creado sin publicar`);
       },
     }),
-    defineTool({
+    contentTool({
       name: "edit_program",
-      description: "Edits the given fields of a program. It never changes whether the program is published.",
-      kind: "draft",
+      description: "Edits the given fields of a program. It never changes whether the program is published. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { programId: id("Program id"), ...without(PROGRAM) },
       required: ["programId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["programId"]);
-        if (invalid) return error(invalid);
-        const current = (await content.listPrograms()).find((program) => program.id === args.raw.programId);
+      ids: ["programId"],
+      locate: byProgramId,
+      write: async (repo, args) => {
+        const current = (await repo.listPrograms()).find((program) => program.id === args.raw.programId);
         if (!current) return NOT_FOUND;
         const stored = { ...current, durationWeeks: String(current.durationWeeks), monthsPerPeriod: String(current.monthsPerPeriod) };
         const raw = merge(stored, args, keys(PROGRAM));
         raw.isPublished = current.isPublished;
-        return savedOutcome(await saveProgram(content, raw as RawInput<never>, current.id), () => `Programa «${text(raw.title)}» actualizado`);
+        return savedOutcome(await saveProgram(repo, raw as RawInput<never>, current.id), () => `Programa «${text(raw.title)}» actualizado`);
       },
+      describe: async (args) => changes(args, keys(PROGRAM)),
     }),
-    defineTool({
+    contentTool({
       name: "create_block",
-      description: "Creates a block (a month) in a program.",
-      kind: "draft",
+      description: "Creates a block (a month) in a program. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { programId: id("Program id"), ...BLOCK },
       required: ["programId", "position", "title", "progressionRule"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["programId"]);
-        if (invalid) return error(invalid);
-        return savedOutcome(await saveBlock(content, args.raw.programId as string, pick(args, keys(BLOCK))), () => `Bloque «${text(args.raw.title)}» creado`);
-      },
+      ids: ["programId"],
+      locate: byProgramId,
+      write: async (repo, args) => savedOutcome(await saveBlock(repo, args.raw.programId as string, pick(args, keys(BLOCK))), () => `Bloque «${text(args.raw.title)}» creado`),
+      describe: async (args) => `crear el bloque «${text(args.raw.title)}» (posición ${text(args.raw.position)})`,
     }),
-    defineTool({
+    contentTool({
       name: "edit_block",
-      description: "Edits the given fields of a block.",
-      kind: "draft",
+      description: "Edits the given fields of a block. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { programId: id("Program id"), blockId: id("Block id"), ...without(BLOCK) },
       required: ["programId", "blockId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["programId", "blockId"]);
-        if (invalid) return error(invalid);
-        const block = (await content.getProgramOutline(args.raw.programId as string))?.blocks.find((candidate) => candidate.id === args.raw.blockId);
+      ids: ["programId", "blockId"],
+      locate: byProgramId,
+      write: async (repo, args) => {
+        const block = (await repo.getProgramOutline(args.raw.programId as string))?.blocks.find((candidate) => candidate.id === args.raw.blockId);
         if (!block) return NOT_FOUND;
         const stored: Record<string, RawValue> = Object.fromEntries(keys(BLOCK).map((field) => [field, text(block[field as keyof typeof block])]));
         const raw = merge(stored, args, keys(BLOCK));
-        return savedOutcome(await saveBlock(content, block.programId, raw, block.id), () => `Bloque «${text(raw.title)}» actualizado`);
+        return savedOutcome(await saveBlock(repo, block.programId, raw, block.id), () => `Bloque «${text(raw.title)}» actualizado`);
+      },
+      describe: async (args, _located, repo) => {
+        const block = (await repo.getProgramOutline(args.raw.programId as string))?.blocks.find((candidate) => candidate.id === args.raw.blockId);
+        return `en el bloque «${text(block?.title)}», ${changes(args, keys(BLOCK))}`;
       },
     }),
-    defineTool({
+    contentTool({
       name: "create_routine",
-      description: "Creates a routine (environment and level) in a program.",
-      kind: "draft",
+      description: "Creates a routine (environment and level) in a program. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { programId: id("Program id"), ...TEMPLATE },
       required: ["programId", "environment", "level", "title", "coverWeeks"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["programId"]);
-        if (invalid) return error(invalid);
-        return savedOutcome(await saveTemplate(content, args.raw.programId as string, pick(args, keys(TEMPLATE))), () => `Rutina «${text(args.raw.title)}» creada`);
-      },
+      ids: ["programId"],
+      locate: byProgramId,
+      write: async (repo, args) => savedOutcome(await saveTemplate(repo, args.raw.programId as string, pick(args, keys(TEMPLATE))), () => `Rutina «${text(args.raw.title)}» creada`),
+      describe: async (args) => `crear la rutina «${text(args.raw.title)}»`,
     }),
-    defineTool({
+    contentTool({
       name: "edit_routine",
-      description: "Edits the given fields of a routine.",
-      kind: "draft",
+      description: "Edits the given fields of a routine. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { programId: id("Program id"), templateId: id("Routine id"), ...without(TEMPLATE) },
       required: ["programId", "templateId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["programId", "templateId"]);
-        if (invalid) return error(invalid);
-        const template = await content.getTemplate(args.raw.templateId as string);
+      ids: ["programId", "templateId"],
+      locate: byProgramId,
+      write: async (repo, args) => {
+        const template = await repo.getTemplate(args.raw.templateId as string);
         if (!template || template.programId !== args.raw.programId) return NOT_FOUND;
         const stored: Record<string, RawValue> = Object.fromEntries(keys(TEMPLATE).map((field) => [field, text(template[field as keyof typeof template])]));
         const raw = merge(stored, args, keys(TEMPLATE));
-        return savedOutcome(await saveTemplate(content, template.programId, raw, template.id), () => `Rutina «${text(raw.title)}» actualizada`);
+        return savedOutcome(await saveTemplate(repo, template.programId, raw, template.id), () => `Rutina «${text(raw.title)}» actualizada`);
       },
+      describe: async (args, _located, repo) => `en la rutina «${text((await repo.getTemplate(args.raw.templateId as string))?.title)}», ${changes(args, keys(TEMPLATE))}`,
     }),
-    defineTool({
+    contentTool({
       name: "create_day",
-      description: "Creates a training day in a routine.",
-      kind: "draft",
+      description: "Creates a training day in a routine. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { templateId: id("Routine id"), ...DAY },
       required: ["templateId", ...keys(DAY)],
-      run: async (args) => {
-        const invalid = requireIds(args, ["templateId"]);
-        if (invalid) return error(invalid);
-        return savedOutcome(await saveDay(content, args.raw.templateId as string, pick(args, keys(DAY))), () => `Día «${text(args.raw.title)}» creado`);
-      },
+      ids: ["templateId"],
+      locate: byTemplate,
+      write: async (repo, args) => savedOutcome(await saveDay(repo, args.raw.templateId as string, pick(args, keys(DAY))), () => `Día «${text(args.raw.title)}» creado`),
+      describe: async (args) => `crear el día «${text(args.raw.title)}»`,
     }),
-    defineTool({
+    contentTool({
       name: "edit_day",
-      description: "Edits the given fields of a routine day.",
-      kind: "draft",
+      description: "Edits the given fields of a routine day. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { templateId: id("Routine id"), dayId: id("Day id"), ...without(DAY) },
       required: ["templateId", "dayId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["templateId", "dayId"]);
-        if (invalid) return error(invalid);
-        const day = (await content.getTemplate(args.raw.templateId as string))?.days.find((candidate) => candidate.id === args.raw.dayId);
+      ids: ["templateId", "dayId"],
+      locate: byTemplate,
+      write: async (repo, args) => {
+        const day = (await repo.getTemplate(args.raw.templateId as string))?.days.find((candidate) => candidate.id === args.raw.dayId);
         if (!day) return NOT_FOUND;
         const stored: Record<string, RawValue> = Object.fromEntries(keys(DAY).map((field) => [field, text(day[field as keyof typeof day])]));
         const raw = merge(stored, args, keys(DAY));
-        return savedOutcome(await saveDay(content, day.templateId, raw, day.id), () => `Día «${text(raw.title)}» actualizado`);
+        return savedOutcome(await saveDay(repo, day.templateId, raw, day.id), () => `Día «${text(raw.title)}» actualizado`);
       },
+      describe: async (args, located) => `en el día «${dayTitle(located, args)}», ${changes(args, keys(DAY))}`,
     }),
-    defineTool({
+    contentTool({
       name: "add_day_exercise",
-      description: "Adds a catalog exercise to a routine day (goes last in the day).",
-      kind: "draft",
+      description: "Adds a catalog exercise to a routine day (goes last in the day). On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { templateId: id("Routine id"), dayId: id("Day id"), ...DAY_EXERCISE },
       required: ["templateId", "dayId", "exerciseId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["templateId", "dayId"]);
-        if (invalid) return error(invalid);
+      ids: ["templateId", "dayId"],
+      locate: byTemplate,
+      write: async (repo, args) => {
         const raw = pick(args, keys(DAY_EXERCISE));
-        return savedOutcome(await saveDayExercise(content, args.raw.templateId as string, args.raw.dayId as string, raw), () => "Ejercicio agregado al día");
+        return savedOutcome(await saveDayExercise(repo, args.raw.templateId as string, args.raw.dayId as string, raw), () => "Ejercicio agregado al día");
       },
+      describe: async (args, located) => `agregar un ejercicio al día «${dayTitle(located, args)}»`,
     }),
-    defineTool({
+    contentTool({
       name: "edit_day_exercise",
-      description: "Edits the given fields of an exercise of a routine day.",
-      kind: "draft",
+      description: "Edits the given fields of an exercise of a routine day. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { templateId: id("Routine id"), dayId: id("Day id"), dayExerciseId: id("Day exercise id"), ...without(DAY_EXERCISE, "exerciseId"), exerciseId: id("Catalog exercise id (optional)") },
       required: ["templateId", "dayId", "dayExerciseId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["templateId", "dayId", "dayExerciseId"]);
-        if (invalid) return error(invalid);
-        const current = (await content.listDayExercises(args.raw.dayId as string)).find((row) => row.id === args.raw.dayExerciseId);
+      ids: ["templateId", "dayId", "dayExerciseId"],
+      locate: byTemplate,
+      write: async (repo, args) => {
+        const current = (await repo.listDayExercises(args.raw.dayId as string)).find((row) => row.id === args.raw.dayExerciseId);
         if (!current) return NOT_FOUND;
         const stored: Record<string, RawValue> = Object.fromEntries(
           keys(DAY_EXERCISE).map((field) => [field, field === "setsScheme" ? formatSetsScheme(current.setsScheme) : typeof current[field as keyof typeof current] === "boolean" ? (current[field as keyof typeof current] as boolean) : text(current[field as keyof typeof current])]),
         );
         const raw = merge(stored, args, keys(DAY_EXERCISE));
-        return savedOutcome(await saveDayExercise(content, args.raw.templateId as string, args.raw.dayId as string, raw, current.id), () => "Ejercicio del día actualizado");
+        return savedOutcome(await saveDayExercise(repo, args.raw.templateId as string, args.raw.dayId as string, raw, current.id), () => "Ejercicio del día actualizado");
+      },
+      describe: async (args, located, repo) => {
+        const current = (await repo.listDayExercises(args.raw.dayId as string)).find((row) => row.id === args.raw.dayExerciseId);
+        return `en «${text(current?.exerciseName)}» del día «${dayTitle(located, args)}», ${changes(args, keys(DAY_EXERCISE))}`;
       },
     }),
-    defineTool({
+    contentTool({
       name: "remove_day_exercise",
-      description: "Removes an exercise from a routine day (the catalog exercise stays).",
-      kind: "draft",
+      description: "Removes an exercise from a routine day (the catalog exercise stays). On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { dayId: id("Day id"), dayExerciseId: id("Day exercise id") },
       required: ["dayId", "dayExerciseId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["dayId", "dayExerciseId"]);
-        if (invalid) return error(invalid);
-        const result = await deleteDayExercise(content, args.raw.dayId as string, args.raw.dayExerciseId as string);
+      ids: ["dayId", "dayExerciseId"],
+      locate: byDay,
+      write: async (repo, args) => {
+        const result = await deleteDayExercise(repo, args.raw.dayId as string, args.raw.dayExerciseId as string);
         return result.status === "deleted" ? ok({ summary: "Ejercicio quitado del día" }) : error(failureMessage(result));
+      },
+      describe: async (args, located, repo) => {
+        const current = (await repo.listDayExercises(args.raw.dayId as string)).find((row) => row.id === args.raw.dayExerciseId);
+        return `quitar «${text(current?.exerciseName)}» del día «${dayTitle(located, args)}»`;
       },
     }),
     defineTool({

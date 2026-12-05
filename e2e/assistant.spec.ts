@@ -19,12 +19,12 @@ async function signInAs(page: Page, role: "coach" | "student") {
   await expect(page).toHaveURL("/app");
 }
 
-function seedUnpublishedProgram() {
+function seedUnpublishedProgram(published = false) {
   const tag = Math.random().toString(16).slice(2, 10);
   const slug = `asistente-e2e-${tag}`;
   const title = `Programa asistente ${tag}`;
   const id = runSqlForEmail(
-    `insert into public.programs (slug, title, kind, duration_weeks, is_published) values ('${slug}', '${title}', 'annual_guide', 48, false) returning id;`,
+    `insert into public.programs (slug, title, kind, duration_weeks, is_published) values ('${slug}', '${title}', 'annual_guide', 48, ${published}) returning id;`,
     "unused@example.com",
   )
     .split("\n")[0]!
@@ -80,6 +80,25 @@ test("publishing needs the coach's confirmation and is audited", async ({ page }
     "unused@example.com",
   );
   expect(statuses).toContain("confirmed");
+});
+
+test("editing a published program needs the coach's confirmation (S6b)", async ({ page }) => {
+  const program = seedUnpublishedProgram(true);
+  const newTitle = `Renombrado ${program.tag}`;
+  const titleOf = () => runSqlForEmail(`select title from public.programs where slug = '${program.slug}';`, "unused@example.com");
+  await signInAs(page, "coach");
+  await page.goto("/admin/asistente");
+
+  await send(page, `renombra el programa ${program.id} a ${newTitle}`);
+
+  const card = page.getByRole("group", { name: "Propuesta del asistente" });
+  await expect(card).toContainText(`Editar el programa publicado «${program.title}»`);
+  await expect(card).toContainText(newTitle);
+  expect(titleOf()).toBe(program.title);
+
+  await card.getByRole("button", { name: "Confirmar" }).click();
+  await expect(card).toContainText("Listo: el cambio se aplicó.");
+  expect(titleOf()).toBe(newTitle);
 });
 
 test("a rejected proposal changes nothing", async ({ page }) => {

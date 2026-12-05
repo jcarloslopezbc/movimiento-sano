@@ -4,6 +4,7 @@
 //     contains "límite"          -> HTTP 429 (the quota is exhausted)
 //     contains "lista programas" -> tool call list_programs
 //     contains "publica"         -> tool call publish_program with the first uuid found in the text
+//     "renombra el programa <id> a <title>" -> tool call edit_program with that id and title
 //     anything else              -> a plain text reply
 //   last message is a tool result -> the final text for the tool that ran
 import { createServer } from "node:http";
@@ -24,13 +25,15 @@ function script(messages) {
   const last = messages.at(-1);
   if (last?.role === "tool") {
     const name = String(last.tool_call_id ?? "").replace(/^call_/, "");
-    return name === "publish_program"
-      ? reply({ content: "Preparé la publicación. Pulsa Confirmar para aplicarla." })
-      : reply({ content: "Estos son tus programas." });
+    if (name === "publish_program") return reply({ content: "Preparé la publicación. Pulsa Confirmar para aplicarla." });
+    if (name === "edit_program") return reply({ content: "Preparé el cambio. Pulsa Confirmar para aplicarlo." });
+    return reply({ content: "Estos son tus programas." });
   }
   const text = String(last?.content ?? "");
   if (/límite/i.test(text)) return null;
   if (/lista programas/i.test(text)) return toolCall("list_programs", {});
+  const rename = text.match(/renombra el programa (\S+) a (.+)$/i);
+  if (rename) return UUID.test(rename[1]) ? toolCall("edit_program", { programId: rename[1], title: rename[2].trim() }) : reply({ content: "Necesito el id del programa." });
   if (/publica/i.test(text)) {
     const programId = text.match(UUID)?.[0];
     return programId ? toolCall("publish_program", { programId }) : reply({ content: "Necesito el id del programa." });
