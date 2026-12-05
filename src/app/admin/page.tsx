@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { requireStaff } from "@/features/profiles/ui/require-staff";
-import { buttonVariants } from "@/shared/ui/primitives/button";
+import { filterAlerts, parseAlertFilter } from "@/features/alerts/domain/alerts";
+import { loadDashboard } from "@/features/coach-admin/ui/alert-data";
+import { AlertInbox } from "@/features/coach-admin/ui/alert-inbox";
+import { KpiCards, RecentStudents } from "@/features/coach-admin/ui/dashboard-view";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 // Static metadata reaches every visitor, students included (before the redirect), so the
@@ -13,48 +14,50 @@ export const metadata: Metadata = {
   title: "Equipo",
 };
 
-// Coach panel home (E2: content CMS). Everything inside the panel renders
-// only after requireStaff(): students are redirected to /app and receive none of it.
-async function StaffPanel() {
+const DAY = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+// Coach dashboard (E7: KPIs, alerts inbox, recent students). Everything inside the panel renders
+// only after requireStaff() inside loadDashboard(): students are redirected to /app and receive none of it.
+async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
   // Per-request content: the role is read from the database on every visit.
   await connection();
-  const { email, role } = await requireStaff();
+  const filter = parseAlertFilter(await searchParams);
+  const { email, role, today, dashboard } = await loadDashboard();
+  const day = DAY.format(new Date(`${today}T00:00:00Z`));
   return (
-    <Card className="w-full max-w-sm">
-      <CardContent className="flex flex-col gap-4 text-center">
-        <p className="eyebrow">Equipo</p>
+    <>
+      <header className="flex flex-col gap-1">
+        <p className="eyebrow">{day}</p>
         <h1 className="text-3xl">Panel de coach</h1>
         <p className="text-muted-foreground">
           Entraste como <strong className="text-foreground">{email}</strong> ({role}).
         </p>
-        <Link href="/admin/programas" className={buttonVariants({ size: "lg" })}>
-          Programas
-        </Link>
-        <Link href="/admin/ejercicios" className={buttonVariants({ size: "lg" })}>
-          Ejercicios
-        </Link>
-        <Link href="/admin/biblioteca" className={buttonVariants({ size: "lg" })}>
-          Biblioteca
-        </Link>
-        <Link href="/admin/pagos" className={buttonVariants({ size: "lg" })}>
-          Pagos
-        </Link>
-        <Link href="/admin/inscripciones" className={buttonVariants({ size: "lg" })}>
-          Inscripciones
-        </Link>
-        <Link href="/app" className={buttonVariants({ variant: "secondary", size: "lg" })}>
-          Ir a la app
-        </Link>
-      </CardContent>
-    </Card>
+      </header>
+      <KpiCards kpis={dashboard.kpis} />
+      <Card id="alertas">
+        <CardContent className="flex flex-col gap-4">
+          <div>
+            <h2 className="text-2xl">Bandeja de alertas</h2>
+            <p className="text-muted-foreground">Dolor reportado en check-ins, fatiga sostenida e inactividad.</p>
+          </div>
+          <AlertInbox alerts={filterAlerts(dashboard.alerts, filter)} filter={filter} unresolvedTotal={dashboard.kpis.unresolved.total} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <h2 className="text-xl">Alumnas recientes</h2>
+          <RecentStudents students={dashboard.recent} />
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
-export default function AdminHome() {
+export default function AdminHome({ searchParams }: PageProps<"/admin">) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <Suspense>
-        <StaffPanel />
+        <Dashboard searchParams={searchParams} />
       </Suspense>
     </main>
   );

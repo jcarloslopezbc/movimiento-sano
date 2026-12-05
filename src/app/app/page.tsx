@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { CheckInPrompt } from "@/features/check-ins/ui/check-in-prompt";
 import { signOutAction } from "@/features/auth/ui/actions";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
@@ -43,6 +44,9 @@ export default function AppHome(props: PageProps<"/app">) {
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10">
       <Suspense>
         <Today {...props} />
+      </Suspense>
+      <Suspense>
+        <CheckInPrompt />
       </Suspense>
       <nav aria-label="Tu cuenta" className="flex flex-col gap-3">
         <Suspense>

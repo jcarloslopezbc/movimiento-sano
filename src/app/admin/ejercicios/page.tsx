@@ -48,9 +48,6 @@ async function Exercises() {
 export default function ExercisesPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
-      <Link href="/admin" className="text-sm underline-offset-4 hover:underline">
-        ← Panel
-      </Link>
       <Suspense>
         <Exercises />
       </Suspense>

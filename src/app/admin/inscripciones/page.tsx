@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -34,9 +33,6 @@ async function Enrollments() {
 export default function EnrollmentsPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
-      <Link href="/admin" className="text-sm underline-offset-4 hover:underline">
-        ← Panel
-      </Link>
       <Suspense>
         <Enrollments />
       </Suspense>
