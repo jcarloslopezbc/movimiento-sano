@@ -81,6 +81,14 @@ export function BlockForm({ programId, block, nextPosition }: { programId: strin
             <TextField name="rpeMax" label="RPE máximo" state={state} defaultValue={block.rpeMax} inputMode="decimal" />
             <TextField name="rirTarget" label="RIR objetivo" state={state} defaultValue={block.rirTarget} inputMode="numeric" />
           </div>
+          <TextField
+            name="fatigueGate"
+            label="Freno por fatiga"
+            state={state}
+            defaultValue={block.fatigueGate}
+            inputMode="numeric"
+            hint="Si la fatiga semanal supera este valor, no se sugiere progresar. Vacío = sin freno."
+          />
           <MarkdownField name="goalMd" label="Objetivo" state={state} defaultValue={block.goalMd} />
           <MarkdownField name="guidelinesMd" label="Pautas" state={state} defaultValue={block.guidelinesMd} />
         </>

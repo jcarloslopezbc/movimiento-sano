@@ -36,13 +36,14 @@ type BlockRow = {
   rpe_min: number | null;
   rpe_max: number | null;
   rir_target: number | null;
+  fatigue_gate: number | null;
   progression_rule: Block["progressionRule"];
   weeks?: WeekRow[];
 };
 
 const PROGRAM_COLUMNS = "id, slug, title, kind, duration_weeks, is_published, months_per_period";
 const BLOCK_COLUMNS =
-  "id, program_id, position, title, quote, goal_md, guidelines_md, rpe_min, rpe_max, rir_target, progression_rule";
+  "id, program_id, position, title, quote, goal_md, guidelines_md, rpe_min, rpe_max, rir_target, fatigue_gate, progression_rule";
 const WEEK_COLUMNS = "id, block_id, position, focus_md";
 
 export function toProgram(row: ProgramRow): Program {
@@ -74,6 +75,7 @@ function toBlock(row: BlockRow): Block {
     rpeMin: row.rpe_min === null ? null : Number(row.rpe_min),
     rpeMax: row.rpe_max === null ? null : Number(row.rpe_max),
     rirTarget: row.rir_target,
+    fatigueGate: row.fatigue_gate,
     progressionRule: row.progression_rule,
   };
 }
@@ -128,6 +130,7 @@ function blockRow(input: BlockInput) {
     rpe_min: input.rpeMin,
     rpe_max: input.rpeMax,
     rir_target: input.rirTarget,
+    fatigue_gate: input.fatigueGate,
     progression_rule: input.progressionRule,
   };
 }

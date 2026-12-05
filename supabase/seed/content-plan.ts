@@ -33,6 +33,7 @@ const blockSchema = z.object({
   rpeMin: rpe,
   rpeMax: rpe,
   rirTarget: z.number().int().min(0).max(10).nullable(),
+  fatigueGate: z.number().int().min(1).max(10).nullable(),
   progressionRule: z.enum(PROGRESSION_RULES),
   // Why the chosen rule needs the coach's review; never stored.
   reviewNote: z.string().optional(),
@@ -99,6 +100,7 @@ export function blockRow(programId: string, block: SeedBlock) {
     rpe_min: block.rpeMin,
     rpe_max: block.rpeMax,
     rir_target: block.rirTarget,
+    fatigue_gate: block.fatigueGate,
     progression_rule: block.progressionRule,
   };
 }

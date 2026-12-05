@@ -46,6 +46,7 @@ describe("toProgramOutline", () => {
           rpe_min: "6.5" as unknown as number,
           rpe_max: 7,
           rir_target: 2,
+          fatigue_gate: 8,
           progression_rule: "weekly_wave",
           weeks: [
             { id: "w2", block_id: "b2", position: 2, focus_md: null },
@@ -63,6 +64,7 @@ describe("toProgramOutline", () => {
           rpe_min: null,
           rpe_max: null,
           rir_target: null,
+          fatigue_gate: null,
           progression_rule: "technique_first",
         },
       ],
@@ -72,6 +74,8 @@ describe("toProgramOutline", () => {
     expect(outline.blocks.map((block) => block.id)).toEqual(["b1", "b2"]);
     expect(outline.blocks[0]).toMatchObject({ programId: "p1", quote: "q", rpeMin: null, weeks: [] });
     expect(outline.blocks[1]).toMatchObject({ rpeMin: 6.5, rpeMax: 7, rirTarget: 2, progressionRule: "weekly_wave" });
+    expect(outline.blocks[1]).toMatchObject({ fatigueGate: 8 });
+    expect(outline.blocks[0]).toMatchObject({ fatigueGate: null });
     expect(outline.blocks[1]?.weeks).toEqual([
       { id: "w1", blockId: "b2", position: 1, focusMd: "Control" },
       { id: "w2", blockId: "b2", position: 2, focusMd: null },
@@ -121,6 +125,7 @@ const block = {
   rpeMin: null,
   rpeMax: null,
   rirTarget: null,
+  fatigueGate: null,
   progressionRule: "deload",
 } as const;
 

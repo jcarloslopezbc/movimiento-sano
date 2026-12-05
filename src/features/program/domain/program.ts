@@ -61,6 +61,7 @@ export type BlockInput = {
   rpeMin: number | null;
   rpeMax: number | null;
   rirTarget: number | null;
+  fatigueGate: number | null;
   progressionRule: ProgressionRule;
 };
 
@@ -103,6 +104,7 @@ export function parseBlockInput(raw: Raw<BlockInput>): Validated<BlockInput> {
     rpeMin,
     rpeMax,
     rirTarget: number(raw.rirTarget, { min: 0, max: 10, pattern: INTEGER_PATTERN, required: false }),
+    fatigueGate: number(raw.fatigueGate, { min: 1, max: 10, pattern: INTEGER_PATTERN, required: false }),
     progressionRule: oneOf(PROGRESSION_RULES, raw.progressionRule),
   });
 }

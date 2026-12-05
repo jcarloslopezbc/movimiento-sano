@@ -14,6 +14,7 @@ const block = {
   rpeMin: 6,
   rpeMax: 7,
   rirTarget: null,
+  fatigueGate: null,
   progressionRule: "technique_first" as const,
   weeks: [1, 2, 3, 4].map((position) => ({ position, focusMd: null })),
 };
@@ -38,6 +39,16 @@ describe("parseSeedData", () => {
     });
   });
 
+  it("loads the fatigue gate: 8 for blocks 4, 7 and 8, 9 for block 10, none elsewhere", () => {
+    const seed = parseSeedData(JSON.parse(readFileSync(new URL("./guia-anual.json", import.meta.url), "utf8")));
+    expect(seed.blocks.map((b) => b.fatigueGate)).toEqual([null, null, null, 8, null, null, 8, 8, null, 9, null, null]);
+  });
+
+  it("refuses a fatigue gate outside 1 to 10", () => {
+    expect(() => parseSeedData({ ...data, blocks: [{ ...block, fatigueGate: 0 }] })).toThrow();
+    expect(() => parseSeedData({ ...data, blocks: [{ ...block, fatigueGate: 11 }] })).toThrow();
+  });
+
   it("refuses content the tables would refuse or that would seed twice", () => {
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, progressionRule: "fast" }] })).toThrow();
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, rpeMin: 11 }] })).toThrow();
@@ -60,6 +71,7 @@ describe("rows", () => {
       rpe_min: 6,
       rpe_max: 7,
       rir_target: null,
+      fatigue_gate: null,
       progression_rule: "technique_first",
     });
     expect(weekRow("b1", { position: 3, focusMd: "Semana 3" })).toEqual({ block_id: "b1", position: 3, focus_md: "Semana 3" });
