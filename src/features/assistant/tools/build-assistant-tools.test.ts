@@ -189,6 +189,20 @@ describe("confirm tools", () => {
     expect(content.saveOffer).toHaveBeenCalledWith(PROGRAM_ID, expect.objectContaining({ priceMxn: 650, title: "Dos meses", isActive: true }), OFFER_ID);
   });
 
+  it("update_offer lists every change on the card, not only the price", async () => {
+    const { tool } = setup();
+    const outcome = await tool("update_offer").run(
+      { programId: PROGRAM_ID, offerId: OFFER_ID, priceMxn: 650, title: "Tres meses", accessMonths: 3, isActive: false },
+      context,
+    );
+    expect(outcome).toMatchObject({
+      status: "needs_confirmation",
+      proposal: {
+        summary: "Actualizar la oferta «Dos meses»: precio de $500 a $650; título a «Tres meses»; meses de acceso de 2 a 3; desactivarla",
+      },
+    });
+  });
+
   it("rejects invalid confirm input in run and in execute", async () => {
     const { content, tool } = setup();
     expect((await tool("update_offer").run({ programId: PROGRAM_ID, offerId: OFFER_ID, priceMxn: -5 }, context)).status).toBe("error");

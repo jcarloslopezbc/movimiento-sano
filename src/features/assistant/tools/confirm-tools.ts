@@ -85,10 +85,21 @@ export function confirmTools({ content }: AssistantToolDeps): AssistantTool[] {
         const changes = patch(args, OFFER_KEYS);
         const parsed = parseOfferInput({ ...storedOffer(offer), ...changes });
         if (!parsed.ok) return error(failureMessage({ status: "invalid", errors: parsed.errors }));
+        const next = parsed.value;
+        // The card must show everything Confirm will apply (S6), not only the price.
+        const changed = [
+          next.priceMxn !== offer.priceMxn ? `precio de ${mxn(offer.priceMxn)} a ${mxn(next.priceMxn)}` : null,
+          next.title !== offer.title ? `título a «${next.title}»` : null,
+          next.periods !== offer.periods ? `periodos de ${text(offer.periods) || "todos"} a ${text(next.periods) || "todos"}` : null,
+          next.accessMonths !== offer.accessMonths ? `meses de acceso de ${offer.accessMonths} a ${next.accessMonths}` : null,
+          next.isActive !== offer.isActive ? (next.isActive ? "activarla" : "desactivarla") : null,
+        ].filter((item): item is string => item !== null);
         const summary =
-          parsed.value.priceMxn !== offer.priceMxn
-            ? `Cambiar el precio de la oferta «${offer.title}» de ${mxn(offer.priceMxn)} a ${mxn(parsed.value.priceMxn)}`
-            : `Actualizar la oferta «${offer.title}»`;
+          changed.length === 1 && next.priceMxn !== offer.priceMxn
+            ? `Cambiar el precio de la oferta «${offer.title}» de ${mxn(offer.priceMxn)} a ${mxn(next.priceMxn)}`
+            : changed.length === 0
+              ? `Actualizar la oferta «${offer.title}» (sin cambios)`
+              : `Actualizar la oferta «${offer.title}»: ${changed.join("; ")}`;
         return { status: "needs_confirmation", proposal: { summary, input: { programId: offer.programId, offerId: offer.id, ...changes } } };
       },
       execute: async (args) => {
