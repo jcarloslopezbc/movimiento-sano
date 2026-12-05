@@ -1,7 +1,7 @@
 -- Check-ins and alerts (odd/tasks/e7-check-ins.md T1: S1, S2, S4 and the storage part of S3).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(69);
+select plan(70);
 
 create function pg_temp.rows_changed(stmt text) returns integer language plpgsql as $$
 declare n integer;
@@ -265,6 +265,17 @@ select is(
 select is(
   (select count(*)::int from public.alerts where user_id = '00000000-0000-0000-0000-000000007a05' and kind = 'inactive'), 1,
   'and is not reopened for the same gap');
+
+-- The coach resolves an inactive alert by hand (06 is on vacation) while she still has not trained:
+-- the daily job does not reopen it for the same gap.
+update public.alerts set status = 'resolved', resolved_at = now(), note = 'On vacation'
+  where user_id = '00000000-0000-0000-0000-000000007a06' and kind = 'inactive';
+update public.alert_settings set inactive_days = 3;
+select public.generate_alerts();
+select is(
+  (select count(*)::int from public.alerts where user_id = '00000000-0000-0000-0000-000000007a06' and kind = 'inactive' and status <> 'resolved'),
+  0, 'an inactive alert the coach resolved is not reopened for the same gap');
+update public.alert_settings set inactive_days = 10;
 
 -- A resolved pain alert is not reopened by the daily catch-up. Timestamps are backdated in
 -- chronological order because now() is frozen inside the test transaction.
