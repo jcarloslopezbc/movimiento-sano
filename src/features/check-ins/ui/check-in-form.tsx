@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { type CheckInInput, PAIN_ZONES } from "../domain/check-in";
-import { type CheckInFormState, saveCheckInAction } from "./check-in-actions";
+import { type CheckInFormState, type SubmittedCheckIn, saveCheckInAction } from "./check-in-actions";
 
 // The check-in form, after the Stitch screen "Check-in Semanal" (odd/tasks/e7-check-ins.md S3):
 // fatigue 1-10, progress yes/no, pain yes/no with the zones, optional notes.
@@ -19,6 +19,17 @@ function yesNo(value: boolean | undefined): "yes" | "no" | undefined {
   return value === undefined ? undefined : value ? "yes" : "no";
 }
 
+// Her last submitted answers win over the saved check-in, so an error never wipes what she chose.
+function initialValues(existing: CheckInInput | null): SubmittedCheckIn {
+  return {
+    fatigue: existing ? String(existing.fatigue) : "",
+    progressed: yesNo(existing?.progressed) ?? "",
+    pain: yesNo(existing?.pain) ?? "",
+    painZones: existing ? [...existing.painZones] : [],
+    notes: existing?.notes ?? "",
+  };
+}
+
 function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? (
     <p id={id} role="alert" className="text-sm font-semibold text-destructive">
@@ -27,7 +38,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   ) : null;
 }
 
-function YesNo({ name, legend, defaultValue, error }: { name: string; legend: string; defaultValue?: "yes" | "no"; error?: string }) {
+function YesNo({ name, legend, defaultValue, error }: { name: string; legend: string; defaultValue: string; error?: string }) {
   return (
     <fieldset className="flex flex-col gap-2" aria-describedby={error ? `${name}-error` : undefined}>
       <legend className="font-display text-base font-bold">{legend}</legend>
@@ -48,6 +59,7 @@ export function CheckInForm({ existing, monthly }: { existing: CheckInInput | nu
   const [state, action, pending] = useActionState(saveCheckInAction, INITIAL);
   const [pain, setPain] = useState<boolean | undefined>(existing?.pain);
   const { errors } = state;
+  const values = state.values ?? initialValues(existing);
 
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
@@ -58,7 +70,7 @@ export function CheckInForm({ existing, monthly }: { existing: CheckInInput | nu
             <div className="grid grid-cols-5 gap-2">
               {Array.from({ length: 10 }, (_, index) => index + 1).map((level) => (
                 <label key={level} className={CHOICE}>
-                  <input type="radio" name="fatigue" value={level} defaultChecked={existing?.fatigue === level} className="sr-only" />
+                  <input type="radio" name="fatigue" value={level} defaultChecked={values.fatigue === String(level)} className="sr-only" />
                   {level}
                 </label>
               ))}
@@ -71,14 +83,14 @@ export function CheckInForm({ existing, monthly }: { existing: CheckInInput | nu
             <FieldError id="fatigue-error" message={errors.fatigue} />
           </fieldset>
 
-          <YesNo name="progressed" legend="¿Sentiste progreso esta semana?" defaultValue={yesNo(existing?.progressed)} error={errors.progressed} />
+          <YesNo name="progressed" legend="¿Sentiste progreso esta semana?" defaultValue={values.progressed} error={errors.progressed} />
 
           <fieldset className="flex flex-col gap-2" aria-describedby={errors.pain ? "pain-error" : undefined}>
             <legend className="font-display text-base font-bold">¿Tuviste dolor o molestias?</legend>
             <div className="flex gap-2">
               {([["yes", "Sí"], ["no", "No"]] as const).map(([value, label]) => (
                 <label key={value} className={`${CHOICE} flex-1`}>
-                  <input type="radio" name="pain" value={value} defaultChecked={yesNo(existing?.pain) === value} onChange={() => setPain(value === "yes")} className="sr-only" />
+                  <input type="radio" name="pain" value={value} defaultChecked={values.pain === value} onChange={() => setPain(value === "yes")} className="sr-only" />
                   {label}
                 </label>
               ))}
@@ -92,7 +104,7 @@ export function CheckInForm({ existing, monthly }: { existing: CheckInInput | nu
               <div className="flex flex-wrap gap-2">
                 {PAIN_ZONES.map((zone) => (
                   <label key={zone} className={CHOICE}>
-                    <input type="checkbox" name="painZones" value={zone} defaultChecked={existing?.painZones.includes(zone)} className="sr-only" />
+                    <input type="checkbox" name="painZones" value={zone} defaultChecked={values.painZones.includes(zone)} className="sr-only" />
                     {zone}
                   </label>
                 ))}
@@ -110,7 +122,7 @@ export function CheckInForm({ existing, monthly }: { existing: CheckInInput | nu
               name="notes"
               rows={4}
               maxLength={2000}
-              defaultValue={existing?.notes ?? ""}
+              defaultValue={values.notes}
               aria-describedby={errors.notes ? "notes-error" : undefined}
               className="w-full rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
