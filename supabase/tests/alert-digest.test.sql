@@ -1,7 +1,7 @@
 -- Daily alert digest claim (odd/tasks/e7-check-ins.md T4, S6).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(20);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000d01', 'digest-student@test.local'),
@@ -57,6 +57,12 @@ select is(public.release_alert_digest(null, '2000-01-01'::timestamptz), false, '
 -- Locked down.
 set local role authenticated;
 select throws_ok($$select public.claim_alert_digest()$$, '42501', null, 'signed-in users cannot claim a digest');
+select throws_ok($$select public.release_alert_digest(null, now())$$, '42501', null, 'signed-in users cannot release a digest');
+reset role;
+
+set local role anon;
+select throws_ok($$select public.claim_alert_digest()$$, '42501', null, 'anonymous callers cannot claim a digest');
+select throws_ok($$select public.release_alert_digest(null, now())$$, '42501', null, 'anonymous callers cannot release a digest');
 reset role;
 
 select * from finish();
