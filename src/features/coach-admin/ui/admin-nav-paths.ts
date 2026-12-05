@@ -1,0 +1,14 @@
+export const ADMIN_NAV: ReadonlyArray<{ href: string; label: string }> = [
+  { href: "/admin", label: "Inicio / Alertas" },
+  { href: "/admin/programas", label: "Programas" },
+  { href: "/admin/ejercicios", label: "Ejercicios" },
+  { href: "/admin/biblioteca", label: "Biblioteca" },
+  { href: "/admin/inscripciones", label: "Inscripciones" },
+  { href: "/admin/pagos", label: "Pagos" },
+  { href: "/admin/alertas", label: "Umbrales de alertas" },
+];
+
+// The section a path belongs to: "/admin" only for itself, the others also for their subpages.
+export function isCurrent(href: string, pathname: string): boolean {
+  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+}
