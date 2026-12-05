@@ -48,6 +48,9 @@ export default function AppHome(props: PageProps<"/app">) {
         <Suspense>
           <SignedInAs />
         </Suspense>
+        <Link href="/app/progreso" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+          Mi progreso
+        </Link>
         <Link href="/app/compra" className={buttonVariants({ variant: "secondary", size: "lg" })}>
           Comprar un programa
         </Link>

@@ -107,7 +107,7 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
       for (let from = 0; ; from += PAGE_SIZE) {
         const { data, error } = await supabase
           .from("set_logs")
-          .select("weight_kg, reps, session:workout_sessions!inner(block_position, started_at), day_exercise:day_exercises!inner(exercise:exercises!inner(id, name))")
+          .select("weight_kg, reps, session:workout_sessions!inner(block_position, started_at), day_exercise:day_exercises!inner(exercise:exercises!day_exercises_exercise_id_fkey!inner(id, name))")
           .eq("session.enrollment_id", enrollmentId)
           .not("weight_kg", "is", null)
           .order("id")
