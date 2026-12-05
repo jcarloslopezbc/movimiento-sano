@@ -1,10 +1,12 @@
+import { suggestProgression } from "@/features/progression/domain/progression";
+
 import { currentPosition, nextDayIndex, routineWeek } from "../domain/today";
 import type { Today } from "../domain/workout";
 import type { WorkoutRepository } from "./ports";
 
 // S1, S2: her routine (environment and level) for today's block and week, and the day she asked
 // for (`dayIndex`) or the next one to do (days with a completed session are skipped), plus what she
-// logged in the day's open session and her latest values per exercise as prefill (S3).
+// logged in the day's open session and her latest values per exercise as prefill (S3), and the progression suggestion per exercise (E6 S1, S5).
 export async function readToday(
   repository: WorkoutRepository,
   request: { userId: string; today: string; dayIndex?: number | null },
@@ -29,9 +31,13 @@ export async function readToday(
 
   const session = await repository.openSession({ enrollmentId: enrollment.id, dayId: day.id, blockPosition: position.blockPosition, week: position.weekInBlock });
   const exercises = await repository.exercises(day.id);
-  const [loggedSets, prefill] = await Promise.all([
+  const exerciseIds = [...new Set(exercises.map((exercise) => exercise.exerciseId))];
+  const [loggedSets, prefill, history, latestFatigue, rule] = await Promise.all([
     session ? repository.loggedSets(session.id) : [],
-    repository.latestSetValues([...new Set(exercises.map((exercise) => exercise.exerciseId))], session?.id ?? null),
+    repository.latestSetValues(exerciseIds, session?.id ?? null),
+    repository.recentSessions(exerciseIds),
+    repository.latestWeeklyFatigue(enrollment.id),
+    repository.blockProgression(block.id),
   ]);
 
   return {
@@ -50,6 +56,15 @@ export async function readToday(
       ...exercise,
       loggedSets: loggedSets.filter((set) => set.dayExerciseId === exercise.id),
       prefill: prefill[exercise.exerciseId] ?? null,
+      suggestion: rule
+        ? suggestProgression({
+            block: { position: position.blockPosition, ...rule },
+            weekInBlock: position.weekInBlock,
+            setsScheme: exercise.setsScheme,
+            history: history[exercise.exerciseId] ?? [],
+            latestFatigue,
+          })
+        : null,
     })),
   };
 }

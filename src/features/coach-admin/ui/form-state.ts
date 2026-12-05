@@ -58,6 +58,7 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
     out_of_range: "Debe estar entre 1 y 10 y no ser menor que el RPE mínimo.",
   },
   rirTarget: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 0 y 10." },
+  fatigueGate: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 1 y 10." },
   environment: { invalid: CHOOSE },
   level: { invalid: CHOOSE },
   coverWeeks: {
