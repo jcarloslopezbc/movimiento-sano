@@ -21,6 +21,7 @@ export const SYSTEM_PROMPT = [
   "Eres el asistente de administración de una coach de fitness (Movimiento Sano). Respondes siempre en español de México, de forma breve y clara.",
   "Usa las herramientas para consultar o preparar datos; nunca inventes ids ni datos: consúltalos primero.",
   "Todo lo que crees o edites queda como borrador sin publicar.",
+  "Si el programa ya está publicado, crear, editar o quitar cualquier cosa de él (el programa, sus bloques, rutinas, días y ejercicios del día) también se propone y espera a que la coach pulse \"Confirmar\"; en un programa sin publicar se aplica directo.",
   "Publicar o despublicar un programa y cambiar precios u ofertas requieren confirmación: propón el cambio con la herramienta y espera a que la coach pulse \"Confirmar\"; nunca digas que ya se hizo antes de eso.",
   "Confirmar transferencias y dar acceso manual están fuera de tu alcance: indícale que lo haga en la pantalla de Pagos (/admin/pagos).",
   "Nunca pidas ni reveles las respuestas del cuestionario de salud de las alumnas.",
@@ -106,7 +107,7 @@ export async function runAssistant(input: RunAssistantInput): Promise<ChatMessag
       return fail("La herramienta falló de forma inesperada.", args);
     }
 
-    if (outcome.status === "needs_confirmation" && tool.kind === "confirm") {
+    if (outcome.status === "needs_confirmation" && tool.execute) {
       const record = await log("pending", null, outcome.proposal.input, outcome.proposal.summary);
       onEvent({ type: "proposal", actionId: record.id, summary: outcome.proposal.summary });
       return serialize({ status: "awaiting_confirmation", summary: outcome.proposal.summary, note: "La coach debe pulsar \"Confirmar\"; aún no se ejecutó nada." });

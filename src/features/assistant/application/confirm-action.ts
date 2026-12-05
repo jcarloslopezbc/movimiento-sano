@@ -8,7 +8,7 @@ export type ConfirmOutcome =
   | { status: "not_pending" }
   | { status: "not_confirmable" };
 
-// The coach's decision on a pending proposal (S6). Confirming first claims the action (the
+// The coach's decision on a pending proposal (S6, S6b). Any tool that implements `execute` can be confirmed. Confirming first claims the action (the
 // database settles pending → confirmed only once), then runs the tool, so a double click or a second
 // tab never applies the change twice. The outcome is audited as its own agent_actions row.
 export async function confirmAction(input: {
@@ -23,7 +23,7 @@ export async function confirmAction(input: {
   if (!record) return { status: "not_found" };
   if (record.status !== "pending") return { status: "not_pending" };
   const tool = input.tools.find((t) => t.name === record.tool);
-  if (!tool || tool.kind !== "confirm" || !tool.execute) return { status: "not_confirmable" };
+  if (!tool?.execute) return { status: "not_confirmable" };
 
   if (input.decision === "reject") {
     const settled = await actions.settle(record.id, { status: "rejected", result: null, confirmedBy: actorId });
