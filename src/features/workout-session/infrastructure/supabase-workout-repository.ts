@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DAY_EXERCISE_COLUMNS, type DayExerciseRow, toDayExercises } from "@/features/program/infrastructure/supabase-content-repository";
 
 import type { WorkoutRepository } from "../application/ports";
-import type { LoggedSet, SetValues, Video } from "../domain/workout";
+import type { ExerciseSession, LoggedSet, SetValues, Video } from "../domain/workout";
 import { writeError } from "./write-error";
 
 // Student client: RLS returns only what she has unlocked (blocks, routines, days, exercises,
@@ -66,6 +66,17 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       const { data, error } = await supabase.from("blocks").select("id, title").eq("program_id", programId).eq("position", position).maybeSingle();
       if (error) fail("the block", error);
       return data;
+    },
+
+    async blockProgression(blockId) {
+      const { data, error } = await supabase
+        .from("blocks")
+        .select("rpe_min, rpe_max, rir_target, progression_rule, fatigue_gate")
+        .eq("id", blockId)
+        .maybeSingle();
+      if (error) fail("the block's progression rule", error);
+      if (!data) return null;
+      return { rpeMin: data.rpe_min, rpeMax: data.rpe_max, rirTarget: data.rir_target, progressionRule: data.progression_rule, fatigueGate: data.fatigue_gate };
     },
 
     async routineForBlock(blockId, profile) {
@@ -187,6 +198,54 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         latest[exerciseId] ??= toSetValues(row);
       }
       return latest;
+    },
+
+    async recentSessions(exerciseIds) {
+      if (exerciseIds.length === 0) return {};
+      // One query for every exercise of the day; the newest sets first bound the rows read.
+      const { data, error } = await supabase
+        .from("set_logs")
+        .select("session_id, set_index, weight_kg, reps, duration_s, rpe, session:workout_sessions!inner(completed_at), day_exercise:day_exercises!inner(exercise_id)")
+        .in("day_exercise.exercise_id", exerciseIds)
+        .not("session.completed_at", "is", null)
+        .order("logged_at", { ascending: false })
+        .limit(600);
+      if (error) fail("her recent sessions", error);
+      type Row = SetRow & { session_id: string; set_index: number; session: { completed_at: string }; day_exercise: { exercise_id: string } };
+      const sessions = new Map<string, { completedAt: string; sessionId: string; sets: { setIndex: number; values: SetValues }[] }[]>();
+      for (const row of (data ?? []) as unknown as Row[]) {
+        const exerciseId = row.day_exercise.exercise_id;
+        const list = sessions.get(exerciseId) ?? [];
+        let entry = list.find((candidate) => candidate.sessionId === row.session_id);
+        if (!entry) {
+          entry = { completedAt: row.session.completed_at, sessionId: row.session_id, sets: [] };
+          list.push(entry);
+        }
+        entry.sets.push({ setIndex: row.set_index, values: toSetValues(row) });
+        sessions.set(exerciseId, list);
+      }
+      const recent: Record<string, ExerciseSession[]> = {};
+      for (const [exerciseId, list] of sessions) {
+        recent[exerciseId] = list
+          .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+          .slice(0, 2)
+          .map((entry) => ({ sets: entry.sets.sort((a, b) => a.setIndex - b.setIndex).map((set) => set.values) }));
+      }
+      return recent;
+    },
+
+    async latestWeeklyFatigue(enrollmentId) {
+      const { data, error } = await supabase
+        .from("check_ins")
+        .select("fatigue")
+        .eq("enrollment_id", enrollmentId)
+        .eq("scope", "week")
+        .order("block_position", { ascending: false })
+        .order("week", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) fail("her latest check-in", error);
+      return data ? data.fatigue : null;
     },
 
     async saveSet(set) {
