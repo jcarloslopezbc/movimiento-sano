@@ -1,0 +1,309 @@
+import { saveBlock, saveProgram, type RawInput } from "@/features/program/application/edit-program";
+import { deleteDayExercise, saveDayExercise } from "@/features/program/application/edit-day-exercise";
+import { saveExercise } from "@/features/program/application/edit-exercise";
+import { createLibraryItem, updateLibraryItem } from "@/features/program/application/edit-library";
+import { saveDay, saveTemplate } from "@/features/program/application/edit-routine";
+import { formatSetsScheme, GOAL_TAGS, INTENSITY_TYPES } from "@/features/program/domain/day-exercise";
+import { LIBRARY_CATEGORIES } from "@/features/program/domain/library";
+import { PROGRESSION_RULES, PROGRAM_KINDS } from "@/features/program/domain/program";
+import { TRAINING_ENVIRONMENTS, TRAINING_LEVELS } from "@/features/program/domain/routine";
+
+import type { AssistantTool } from "../application/ports";
+import type { AssistantToolDeps } from "./build-assistant-tools";
+import { type Args, bool, defineTool, error, failureMessage, id, int, list, num, oneOf, ok, type Props, type RawValue, requireIds, savedOutcome, str } from "./kit";
+
+// Drafts (S5): create and edit content through the admin use cases, so the validation is the one
+// the admin forms get. Nothing here publishes: new programs are created unpublished and edits keep
+// the stored publish state (publishing is a confirm tool, S6).
+
+const PROGRAM: Props = {
+  slug: str("URL slug: lowercase letters, digits and hyphens"),
+  title: str("Program title"),
+  kind: oneOf(PROGRAM_KINDS, "Program kind"),
+  durationWeeks: int("Duration in weeks"),
+  monthsPerPeriod: int("Months (blocks) per sale period, 1-12"),
+};
+const BLOCK: Props = {
+  position: int("Position of the block in the program, 1-12"),
+  title: str("Block title"),
+  quote: str("Motivational quote (optional)"),
+  goalMd: str("Goal in Markdown (optional)"),
+  guidelinesMd: str("Guidelines in Markdown (optional)"),
+  rpeMin: num("Lowest target RPE, one decimal (optional)"),
+  rpeMax: num("Highest target RPE, one decimal (optional)"),
+  rirTarget: int("Target reps in reserve (optional)"),
+  fatigueGate: int("Fatigue gate 1-10 (optional)"),
+  progressionRule: oneOf(PROGRESSION_RULES, "Progression rule"),
+};
+const TEMPLATE: Props = {
+  environment: oneOf(TRAINING_ENVIRONMENTS, "Where it is trained"),
+  level: oneOf(TRAINING_LEVELS, "Training level"),
+  title: str("Routine title"),
+  coverWeeks: int("Weeks the routine covers"),
+  progressionMd: str("How the routine progresses week by week, Markdown (optional)"),
+};
+const DAY: Props = {
+  weekFrom: int("First week the day repeats"),
+  weekTo: int("Last week the day repeats"),
+  dayIndex: int("Weekday number, 1-5"),
+  title: str("Day title"),
+};
+const DAY_EXERCISE: Props = {
+  exerciseId: id("Catalog exercise id"),
+  alternativeExerciseId: id("Alternative catalog exercise id (optional)"),
+  setsScheme: str('Sets scheme such as "8-10×3" or "12×2 + máx×1 @ligero" (optional)'),
+  restSeconds: int("Rest in seconds (optional)"),
+  restSecondsMax: int("Longest rest in seconds (optional)"),
+  tempo: str("Tempo (optional)"),
+  intensityType: oneOf(INTENSITY_TYPES, "Intensity scale (optional)"),
+  intensityValue: num("Intensity value for the scale (optional)"),
+  intensityValueMax: num("Highest intensity value (optional)"),
+  goalTag: oneOf(GOAL_TAGS, "Goal tag (optional)"),
+  supersetGroup: str("Superset group label (optional)"),
+  requiresReview: bool("Needs the coach's review"),
+  notesMd: str("Notes in Markdown (optional)"),
+};
+const EXERCISE: Props = {
+  name: str("Exercise name"),
+  cuesMd: str("Technique cues in Markdown (optional)"),
+  muscleGroups: list("Muscle groups (optional)"),
+  equipment: list("Equipment (optional)"),
+};
+const LIBRARY: Props = {
+  category: oneOf(LIBRARY_CATEGORIES, "Library category"),
+  level: oneOf(TRAINING_LEVELS, "Level (optional)"),
+  bodyZones: list("Body zones (optional)"),
+  conditions: list("Conditions it helps with (optional)"),
+  whenToUseMd: str("When to use it, Markdown (optional)"),
+};
+
+const keys = (props: Props) => Object.keys(props);
+const without = (props: Props, ...names: string[]): Props => Object.fromEntries(Object.entries(props).filter(([key]) => !names.includes(key)));
+
+// Fields given by the model, as strings like a form sends them.
+function pick(args: Args, fields: string[]): Record<string, RawValue> {
+  return Object.fromEntries(fields.filter((field) => args.has(field)).map((field) => [field, args.raw[field]]));
+}
+
+// The stored values with the given fields replaced, so an edit changes only what was asked.
+function merge(current: Record<string, RawValue>, args: Args, fields: string[]): Record<string, RawValue> {
+  return { ...current, ...pick(args, fields) };
+}
+
+const text = (value: unknown): string => (value === null || value === undefined ? "" : String(value));
+const NOT_FOUND = error("Not found: check the ids with the list tools.");
+
+export function draftTools({ content, library }: AssistantToolDeps): AssistantTool[] {
+  return [
+    defineTool({
+      name: "create_program",
+      description: "Creates a program as a draft. It is always created unpublished; publishing needs the coach's confirmation (publish_program).",
+      kind: "draft",
+      properties: PROGRAM,
+      required: keys(PROGRAM),
+      run: async (args) => {
+        const raw = { ...pick(args, keys(PROGRAM)), isPublished: false };
+        return savedOutcome(await saveProgram(content, raw as RawInput<never>), () => `Programa «${text(args.raw.title)}» creado sin publicar`);
+      },
+    }),
+    defineTool({
+      name: "edit_program",
+      description: "Edits the given fields of a program. It never changes whether the program is published.",
+      kind: "draft",
+      properties: { programId: id("Program id"), ...without(PROGRAM) },
+      required: ["programId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["programId"]);
+        if (invalid) return error(invalid);
+        const current = (await content.listPrograms()).find((program) => program.id === args.raw.programId);
+        if (!current) return NOT_FOUND;
+        const stored = { ...current, durationWeeks: String(current.durationWeeks), monthsPerPeriod: String(current.monthsPerPeriod) };
+        const raw = merge(stored, args, keys(PROGRAM));
+        raw.isPublished = current.isPublished;
+        return savedOutcome(await saveProgram(content, raw as RawInput<never>, current.id), () => `Programa «${text(raw.title)}» actualizado`);
+      },
+    }),
+    defineTool({
+      name: "create_block",
+      description: "Creates a block (a month) in a program.",
+      kind: "draft",
+      properties: { programId: id("Program id"), ...BLOCK },
+      required: ["programId", "position", "title", "progressionRule"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["programId"]);
+        if (invalid) return error(invalid);
+        return savedOutcome(await saveBlock(content, args.raw.programId as string, pick(args, keys(BLOCK))), () => `Bloque «${text(args.raw.title)}» creado`);
+      },
+    }),
+    defineTool({
+      name: "edit_block",
+      description: "Edits the given fields of a block.",
+      kind: "draft",
+      properties: { programId: id("Program id"), blockId: id("Block id"), ...without(BLOCK) },
+      required: ["programId", "blockId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["programId", "blockId"]);
+        if (invalid) return error(invalid);
+        const block = (await content.getProgramOutline(args.raw.programId as string))?.blocks.find((candidate) => candidate.id === args.raw.blockId);
+        if (!block) return NOT_FOUND;
+        const stored: Record<string, RawValue> = Object.fromEntries(keys(BLOCK).map((field) => [field, text(block[field as keyof typeof block])]));
+        const raw = merge(stored, args, keys(BLOCK));
+        return savedOutcome(await saveBlock(content, block.programId, raw, block.id), () => `Bloque «${text(raw.title)}» actualizado`);
+      },
+    }),
+    defineTool({
+      name: "create_routine",
+      description: "Creates a routine (environment and level) in a program.",
+      kind: "draft",
+      properties: { programId: id("Program id"), ...TEMPLATE },
+      required: ["programId", "environment", "level", "title", "coverWeeks"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["programId"]);
+        if (invalid) return error(invalid);
+        return savedOutcome(await saveTemplate(content, args.raw.programId as string, pick(args, keys(TEMPLATE))), () => `Rutina «${text(args.raw.title)}» creada`);
+      },
+    }),
+    defineTool({
+      name: "edit_routine",
+      description: "Edits the given fields of a routine.",
+      kind: "draft",
+      properties: { programId: id("Program id"), templateId: id("Routine id"), ...without(TEMPLATE) },
+      required: ["programId", "templateId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["programId", "templateId"]);
+        if (invalid) return error(invalid);
+        const template = await content.getTemplate(args.raw.templateId as string);
+        if (!template || template.programId !== args.raw.programId) return NOT_FOUND;
+        const stored: Record<string, RawValue> = Object.fromEntries(keys(TEMPLATE).map((field) => [field, text(template[field as keyof typeof template])]));
+        const raw = merge(stored, args, keys(TEMPLATE));
+        return savedOutcome(await saveTemplate(content, template.programId, raw, template.id), () => `Rutina «${text(raw.title)}» actualizada`);
+      },
+    }),
+    defineTool({
+      name: "create_day",
+      description: "Creates a training day in a routine.",
+      kind: "draft",
+      properties: { templateId: id("Routine id"), ...DAY },
+      required: ["templateId", ...keys(DAY)],
+      run: async (args) => {
+        const invalid = requireIds(args, ["templateId"]);
+        if (invalid) return error(invalid);
+        return savedOutcome(await saveDay(content, args.raw.templateId as string, pick(args, keys(DAY))), () => `Día «${text(args.raw.title)}» creado`);
+      },
+    }),
+    defineTool({
+      name: "edit_day",
+      description: "Edits the given fields of a routine day.",
+      kind: "draft",
+      properties: { templateId: id("Routine id"), dayId: id("Day id"), ...without(DAY) },
+      required: ["templateId", "dayId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["templateId", "dayId"]);
+        if (invalid) return error(invalid);
+        const day = (await content.getTemplate(args.raw.templateId as string))?.days.find((candidate) => candidate.id === args.raw.dayId);
+        if (!day) return NOT_FOUND;
+        const stored: Record<string, RawValue> = Object.fromEntries(keys(DAY).map((field) => [field, text(day[field as keyof typeof day])]));
+        const raw = merge(stored, args, keys(DAY));
+        return savedOutcome(await saveDay(content, day.templateId, raw, day.id), () => `Día «${text(raw.title)}» actualizado`);
+      },
+    }),
+    defineTool({
+      name: "add_day_exercise",
+      description: "Adds a catalog exercise to a routine day (goes last in the day).",
+      kind: "draft",
+      properties: { templateId: id("Routine id"), dayId: id("Day id"), ...DAY_EXERCISE },
+      required: ["templateId", "dayId", "exerciseId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["templateId", "dayId"]);
+        if (invalid) return error(invalid);
+        const raw = pick(args, keys(DAY_EXERCISE));
+        return savedOutcome(await saveDayExercise(content, args.raw.templateId as string, args.raw.dayId as string, raw), () => "Ejercicio agregado al día");
+      },
+    }),
+    defineTool({
+      name: "edit_day_exercise",
+      description: "Edits the given fields of an exercise of a routine day.",
+      kind: "draft",
+      properties: { templateId: id("Routine id"), dayId: id("Day id"), dayExerciseId: id("Day exercise id"), ...without(DAY_EXERCISE, "exerciseId"), exerciseId: id("Catalog exercise id (optional)") },
+      required: ["templateId", "dayId", "dayExerciseId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["templateId", "dayId", "dayExerciseId"]);
+        if (invalid) return error(invalid);
+        const current = (await content.listDayExercises(args.raw.dayId as string)).find((row) => row.id === args.raw.dayExerciseId);
+        if (!current) return NOT_FOUND;
+        const stored: Record<string, RawValue> = Object.fromEntries(
+          keys(DAY_EXERCISE).map((field) => [field, field === "setsScheme" ? formatSetsScheme(current.setsScheme) : typeof current[field as keyof typeof current] === "boolean" ? (current[field as keyof typeof current] as boolean) : text(current[field as keyof typeof current])]),
+        );
+        const raw = merge(stored, args, keys(DAY_EXERCISE));
+        return savedOutcome(await saveDayExercise(content, args.raw.templateId as string, args.raw.dayId as string, raw, current.id), () => "Ejercicio del día actualizado");
+      },
+    }),
+    defineTool({
+      name: "remove_day_exercise",
+      description: "Removes an exercise from a routine day (the catalog exercise stays).",
+      kind: "draft",
+      properties: { dayId: id("Day id"), dayExerciseId: id("Day exercise id") },
+      required: ["dayId", "dayExerciseId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["dayId", "dayExerciseId"]);
+        if (invalid) return error(invalid);
+        const result = await deleteDayExercise(content, args.raw.dayId as string, args.raw.dayExerciseId as string);
+        return result.status === "deleted" ? ok({ summary: "Ejercicio quitado del día" }) : error(failureMessage(result));
+      },
+    }),
+    defineTool({
+      name: "create_exercise",
+      description: "Creates an exercise in the catalog.",
+      kind: "draft",
+      properties: EXERCISE,
+      required: ["name"],
+      run: async (args) => savedOutcome(await saveExercise(content, pick(args, keys(EXERCISE))), () => `Ejercicio «${text(args.raw.name)}» creado`),
+    }),
+    defineTool({
+      name: "edit_exercise",
+      description: "Edits the given fields of a catalog exercise.",
+      kind: "draft",
+      properties: { exerciseId: id("Catalog exercise id"), ...without(EXERCISE) },
+      required: ["exerciseId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["exerciseId"]);
+        if (invalid) return error(invalid);
+        const current = await content.getExercise(args.raw.exerciseId as string);
+        if (!current) return NOT_FOUND;
+        const stored = { name: current.name, cuesMd: text(current.cuesMd), muscleGroups: current.muscleGroups.join(", "), equipment: current.equipment.join(", ") };
+        const raw = merge(stored, args, keys(EXERCISE));
+        return savedOutcome(await saveExercise(content, raw, current.id), () => `Ejercicio «${text(raw.name)}» actualizado`);
+      },
+    }),
+    defineTool({
+      name: "create_library_item",
+      description: "Adds an item to the video library from a video already uploaded to Bunny (its guid).",
+      kind: "draft",
+      properties: { videoGuid: str("Bunny video guid"), ...LIBRARY },
+      required: ["videoGuid", "category"],
+      run: async (args) =>
+        savedOutcome(await createLibraryItem(content, library, pick(args, keys(LIBRARY)), args.raw.videoGuid), () => "Elemento agregado a la biblioteca"),
+    }),
+    defineTool({
+      name: "edit_library_item",
+      description: "Edits the given fields of a library item (the video does not change).",
+      kind: "draft",
+      properties: { itemId: id("Library item id"), ...without(LIBRARY) },
+      required: ["itemId"],
+      run: async (args) => {
+        const invalid = requireIds(args, ["itemId"]);
+        if (invalid) return error(invalid);
+        const current = await content.getLibraryItem(args.raw.itemId as string);
+        if (!current) return NOT_FOUND;
+        const stored = {
+          category: current.category,
+          level: text(current.level),
+          bodyZones: current.bodyZones.join(", "),
+          conditions: current.conditions.join(", "),
+          whenToUseMd: text(current.whenToUseMd),
+        };
+        return savedOutcome(await updateLibraryItem(content, merge(stored, args, keys(LIBRARY)), current.id), () => "Elemento de la biblioteca actualizado");
+      },
+    }),
+  ];
+}
