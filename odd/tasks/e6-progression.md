@@ -14,9 +14,9 @@ User-approved package (L2, user: "esta bien asi"), proposal text verbatim (es-MX
 
 ## Tasks
 
-- T1 (S1, S3, S5): pure engine in `src/features/progression/domain` with vitest per rule. Route: delegated (writer; parallel with T2, context backstop). Risk: item 6 guarded by tests; none else. Status: in progress.
-- T2 (S2): migration `blocks.fatigue_gate` (smallint 1-10, null), seed values, CMS block form field, pgTAP. Route: delegated (writer; parallel with T1). Risk: item 1 (schema change on existing table, additive nullable). Status: in progress.
-- T3 (S1 inputs, S4, S5): repository reads (last 2 completed sessions per exercise, latest weekly fatigue), `readToday` suggestion, Today card line, e2e. Route: after T1-T2. Status: pending.
+- T1 (S1, S3, S5): pure engine in `src/features/progression/domain` with vitest per rule. Route: delegated (writer; parallel with T2, context backstop). Risk: none (pure module, 41 tests). Status: done (see L4).
+- T2 (S2): migration `blocks.fatigue_gate` (smallint 1-10, null), seed values, CMS block form field, pgTAP. Route: delegated (writer; parallel with T1). Risk: item 1 (schema change on existing table, additive nullable). Status: done (see L3).
+- T3 (S1 inputs, S4, S5): repository reads (last 2 completed sessions per exercise, latest weekly fatigue), `readToday` suggestion, Today card line, e2e. Route: delegated (writer; context backstop). Risk: none (read-only, additive). Status: done (see L5).
 
 Route evidence: T1 and T2 have disjoint surfaces and each takes several minutes; the parent session is past the long-session backstop. T3 depends on both.
 
@@ -24,3 +24,6 @@ Route evidence: T1 and T2 have disjoint surfaces and each takes several minutes;
 
 - L1 (2026-12-04, user): "empieza con E6".
 - L2 (2026-12-04): explorer map: blocks already have rpe_min/max, rir_target, progression_rule (one per block, CMS select in `src/features/coach-admin/ui/program-forms.tsx:70-82`); no fatigue threshold column; seed blocks 7, 8, 10 are load_priority (only 4 is fatigue_gate); no progression code; reuse `SetGroup`/`parseSetsScheme` (`src/features/program/domain/day-exercise.ts`), `Block` (`program.ts:61-64`), `currentPosition` (`workout-session/domain/today.ts:25`), `LoggedExercise` (`workout.ts:16-21`); prefill port `latestSetValues` returns one latest set only; Today card in `workout-session/ui/today-view.tsx:269-275`. No Stitch design. User approved the package: "esta bien asi".
+- L3 (2026-12-04): T2 done: migration 20261205090000 (no grant change; blocks has table grants + RLS), 9 pgTAP (RED observed), seed + loader test, CMS field "Freno por fatiga". vitest 730, pgTAP PASS, tsc and eslint clean. Staging is not seeded (e2-content L56), so staging blocks keep fatigue_gate null until the coach sets it or a seed runs there.
+- L4 (2026-12-04): T1 done: `suggestProgression(input): Suggestion | null` in src/features/progression/domain (41 vitest, full 771). Interpretations: gate → RPE ceiling → rule; load +3.5% rounded (19 kg→+1, 20→+2.5, 120→+5); bodyweight/timed never add_load; weekly_wave W1 tempo, W2 +≤2 reps, W3 load, W4 hold; deload always hold (block 12 reason says one set less). Unrequested addition to confirm with the user: hold when last session's average RPE > block rpe_max. rirTarget unused.
+- L5 (2026-12-04): T3 done: ports blockProgression, recentSessions (one query, completed only, 600-row cap), latestWeeklyFatigue; SuggestionLine in today-view. vitest 774, e2e/progression.spec.ts 2 tests. Seam check after db reset: build OK, Playwright 78 passed. Pending: user answer on the RPE-ceiling hold (L4).
