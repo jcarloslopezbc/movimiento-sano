@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 const BUNNY_MOCK_PORT = Number(process.env.BUNNY_MOCK_PORT ?? 3101);
+const OPENROUTER_MOCK_PORT = Number(process.env.OPENROUTER_MOCK_PORT ?? 3102);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -28,6 +29,12 @@ export default defineConfig({
           url: `http://127.0.0.1:${BUNNY_MOCK_PORT}/health`,
           reuseExistingServer: !process.env.CI,
         },
+        // OpenRouter stand-in for the coach assistant: scripted replies, no cost, no network.
+        {
+          command: `OPENROUTER_MOCK_PORT=${OPENROUTER_MOCK_PORT} node e2e/openrouter-mock.mjs`,
+          url: `http://127.0.0.1:${OPENROUTER_MOCK_PORT}/health`,
+          reuseExistingServer: !process.env.CI,
+        },
         {
           command: `PORT=${PORT} node .next/standalone/server.js`,
           url: `${baseURL}/api/health`,
@@ -47,6 +54,9 @@ export default defineConfig({
             RESEND_API_KEY: "",
             BUNNY_STREAM_API_KEY: "e2e-bunny-key",
             BUNNY_STREAM_LIBRARY_ID: "79941",
+            // The assistant talks to the stand-in with a dummy key, never to OpenRouter.
+            OPENROUTER_BASE_URL: `http://127.0.0.1:${OPENROUTER_MOCK_PORT}`,
+            OPENROUTER_API_KEY: "e2e-openrouter-key",
           },
         },
       ],
