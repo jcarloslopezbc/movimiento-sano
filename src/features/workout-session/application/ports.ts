@@ -1,4 +1,4 @@
-import type { ActiveEnrollment, DaySummary, LoggedSet, OpenSession, Profile, Routine, SetValues, TodayExercise } from "../domain/workout";
+import type { ActiveEnrollment, BlockProgression, DaySummary, ExerciseSession, LoggedSet, OpenSession, Profile, Routine, SetValues, TodayExercise } from "../domain/workout";
 
 // Storage refused a write for good (a constraint or a permission): sending it again cannot succeed,
 // so the phone's queue drops it instead of retrying (S5). Any other write failure is retryable.
@@ -21,6 +21,8 @@ export interface WorkoutRepository {
   profile(userId: string): Promise<Profile | null>;
   // The block at a position of the program; null when she cannot read it.
   block(programId: string, position: number): Promise<{ id: string; title: string } | null>;
+  // The block's progression rule and thresholds (incl. `fatigue_gate`); null when she cannot read it.
+  blockProgression(blockId: string): Promise<BlockProgression | null>;
   // The routine of her environment and level that the block uses; null when there is none.
   routineForBlock(blockId: string, profile: Profile): Promise<Routine | null>;
   // The days of a routine week, by day index.
@@ -38,6 +40,11 @@ export interface WorkoutRepository {
   loggedSets(sessionId: string): Promise<LoggedSet[]>;
   // Her latest logged values per exercise (by `exercise_id`), leaving out one session.
   latestSetValues(exerciseIds: string[], excludeSessionId: string | null): Promise<Record<string, SetValues>>;
+  // Her last 2 completed sessions per exercise (by `exercise_id`), most recent first, sets by `set_index`.
+  // Open sessions are never included; exercises without history are left out of the record.
+  recentSessions(exerciseIds: string[]): Promise<Record<string, ExerciseSession[]>>;
+  // Fatigue (1-10) of her most recent weekly check-in in the enrollment; null when she has none.
+  latestWeeklyFatigue(enrollmentId: string): Promise<number | null>;
   // Upsert on `clientId`: a retry updates the set it created.
   saveSet(set: { sessionId: string; dayExerciseId: string; setIndex: number; clientId: string; values: SetValues }): Promise<void>;
   // Marks the session finished (the day completed).

@@ -29,6 +29,7 @@ const BLOCK_FIELDS = [
   "rpeMin",
   "rpeMax",
   "rirTarget",
+  "fatigueGate",
   "progressionRule",
 ] as const;
 const WEEK_FIELDS = ["position", "focusMd"] as const;

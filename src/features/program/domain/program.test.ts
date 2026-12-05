@@ -40,7 +40,7 @@ describe("parseBlockInput", () => {
   const valid = { position: "3", title: "Block 3", progressionRule: "weekly_wave" };
 
   it("keeps optional copy and intensity empty as null", () => {
-    expect(parseBlockInput({ ...valid, quote: "  ", rpeMin: "", rirTarget: "" })).toEqual({
+    expect(parseBlockInput({ ...valid, quote: "  ", rpeMin: "", rirTarget: "", fatigueGate: "" })).toEqual({
       ok: true,
       value: {
         position: 3,
@@ -51,9 +51,17 @@ describe("parseBlockInput", () => {
         rpeMin: null,
         rpeMax: null,
         rirTarget: null,
+        fatigueGate: null,
         progressionRule: "weekly_wave",
       },
     });
+  });
+
+  it("keeps the fatigue gate empty as null and accepts 1 to 10", () => {
+    expect(parseBlockInput(valid).ok && parseBlockInput(valid)).toMatchObject({ value: { fatigueGate: null } });
+    for (const gate of ["1", "8", "10"]) {
+      expect(parseBlockInput({ ...valid, fatigueGate: gate })).toMatchObject({ ok: true, value: { fatigueGate: Number(gate) } });
+    }
   });
 
   it("accepts RPE with one decimal and RIR", () => {
@@ -70,6 +78,9 @@ describe("parseBlockInput", () => {
     ["rpeMin", { rpeMin: "6.25" }, "invalid"],
     ["rpeMax", { rpeMin: "8", rpeMax: "7" }, "out_of_range"],
     ["rirTarget", { rirTarget: "11" }, "out_of_range"],
+    ["fatigueGate", { fatigueGate: "0" }, "out_of_range"],
+    ["fatigueGate", { fatigueGate: "11" }, "out_of_range"],
+    ["fatigueGate", { fatigueGate: "8.5" }, "invalid"],
     ["progressionRule", { progressionRule: "" }, "required"],
     ["progressionRule", { progressionRule: "random" }, "invalid"],
   ])("rejects %s %o as %s", (field, patch, problem) => {

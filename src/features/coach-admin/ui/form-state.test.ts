@@ -14,6 +14,8 @@ describe("fieldErrorMessage", () => {
     ["rpeMax", "out_of_range", "Debe estar entre 1 y 10 y no ser menor que el RPE mínimo."],
     ["rirTarget", "out_of_range", "Debe estar entre 0 y 10."],
     ["rirTarget", "invalid", "Usa un número entero."],
+    ["fatigueGate", "out_of_range", "Debe estar entre 1 y 10."],
+    ["fatigueGate", "invalid", "Usa un número entero."],
     ["kind", "invalid", "Elige una opción de la lista."],
     ["monthsPerPeriod", "out_of_range", "Elige de 1 a 12 meses."],
     ["periods", "out_of_range", "Elige menos periodos de los que tiene el año, o déjalo vacío para todo el programa."],

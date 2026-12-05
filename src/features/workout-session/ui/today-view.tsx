@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, ChevronDownIcon, DumbbellIcon, GaugeIcon, Link2Icon, MonitorPlayIcon, NotebookPenIcon, TimerIcon, ZapIcon } from "lucide-react";
+import { ArrowLeftRightIcon, ChevronDownIcon, DumbbellIcon, GaugeIcon, Link2Icon, MonitorPlayIcon, NotebookPenIcon, PauseIcon, TimerIcon, TrendingUpIcon, ZapIcon } from "lucide-react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 
@@ -215,6 +215,28 @@ function Prescription({ exercise }: { exercise: Exercise }) {
   );
 }
 
+const SUGGESTION_LABELS = {
+  hold: "Mantén",
+  add_reps: "Sube repeticiones",
+  add_load: "Sube la carga",
+  add_set: "Suma una serie",
+  improve_tempo: "Mejora el tempo",
+} as const;
+
+// The engine's advice for this exercise (odd/tasks/e6-progression.md S4): a hint only, the
+// prescription and the prefilled sets stay as they are. Nothing without history (S5).
+function SuggestionLine({ suggestion }: { suggestion: NonNullable<Exercise["suggestion"]> }) {
+  const Icon = suggestion.action === "hold" ? PauseIcon : TrendingUpIcon;
+  return (
+    <p className="flex items-start gap-2 rounded-lg bg-secondary/40 px-3 py-2 text-sm ring-1 ring-border" data-testid="progression-suggestion">
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-secondary-foreground" />
+      <span>
+        <strong className="font-display">Sugerencia: {SUGGESTION_LABELS[suggestion.action]}.</strong> <span className="text-muted-foreground">{suggestion.reason}</span>
+      </span>
+    </p>
+  );
+}
+
 const DISCLOSURE = "group rounded-lg bg-muted ring-1 ring-border";
 const DISCLOSURE_SUMMARY =
   "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 font-display text-sm font-bold [&::-webkit-details-marker]:hidden";
@@ -249,6 +271,8 @@ function ExerciseCard({ exercise, today, completed }: { exercise: Exercise; toda
       ) : null}
 
       <Prescription exercise={exercise} />
+
+      {exercise.suggestion ? <SuggestionLine suggestion={exercise.suggestion} /> : null}
 
       {exercise.notesMd ? (
         <details className={DISCLOSURE}>

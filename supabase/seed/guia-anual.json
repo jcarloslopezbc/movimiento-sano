@@ -16,6 +16,7 @@
       "rpeMin": 6,
       "rpeMax": 7,
       "rirTarget": null,
+      "fatigueGate": null,
       "progressionRule": "technique_first",
       "weeks": [
         {
@@ -45,6 +46,7 @@
       "rpeMin": 6,
       "rpeMax": 7,
       "rirTarget": null,
+      "fatigueGate": null,
       "progressionRule": "technique_first",
       "weeks": [
         {
@@ -74,6 +76,7 @@
       "rpeMin": 7,
       "rpeMax": 7,
       "rirTarget": null,
+      "fatigueGate": null,
       "progressionRule": "weekly_wave",
       "weeks": [
         {
@@ -103,6 +106,7 @@
       "rpeMin": 7,
       "rpeMax": 8,
       "rirTarget": null,
+      "fatigueGate": 8,
       "progressionRule": "fatigue_gate",
       "reviewNote": "The guide also says to add load when possible (load_priority); fatigue gate 8/10 chosen.",
       "weeks": [
@@ -133,6 +137,7 @@
       "rpeMin": 7,
       "rpeMax": 7,
       "rirTarget": null,
+      "fatigueGate": null,
       "progressionRule": "volume_priority",
       "weeks": [
         {
@@ -162,6 +167,7 @@
       "rpeMin": 7,
       "rpeMax": 8,
       "rirTarget": null,
+      "fatigueGate": null,
       "progressionRule": "load_priority",
       "weeks": [
         {
@@ -191,6 +197,7 @@
       "rpeMin": 7,
       "rpeMax": 8,
       "rirTarget": null,
+      "fatigueGate": 8,
       "progressionRule": "load_priority",
       "weeks": [
         {
@@ -220,6 +227,7 @@
       "rpeMin": 7,
       "rpeMax": 8,
       "rirTarget": null,
+      "fatigueGate": 8,
       "progressionRule": "load_priority",
       "reviewNote": "The guide also has a fatigue gate at 8/10 (fatigue_gate); load_priority chosen.",
       "weeks": [
@@ -250,6 +258,7 @@
       "rpeMin": 7,
       "rpeMax": 8,
       "rirTarget": null,
+      "fatigueGate": null,
       "progressionRule": "load_priority",
       "weeks": [
         {
@@ -279,6 +288,7 @@
       "rpeMin": 8,
       "rpeMax": 9,
       "rirTarget": 1,
+      "fatigueGate": 9,
       "progressionRule": "load_priority",
       "reviewNote": "The guide also says to adjust load when weekly fatigue exceeds 9/10 (fatigue_gate); load_priority chosen.",
       "weeks": [
@@ -309,6 +319,7 @@
       "rpeMin": null,
       "rpeMax": null,
       "rirTarget": null,
+      "fatigueGate": null,
       "progressionRule": "deload",
       "reviewNote": "The guide allows minimal overload in key exercises, which the deload rule never suggests.",
       "weeks": [
@@ -339,6 +350,7 @@
       "rpeMin": null,
       "rpeMax": null,
       "rirTarget": null,
+      "fatigueGate": null,
       "progressionRule": "deload",
       "weeks": [
         {
