@@ -29,7 +29,7 @@ export type ChatModel = {
 // Who is acting: the signed-in staff member (requireStaff already passed).
 export type ToolContext = { actorId: string; conversationId: string };
 
-// A confirm-kind tool never acts on its own: it proposes, and the coach confirms (S6).
+// A tool that proposes never acts on its own: the coach confirms first (S6, S6b).
 export type Proposal = { summary: string; input: unknown };
 
 export type ToolOutcome =
@@ -38,11 +38,13 @@ export type ToolOutcome =
   | { status: "needs_confirmation"; proposal: Proposal };
 
 export type AssistantTool = ToolDefinition & {
-  // read: queries; draft: unpublished content through the admin use cases; confirm: S6.
+  // read: queries; draft: content through the admin use cases; confirm: S6.
   kind: "read" | "draft" | "confirm";
-  // read and draft act here; confirm returns needs_confirmation with the validated input.
+  // read and draft act here; confirm returns needs_confirmation with the validated input. A draft
+  // tool also returns needs_confirmation when it would touch an already published program (S6b).
   run(input: unknown, context: ToolContext): Promise<ToolOutcome>;
-  // confirm only: runs the proposal once the coach pressed "Confirmar".
+  // Required for any tool that can return needs_confirmation: runs the proposal once the coach
+  // pressed "Confirmar".
   execute?(input: unknown, context: ToolContext): Promise<ToolOutcome>;
 };
 

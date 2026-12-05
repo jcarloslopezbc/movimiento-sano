@@ -124,11 +124,11 @@ describe("draft tools", () => {
   });
 
   it("edit_program keeps the stored publish state and merges the given fields", async () => {
-    const published = { ...program, isPublished: true };
-    const { content, tool } = setup({ listPrograms: vi.fn(async () => [published]) });
+    const draft = { ...program, isPublished: false };
+    const { content, tool } = setup({ listPrograms: vi.fn(async () => [draft]) });
     const outcome = await tool("edit_program").run({ programId: PROGRAM_ID, title: "Nuevo título" }, context);
     expect(outcome.status).toBe("ok");
-    expect(content.saveProgram).toHaveBeenCalledWith(expect.objectContaining({ title: "Nuevo título", slug: "guia", isPublished: true }), PROGRAM_ID);
+    expect(content.saveProgram).toHaveBeenCalledWith(expect.objectContaining({ title: "Nuevo título", slug: "guia", isPublished: false }), PROGRAM_ID);
   });
 
   it("maps use case results like slug_taken to an error outcome", async () => {
@@ -151,6 +151,110 @@ describe("draft tools", () => {
     const { content, tool } = setup();
     await tool("create_program").run({ slug: "nuevo", title: "Nuevo", kind: "core_sano", durationWeeks: 8, monthsPerPeriod: 2 }, context);
     expect(content.saveProgram).toHaveBeenCalledWith(...(vi.mocked(direct.saveProgram).mock.calls[0] ?? []));
+  });
+});
+
+// S6b: drafts on an already published program are proposed and run only after "Confirmar".
+describe("published program content (S6b)", () => {
+  const BLOCK_ID = "33333333-3333-4333-8333-333333333333";
+  const TEMPLATE_ID = "44444444-4444-4444-8444-444444444444";
+  const DAY_ID = "55555555-5555-4555-8555-555555555555";
+  const DX_ID = "66666666-6666-4666-8666-666666666666";
+  const EXERCISE_ID = "77777777-7777-4777-8777-777777777777";
+
+  const block = {
+    id: BLOCK_ID, programId: PROGRAM_ID, position: 3, title: "Mes 3", quote: null, goalMd: null, guidelinesMd: null,
+    rpeMin: null, rpeMax: null, rirTarget: null, fatigueGate: null, progressionRule: "deload", weeks: [],
+  };
+  const template = {
+    id: TEMPLATE_ID, programId: PROGRAM_ID, environment: "gym", level: "basic", title: "Fuerza base", coverWeeks: 4, progressionMd: null,
+    days: [{ id: DAY_ID, templateId: TEMPLATE_ID, weekFrom: 1, weekTo: 4, dayIndex: 2, title: "Pierna", videoId: null, video: null }],
+    blocks: [],
+  };
+  const dayExercise = {
+    id: DX_ID, dayId: DAY_ID, position: 1, exerciseId: EXERCISE_ID, exerciseName: "Sentadilla", alternativeExerciseId: null, alternativeExerciseName: null,
+    setsScheme: [{ count: 3, unit: "reps", amount: 10 }], restSeconds: null, restSecondsMax: null, tempo: null, intensityType: null,
+    intensityValue: null, intensityValueMax: null, goalTag: null, supersetGroup: null, requiresReview: false, notesMd: null,
+  };
+
+  function withProgram(isPublished: boolean) {
+    const stored = { ...program, isPublished };
+    return setup({
+      listPrograms: vi.fn(async () => [stored]),
+      getProgramOutline: vi.fn(async () => ({ ...stored, blocks: [block] }) as never),
+      listTemplates: vi.fn(async () => [template] as never),
+      getTemplate: vi.fn(async () => template as never),
+      listDayExercises: vi.fn(async () => [dayExercise] as never),
+    });
+  }
+
+  const families: Array<{ tool: string; input: Record<string, unknown>; write: keyof ReturnType<typeof withProgram>["content"]; summary: RegExp }> = [
+    { tool: "edit_program", input: { programId: PROGRAM_ID, title: "Nuevo título" }, write: "saveProgram", summary: /^Editar el programa publicado «Guía anual»: .*título.*«Nuevo título»/ },
+    { tool: "create_block", input: { programId: PROGRAM_ID, position: 4, title: "Mes 4", progressionRule: "deload" }, write: "saveBlock", summary: /^Editar el programa publicado «Guía anual»: crear el bloque «Mes 4»/ },
+    { tool: "edit_block", input: { programId: PROGRAM_ID, blockId: BLOCK_ID, title: "Otro mes" }, write: "saveBlock", summary: /^Editar el programa publicado «Guía anual»: .*bloque «Mes 3».*«Otro mes»/ },
+    { tool: "create_routine", input: { programId: PROGRAM_ID, environment: "home", level: "basic", title: "En casa", coverWeeks: 4 }, write: "saveTemplate", summary: /crear la rutina «En casa»/ },
+    { tool: "edit_routine", input: { programId: PROGRAM_ID, templateId: TEMPLATE_ID, title: "Fuerza 2" }, write: "saveTemplate", summary: /rutina «Fuerza base».*«Fuerza 2»/ },
+    { tool: "create_day", input: { templateId: TEMPLATE_ID, weekFrom: 1, weekTo: 4, dayIndex: 3, title: "Brazo" }, write: "saveDay", summary: /crear el día «Brazo»/ },
+    { tool: "edit_day", input: { templateId: TEMPLATE_ID, dayId: DAY_ID, title: "Pierna 2" }, write: "saveDay", summary: /día «Pierna».*«Pierna 2»/ },
+    { tool: "add_day_exercise", input: { templateId: TEMPLATE_ID, dayId: DAY_ID, exerciseId: EXERCISE_ID }, write: "saveDayExercise", summary: /agregar un ejercicio al día «Pierna»/ },
+    { tool: "edit_day_exercise", input: { templateId: TEMPLATE_ID, dayId: DAY_ID, dayExerciseId: DX_ID, restSeconds: 60 }, write: "saveDayExercise", summary: /«Sentadilla» del día «Pierna».*60/ },
+    { tool: "remove_day_exercise", input: { dayId: DAY_ID, dayExerciseId: DX_ID }, write: "deleteDayExercise", summary: /quitar «Sentadilla» del día «Pierna»/ },
+  ];
+
+  for (const family of families) {
+    it(`${family.tool}: proposes on a published program and only execute writes`, async () => {
+      const { content, tool } = withProgram(true);
+      const outcome = await tool(family.tool).run(family.input, context);
+      expect(outcome).toMatchObject({ status: "needs_confirmation", proposal: { summary: expect.stringMatching(family.summary) } });
+      expect(content[family.write]).not.toHaveBeenCalled();
+      expect(tool(family.tool).execute).toBeTypeOf("function");
+      const proposal = outcome.status === "needs_confirmation" ? outcome.proposal : null;
+      const done = await tool(family.tool).execute?.(proposal?.input, context);
+      expect(done?.status).toBe("ok");
+      expect(content[family.write]).toHaveBeenCalledTimes(1);
+    });
+
+    it(`${family.tool}: writes directly on an unpublished program`, async () => {
+      const { content, tool } = withProgram(false);
+      const outcome = await tool(family.tool).run(family.input, context);
+      expect(outcome.status).toBe("ok");
+      expect(content[family.write]).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it("validates on a published program before proposing, without writing", async () => {
+    const { content, tool } = withProgram(true);
+    const outcome = await tool("edit_block").run({ programId: PROGRAM_ID, blockId: BLOCK_ID, title: "" }, context);
+    expect(outcome.status).toBe("error");
+    expect(content.saveBlock).not.toHaveBeenCalled();
+  });
+
+  it("execute still validates its input", async () => {
+    const { content, tool } = withProgram(true);
+    const outcome = await tool("edit_block").execute?.({ programId: PROGRAM_ID, blockId: BLOCK_ID, title: "" }, context);
+    expect(outcome?.status).toBe("error");
+    expect(content.saveBlock).not.toHaveBeenCalled();
+  });
+
+  it("execute writes even if the program was unpublished meanwhile", async () => {
+    const { content, tool } = withProgram(false);
+    const done = await tool("edit_block").execute?.({ programId: PROGRAM_ID, blockId: BLOCK_ID, title: "Otro mes" }, context);
+    expect(done?.status).toBe("ok");
+    expect(content.saveBlock).toHaveBeenCalledTimes(1);
+  });
+
+  it("edit_program keeps the stored publish state when confirmed", async () => {
+    const { content, tool } = withProgram(true);
+    await tool("edit_program").execute?.({ programId: PROGRAM_ID, title: "Nuevo título" }, context);
+    expect(content.saveProgram).toHaveBeenCalledWith(expect.objectContaining({ title: "Nuevo título", isPublished: true }), PROGRAM_ID);
+  });
+
+  it("catalog exercise and create_program stay direct whatever is published", async () => {
+    const { content, tool } = withProgram(true);
+    expect((await tool("create_exercise").run({ name: "Peso muerto" }, context)).status).toBe("ok");
+    expect(content.saveExercise).toHaveBeenCalledTimes(1);
+    expect((await tool("create_program").run({ slug: "otro", title: "Otro", kind: "core_sano", durationWeeks: 8, monthsPerPeriod: 2 }, context)).status).toBe("ok");
+    expect(content.saveProgram).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -187,6 +291,20 @@ describe("confirm tools", () => {
     const done = await update.execute?.(proposal?.input, context);
     expect(done?.status).toBe("ok");
     expect(content.saveOffer).toHaveBeenCalledWith(PROGRAM_ID, expect.objectContaining({ priceMxn: 650, title: "Dos meses", isActive: true }), OFFER_ID);
+  });
+
+  it("update_offer lists every change on the card, not only the price", async () => {
+    const { tool } = setup();
+    const outcome = await tool("update_offer").run(
+      { programId: PROGRAM_ID, offerId: OFFER_ID, priceMxn: 650, title: "Tres meses", accessMonths: 3, isActive: false },
+      context,
+    );
+    expect(outcome).toMatchObject({
+      status: "needs_confirmation",
+      proposal: {
+        summary: "Actualizar la oferta «Dos meses»: precio de $500 a $650; título a «Tres meses»; meses de acceso de 2 a 3; desactivarla",
+      },
+    });
   });
 
   it("rejects invalid confirm input in run and in execute", async () => {

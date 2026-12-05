@@ -69,8 +69,18 @@ describe("confirmAction", () => {
     const r = setup({ ...pending, tool: "list_programs" });
     r.tool.name = "list_programs";
     r.tool.kind = "read";
+    delete r.tool.execute;
     expect(await confirmAction({ actionId: "a1", actorId: "u", decision: "confirm", tools: [r.tool], actions: r.actions })).toEqual({ status: "not_confirmable" });
-    expect(r.tool.execute).not.toHaveBeenCalled();
+    expect(r.actions.settle).not.toHaveBeenCalled();
+  });
+
+  it("confirms a draft tool that implements execute (S6b)", async () => {
+    const s = setup({ ...pending, tool: "edit_block" });
+    s.tool.name = "edit_block";
+    s.tool.kind = "draft";
+    const out = await confirmAction({ actionId: "a1", actorId: "u2", decision: "confirm", tools: [s.tool], actions: s.actions });
+    expect(s.tool.execute).toHaveBeenCalledTimes(1);
+    expect(out.status).toBe("confirmed");
   });
 
   it("does not report success when another request settled it first", async () => {
