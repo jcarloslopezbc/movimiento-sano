@@ -163,7 +163,7 @@ test("a program with enrollments cannot be deleted, and without them it can", as
   await createUserWithPassword(student, PASSWORD);
   runSqlForEmail(
     `insert into public.enrollments (user_id, program_id, status, starts_on, source)
-     select u.id, p.id, 'active', current_date, 'manual'
+     select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual'
        from auth.users u, public.programs p
       where u.email = :'email' and p.slug = '${slug}';`,
     student,

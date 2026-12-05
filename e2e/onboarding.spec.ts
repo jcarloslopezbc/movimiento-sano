@@ -13,7 +13,7 @@ function enroll(email: string) {
     `insert into public.programs (slug, title, kind, duration_weeks, is_published)
        values ('${slug}', 'Programa ${slug}', 'core_sano', 8, true);
      insert into public.enrollments (user_id, program_id, status, starts_on, source)
-     select u.id, p.id, 'active', current_date, 'manual'
+     select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual'
        from auth.users u, public.programs p
       where u.email = :'email' and p.slug = '${slug}';`,
     email,
