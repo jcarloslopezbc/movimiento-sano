@@ -44,6 +44,15 @@ export async function readEmails(ids: string[]): Promise<Map<string, string>> {
   return emails;
 }
 
+// How many transfers wait for the coach and how much they add up to (the dashboard KPI). Same filter as
+// the pending list of /admin/pagos. The caller has passed the staff check.
+export async function readPendingTransferTotals(): Promise<{ count: number; totalMxn: number }> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.from("payments").select("amount_mxn").eq("provider", "transfer").eq("status", "pending");
+  if (error) throw new Error(`Could not read pending transfers: ${error.message}`, { cause: error });
+  return { count: data.length, totalMxn: data.reduce((sum, row) => sum + Number(row.amount_mxn), 0) };
+}
+
 export async function loadPaymentsPage(): Promise<{ settings: TransferSettingsRow; pending: PaymentRow[]; recent: PaymentRow[] }> {
   await requireStaff();
   const supabase = await createServerSupabase();
