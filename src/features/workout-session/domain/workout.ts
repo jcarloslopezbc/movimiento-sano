@@ -1,5 +1,7 @@
 import type { DayExercise } from "@/features/program/domain/day-exercise";
 
+import type { BlockRule, ExerciseSession, Suggestion } from "@/features/progression/domain/progression";
+
 import type { EnrollmentClock } from "./today";
 
 // What the Today screen shows (odd/tasks/e5-workout-session.md S1, S2, S6).
@@ -18,7 +20,13 @@ export type LoggedSet = SetValues & { clientId: string; dayExerciseId: string; s
 export type OpenSession = { id: string; clientId: string };
 // The exercise with the sets she already logged in the day's open session, and her latest values
 // for the same exercise in any other session (prefill).
-export type LoggedExercise = TodayExercise & { loggedSets: LoggedSet[]; prefill: SetValues | null };
+// `suggestion` is the progression engine's one-line advice (odd/tasks/e6-progression.md S4, S5): null
+// without history. It never changes the prescription or the prefill.
+export type LoggedExercise = TodayExercise & { loggedSets: LoggedSet[]; prefill: SetValues | null; suggestion: Suggestion | null };
+
+// What the progression engine reads of her block (the position comes from her clock).
+export type BlockProgression = Omit<BlockRule, "position">;
+export type { ExerciseSession };
 
 export type Today =
   | { status: "no_enrollment" }
