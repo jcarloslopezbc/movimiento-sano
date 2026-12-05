@@ -19,7 +19,7 @@ const okBody = (message: unknown, finish = "stop") => ({ choices: [{ message, fi
 
 describe("createOpenRouterChatModel", () => {
   it("posts the OpenAI-shaped request with auth headers, tools and mapped messages", async () => {
-    const fetcher = vi.fn(async (..._args: Parameters<typeof fetch>) => json(okBody({ role: "assistant", content: "listo" })));
+    const fetcher = vi.fn<typeof fetch>(async () => json(okBody({ role: "assistant", content: "listo" })));
     const model = createOpenRouterChatModel(env, fetcher);
 
     await model.complete({ model: "m/x", messages, tools });
@@ -46,7 +46,7 @@ describe("createOpenRouterChatModel", () => {
   });
 
   it("omits the referer when APP_URL is not set", async () => {
-    const fetcher = vi.fn(async (..._args: Parameters<typeof fetch>) => json(okBody({ role: "assistant", content: "x" })));
+    const fetcher = vi.fn<typeof fetch>(async () => json(okBody({ role: "assistant", content: "x" })));
     await createOpenRouterChatModel({ ...env, appUrl: undefined }, fetcher).complete({ model: "m", messages, tools });
     expect((fetcher.mock.calls[0]![1]?.headers as Record<string, string>)["HTTP-Referer"]).toBeUndefined();
   });
