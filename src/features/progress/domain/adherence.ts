@@ -14,6 +14,17 @@ export function prescribedDays(days: RoutineDay[], weekOffset: number, weekInBlo
   return days.filter((day) => day.weekFrom <= routineWeek && routineWeek <= day.weekTo).length;
 }
 
+// Days prescribed in a block week across the versions of the block (video and machines, each with its
+// own week offset): a day index either version prescribes counts once (odd/tasks/e14-wix-parity.md S1).
+export function prescribedDaysAcross(routines: { weekOffset: number; days: RoutineDay[] }[], weekInBlock: number): number {
+  const indexes = new Set<number>();
+  for (const routine of routines) {
+    const routineWeek = routine.weekOffset + weekInBlock;
+    for (const day of routine.days) if (day.weekFrom <= routineWeek && routineWeek <= day.weekTo) indexes.add(day.dayIndex);
+  }
+  return indexes.size;
+}
+
 // Sessions completed in a block (optionally up to a week), once per (block, week, day), like `completedDays`.
 export function completedCount(sessions: CompletedSession[], blockPosition: number, throughWeek: number = WEEKS_PER_BLOCK): number {
   const keys = new Set<string>();

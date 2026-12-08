@@ -63,22 +63,23 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
       return ((data ?? []) as { block_position: number; block_title: string }[]).map((row) => ({ position: row.block_position, title: row.block_title }));
     },
 
-    async routines(programId, profile) {
+    async routines(programId, level) {
       const { data, error } = await supabase
         .from("blocks")
         .select("position, block_templates!inner(week_offset, template:workout_templates!inner(id, environment, level))")
         .eq("program_id", programId)
-        .eq("block_templates.template.environment", profile.environment)
-        .eq("block_templates.template.level", profile.level);
+        .eq("block_templates.template.level", level);
       if (error) fail("the routines", error);
       const rows = (data ?? []) as unknown as {
         position: number;
-        block_templates: { week_offset: number; template: { id: string } }[];
+        block_templates: { week_offset: number; template: { id: string; environment: string } }[];
       }[];
-      const picked = rows.flatMap((row) => {
-        const link = row.block_templates[0];
-        return link ? [{ blockPosition: row.position, weekOffset: link.week_offset, templateId: link.template.id }] : [];
-      });
+      // One routine per environment of the block (video and machines, odd/tasks/e14-wix-parity.md S1).
+      const picked = rows.flatMap((row) =>
+        row.block_templates
+          .filter((link, index) => row.block_templates.findIndex((other) => other.template.environment === link.template.environment) === index)
+          .map((link) => ({ blockPosition: row.position, weekOffset: link.week_offset, templateId: link.template.id })),
+      );
       if (picked.length === 0) return [];
       const ids = [...new Set(picked.map((routine) => routine.templateId))];
       const days = await supabase.from("workout_days").select("workout_template_id, day_index, week_from, week_to").in("workout_template_id", ids);

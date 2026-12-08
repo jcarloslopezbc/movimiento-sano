@@ -15,7 +15,8 @@ Non-goals: PDF downloads (E2 L65, "sí, quedan fuera"); dated monthly cohorts; t
 
 ## Tasks
 
-- [x] T1 S1 home/gym switch in the day view — route: inline (RED: 14 read-today tests failing on missing `routinesForBlock`; GREEN: vitest 963, eslint, Playwright today.spec 3/3)
+- [x] T1 S1 home/gym switch in the day view — route: inline, commit d85f0a7, review: medium/under_budget (pending boundary origin/main) (RED: 14 read-today tests failing on missing `routinesForBlock`; GREEN: vitest 963, eslint, Playwright today.spec 3/3)
+- [x] T1b S1 progress, coach adherence and check-ins count the days of every version — route: inline (RED: prescribedDaysAcross missing, progress union 8≠12, check-in routinesForBlock missing; GREEN: vitest 966, eslint, build, Playwright today/check-ins/progress/coach-panel/workout-log/progression 18/18; coach-panel inbox test failed once in parallel, passed 4/4 alone)
 - [ ] T2 S3 post-session diary — route: inline
 - [ ] T3 S4 weekly habits (staff list + student checks) — route: inline
 - [ ] T4 S2 program welcome and equipment links — route: inline
@@ -28,3 +29,4 @@ Non-goals: PDF downloads (E2 L65, "sí, quedan fuera"); dated monthly cohorts; t
 - L3 (2026-12-08, user): "la A, y agrega los cuatro puntos a integrar. Adicional como vez una opcion de solicitar revision de mis ejercicios y que esto sea un costo adicional fijo por evento, como vez esta funcionalida?" Technique review per paid event: opinion given; scope decision pending (separate epic recommended).
 - L4 (2026-12-08, user): "E15 separada, arranca con E14". Technique review per paid event goes to its own epic E15 after E14. T1 starts.
 - L5 (2026-12-08): T1 done. `readToday` loads every routine of her level for the block (one per environment), lists the days of all versions, counts a day completed in either version, and opens the requested version (`?modo=casa|maquinas`), else her onboarding environment, else the only version with the day. Behavior change by design: a gym student whose block only has the home routine now gets it instead of "Tu rutina se está preparando" (the video serves the gym's functional area). Check-ins keep `routineForBlock` unchanged.
+- L6 (2026-12-08): T1 differential: Progress, the coach dashboard adherence and the weekly check-in still used the single routine of her onboarding environment, so a day of the other version (or a gym student on a video-only block) was not prescribed. T1b: they now take every routine of her level per block and count each day index once (`prescribedDaysAcross`); `routineForBlock` removed (no callers left).

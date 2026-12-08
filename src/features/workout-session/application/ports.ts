@@ -1,4 +1,4 @@
-import type { ActiveEnrollment, BlockProgression, DaySummary, ExerciseSession, LoggedSet, OpenSession, Profile, Routine, RoutineVersion, SetValues, TodayExercise } from "../domain/workout";
+import type { ActiveEnrollment, BlockProgression, DaySummary, ExerciseSession, LoggedSet, OpenSession, Profile, RoutineVersion, SetValues, TodayExercise } from "../domain/workout";
 
 // Storage refused a write for good (a constraint or a permission): sending it again cannot succeed,
 // so the phone's queue drops it instead of retrying (S5). Any other write failure is retryable.
@@ -23,8 +23,6 @@ export interface WorkoutRepository {
   block(programId: string, position: number): Promise<{ id: string; title: string } | null>;
   // The block's progression rule and thresholds (incl. `fatigue_gate`); null when she cannot read it.
   blockProgression(blockId: string): Promise<BlockProgression | null>;
-  // The routine of her environment and level that the block uses; null when there is none.
-  routineForBlock(blockId: string, profile: Profile): Promise<Routine | null>;
   // Every routine of her level the block uses, one per environment (odd/tasks/e14-wix-parity.md S1).
   routinesForBlock(blockId: string, level: Profile["level"]): Promise<RoutineVersion[]>;
   // The days of a routine week, by day index.

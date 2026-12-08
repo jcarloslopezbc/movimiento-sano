@@ -79,20 +79,6 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       return { rpeMin: data.rpe_min, rpeMax: data.rpe_max, rirTarget: data.rir_target, progressionRule: data.progression_rule, fatigueGate: data.fatigue_gate };
     },
 
-    async routineForBlock(blockId, profile) {
-      const { data, error } = await supabase
-        .from("block_templates")
-        .select("week_offset, template:workout_templates!inner(id, title, environment, level)")
-        .eq("block_id", blockId)
-        .eq("template.environment", profile.environment)
-        .eq("template.level", profile.level)
-        .limit(1)
-        .maybeSingle();
-      if (error) fail("the routine", error);
-      const template = data?.template as { id: string; title: string } | null | undefined;
-      return data && template ? { templateId: template.id, title: template.title, weekOffset: data.week_offset } : null;
-    },
-
     async routinesForBlock(blockId, level) {
       const { data, error } = await supabase
         .from("block_templates")
@@ -105,7 +91,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         const template = row.template as unknown as { id: string; title: string; environment: RoutineVersion["environment"] } | null;
         return template ? [{ environment: template.environment, templateId: template.id, title: template.title, weekOffset: row.week_offset }] : [];
       });
-      // One routine per environment, like `routineForBlock` picks one.
+      // One routine per environment.
       return versions.filter((version, index) => versions.findIndex((other) => other.environment === version.environment) === index);
     },
 

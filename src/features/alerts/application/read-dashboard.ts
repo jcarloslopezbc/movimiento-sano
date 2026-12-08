@@ -1,4 +1,4 @@
-import { adherence, prescribedDays } from "@/features/progress/domain/adherence";
+import { adherence, prescribedDaysAcross } from "@/features/progress/domain/adherence";
 import type { ProgressRepository } from "@/features/progress/application/ports";
 import { currentPosition } from "@/features/workout-session/domain/today";
 
@@ -50,15 +50,15 @@ async function studentFigures(progress: Dependencies["progress"], student: Activ
   const profile = await progress.profile(student.userId);
   if (!position) return { position: null, profile, percent: null };
   const [routines, sessions] = await Promise.all([
-    profile ? progress.routines(student.programId, profile) : Promise.resolve([]),
+    profile ? progress.routines(student.programId, profile.level) : Promise.resolve([]),
     progress.completedSessions(student.enrollmentId),
   ]);
-  const routine = routines.find((candidate) => candidate.blockPosition === position.blockPosition);
+  const blockRoutines = routines.filter((candidate) => candidate.blockPosition === position.blockPosition);
   const result = adherence({
     blockPosition: position.blockPosition,
     weekInBlock: position.weekInBlock,
     sessions,
-    prescribedInWeek: (week) => (routine ? prescribedDays(routine.days, routine.weekOffset, week) : 0),
+    prescribedInWeek: (week) => prescribedDaysAcross(blockRoutines, week),
   });
   return { position, profile, percent: result.percent };
 }

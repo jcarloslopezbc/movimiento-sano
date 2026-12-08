@@ -22,7 +22,7 @@ export function createSupabaseCheckInRepository(supabase: SupabaseClient): Check
     activeEnrollment: workout.activeEnrollment,
     profile: workout.profile,
     block: workout.block,
-    routineForBlock: workout.routineForBlock,
+    routinesForBlock: workout.routinesForBlock,
     days: workout.days,
     completedDays: workout.completedDays,
 
