@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CheckInPrompt } from "@/features/check-ins/ui/check-in-prompt";
+import { loadHabitWeek } from "@/features/habits/ui/habit-data";
+import { HabitWeekCard } from "@/features/habits/ui/habit-week";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { loadToday } from "@/features/workout-session/ui/today-data";
 import { TodayView } from "@/features/workout-session/ui/today-view";
@@ -21,6 +23,14 @@ async function Today({ searchParams }: PageProps<"/app">) {
   return <TodayView today={await loadToday(dia, modo)} />;
 }
 
+// Weekly habits under the workout (odd/tasks/e14-wix-parity.md S4).
+async function Habits() {
+  await connection();
+  await requireOnboarded();
+  const week = await loadHabitWeek();
+  return week ? <HabitWeekCard week={week} /> : null;
+}
+
 export default function AppHome(props: PageProps<"/app">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10">
@@ -29,6 +39,9 @@ export default function AppHome(props: PageProps<"/app">) {
       </Suspense>
       <Suspense>
         <CheckInPrompt />
+      </Suspense>
+      <Suspense>
+        <Habits />
       </Suspense>
     </main>
   );
