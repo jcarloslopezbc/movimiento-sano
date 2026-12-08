@@ -1,3 +1,4 @@
+import type { SessionDiary, SessionDiaryRecord } from "../domain/session-diary";
 import type { ActiveEnrollment, BlockProgression, DaySummary, ExerciseSession, LoggedSet, OpenSession, Profile, RoutineVersion, SetValues, TodayExercise } from "../domain/workout";
 
 // Storage refused a write for good (a constraint or a permission): sending it again cannot succeed,
@@ -49,4 +50,9 @@ export interface WorkoutRepository {
   saveSet(set: { sessionId: string; dayExerciseId: string; setIndex: number; clientId: string; values: SetValues }): Promise<void>;
   // Marks the session finished (the day completed).
   completeSession(sessionId: string): Promise<void>;
+  // The diary of the latest completed session of a day of her block week, in any version of the day
+  // (by day index); null without one (odd/tasks/e14-wix-parity.md S1, S3).
+  sessionDiary(key: { enrollmentId: string; blockPosition: number; week: number; dayIndex: number }): Promise<SessionDiaryRecord | null>;
+  // Writes the diary of her session; RefusedWriteError when the session is not hers.
+  saveDiary(sessionId: string, diary: SessionDiary): Promise<void>;
 }

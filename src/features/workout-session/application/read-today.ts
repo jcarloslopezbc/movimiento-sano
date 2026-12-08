@@ -41,7 +41,9 @@ export async function readToday(
   const day = shown.days.find((candidate) => candidate.dayIndex === dayIndex)!;
   const days = dayIndexes.map((index) => (index === dayIndex ? day : weeks.flatMap((week) => week.days).find((candidate) => candidate.dayIndex === index)!));
 
-  const session = await repository.openSession({ enrollmentId: enrollment.id, dayId: day.id, blockPosition: position.blockPosition, week: position.weekInBlock });
+  const key = { enrollmentId: enrollment.id, dayId: day.id, blockPosition: position.blockPosition, week: position.weekInBlock };
+  const session = await repository.openSession(key);
+  const diary = completedDays.includes(day.dayIndex) ? await repository.sessionDiary({ enrollmentId: enrollment.id, blockPosition: position.blockPosition, week: position.weekInBlock, dayIndex: day.dayIndex }) : null;
   const exercises = await repository.exercises(day.id);
   const exerciseIds = [...new Set(exercises.map((exercise) => exercise.exerciseId))];
   const [loggedSets, prefill, history, latestFatigue, rule] = await Promise.all([
@@ -66,6 +68,7 @@ export async function readToday(
     completedDays,
     day,
     session,
+    diary,
     exercises: exercises.map((exercise) => ({
       ...exercise,
       loggedSets: loggedSets.filter((set) => set.dayExerciseId === exercise.id),
