@@ -64,12 +64,14 @@ test("a student signs in with the 6-digit code and signs out", async ({ page }) 
   await page.getByRole("button", { name: "Entrar" }).click();
 
   await expect(page).toHaveURL("/app");
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Cuenta" }).click();
   await expect(page.getByText(`Entraste como ${email}.`)).toBeVisible();
 
   // Signed in, the login page sends the student back to the app.
   await page.goto("/login");
   await expect(page).toHaveURL("/app");
 
+  await page.goto("/app/cuenta");
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL("/login");
   await page.goto("/app");
@@ -89,6 +91,7 @@ test("a student signs in by opening the link in the email", async ({ page, baseU
   await page.goto(new URL(link.pathname + link.search, baseURL).toString());
 
   await expect(page).toHaveURL("/app");
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Cuenta" }).click();
   await expect(page.getByText(`Entraste como ${email}.`)).toBeVisible();
 });
 
@@ -269,6 +272,8 @@ test("the service worker never caches private pages", async ({ page }) => {
   const { code } = await readLoginEmail(email);
   await page.getByLabel("Código de 6 dígitos").fill(code);
   await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL("/app");
+  await page.goto("/app/cuenta");
   await expect(page.getByText(`Entraste como ${email}.`)).toBeVisible();
   await page.reload();
   await expect(page.getByText(`Entraste como ${email}.`)).toBeVisible();
@@ -300,7 +305,7 @@ test("a student creates a password and later signs in with it", async ({ page })
   await createStudent(email);
   await signInWithCode(page, email);
 
-  await page.getByRole("link", { name: "Mi cuenta" }).click();
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Cuenta" }).click();
   await expect(page).toHaveURL("/app/cuenta");
   await page.getByLabel("Nueva contraseña").fill("mi clave segura 2026");
   await page.getByLabel("Repite la contraseña").fill("mi clave segura 2026");
@@ -309,12 +314,12 @@ test("a student creates a password and later signs in with it", async ({ page })
     "Listo. Ya puedes entrar con tu correo y esta contraseña.",
   );
 
-  await page.goto("/app");
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL("/login");
 
   await signInWithPassword(page, email, "mi clave segura 2026");
   await expect(page).toHaveURL("/app");
+  await page.goto("/app/cuenta");
   await expect(page.getByText(`Entraste como ${email}.`)).toBeVisible();
 });
 
@@ -467,6 +472,7 @@ test("signing out ends the session on other devices too", async ({ browser }) =>
   await expect(laptop).toHaveURL("/app");
   const laptopRefreshToken = await renewableRefreshToken(laptop);
 
+  await phone.goto("/app/cuenta");
   await phone.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(phone).toHaveURL("/login");
 

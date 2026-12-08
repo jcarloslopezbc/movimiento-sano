@@ -97,7 +97,7 @@ test("a student sees today's day of her routine, its video and its exercises, an
   await expect(page).toHaveURL("/app?dia=2");
   await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
   await expect(page.getByTitle("Rutina día 1")).toHaveCount(0);
-  await expect(page.getByText(`Entraste como ${email}.`)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
 });
 
 test("without a routine for her environment and level she is told it is being prepared", async ({ page }) => {

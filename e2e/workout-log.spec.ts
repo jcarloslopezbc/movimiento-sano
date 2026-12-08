@@ -156,10 +156,6 @@ test("without network her sets and the finish wait on the phone and are sent onc
   await expect(page.getByText("Sin conexión: tu sesión se marcará como completada en cuanto vuelva la conexión.")).toBeVisible();
   expect(countSets(email)).toBe(0);
 
-  // Signing out needs the network: offline the queue is kept, never wiped, and she stays here.
-  await page.getByRole("button", { name: "Cerrar sesión" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Necesitas conexión para cerrar sesión" })).toBeVisible();
-  await expect(page).toHaveURL(/\/app/);
   await first.getByLabel("RPE").fill("8");
   await first.getByRole("button", { name: "Guardar serie" }).click();
   await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
@@ -170,11 +166,56 @@ test("without network her sets and the finish wait on the phone and are sent onc
   expect(countSets(email)).toBe(1);
   expect(runSqlForEmail(`select weight_kg || ' ' || rpe from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("42.00 8.0");
 
+  // Signing out needs the network: offline nothing is wiped and she stays on her account screen.
+  const nav = page.getByRole("navigation", { name: "Navegación principal" });
+  await nav.getByRole("link", { name: "Cuenta" }).click();
+  await expect(page).toHaveURL("/app/cuenta");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Necesitas conexión para cerrar sesión" })).toBeVisible();
+  await expect(page).toHaveURL("/app/cuenta");
+  await context.setOffline(false);
+
   // Sign-out wipes the queue on this phone.
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL(/\/login/);
   const databases = await page.evaluate(async () => (await indexedDB.databases()).map((database) => database.name));
   expect(databases).not.toContain("movimiento-sano");
+});
+
+// Signing out from the account screen, where the Today screen is not open, still sends the sets
+// left on the phone before wiping them.
+test("signing out from the account screen sends the sets left on the phone first", async ({ page, context }) => {
+  const email = uniqueEmail("salida");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithTwoDays(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  // The server cannot be reached for saves: the set waits on the phone.
+  const blockActions = (route: import("@playwright/test").Route) =>
+    route.request().method() === "POST" && route.request().headers()["next-action"] ? route.abort() : route.continue();
+  await page.route("**/app**", blockActions);
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("35");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+
+  await page.goto("/app/cuenta");
+  await page.unroute("**/app**", blockActions);
+  expect(countSets(email)).toBe(0);
+
+  // Offline the sign-out is refused and the waiting set is kept.
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Necesitas conexión para cerrar sesión" })).toBeVisible();
+  await expect(page).toHaveURL("/app/cuenta");
+  await context.setOffline(false);
+
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(countSets(email)).toBe(1);
 });
 
 // A set left on the phone when she closed the screen offline is sent the next time she opens it;

@@ -1,0 +1,50 @@
+"use client";
+
+import { ChartLine, Dumbbell, SquarePlay, UserRound, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { currentTab, showsStudentNav, STUDENT_NAV, type StudentTab } from "./student-nav-paths";
+
+const ICONS: Record<StudentTab, LucideIcon> = {
+  "/app": Dumbbell,
+  "/app/progreso": ChartLine,
+  "/app/biblioteca": SquarePlay,
+  "/app/cuenta": UserRound,
+};
+
+// Fixed bottom tabs (Stitch "Navegación principal"). The spacer keeps page content and sticky
+// bottom bars clear of it; its height is --student-nav-height (globals.css).
+export function StudentBottomNav() {
+  const pathname = usePathname();
+  if (!showsStudentNav(pathname)) return null;
+  const active = currentTab(pathname);
+  return (
+    <>
+      <div aria-hidden="true" className="h-(--student-nav-height) shrink-0" />
+      <nav
+        aria-label="Navegación principal"
+        className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      >
+        <ul className="mx-auto grid h-17 max-w-2xl grid-cols-4">
+          {STUDENT_NAV.map((tab) => {
+            const Icon = ICONS[tab.href];
+            const current = tab.href === active;
+            return (
+              <li key={tab.href} className="flex">
+                <Link
+                  href={tab.href}
+                  aria-current={current ? "page" : undefined}
+                  className={`flex min-h-11 flex-1 flex-col items-center justify-center gap-1 text-xs font-bold ${current ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Icon aria-hidden="true" className="size-5.5" fill={current ? "currentColor" : "none"} fillOpacity={current ? 0.15 : 0} strokeWidth={current ? 2.4 : 2} />
+                  {tab.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
+  );
+}

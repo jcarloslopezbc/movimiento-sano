@@ -1,0 +1,22 @@
+// The student bottom navigation from the Stitch design: four tabs, the check-in under "Hoy".
+export const STUDENT_NAV = [
+  { href: "/app", label: "Hoy" },
+  { href: "/app/progreso", label: "Progreso" },
+  { href: "/app/biblioteca", label: "Biblioteca" },
+  { href: "/app/cuenta", label: "Cuenta" },
+] as const;
+
+export type StudentTab = (typeof STUDENT_NAV)[number]["href"];
+
+const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+// The tab of a screen, or null when the screen belongs to none (the purchase).
+export function currentTab(pathname: string): StudentTab | null {
+  if (pathname === "/app" || within(pathname, "/app/check-in")) return "/app";
+  return STUDENT_NAV.find((tab) => tab.href !== "/app" && within(pathname, tab.href))?.href ?? null;
+}
+
+// Onboarding and the purchase are focused flows: no tabs to leave them halfway.
+export function showsStudentNav(pathname: string): boolean {
+  return !within(pathname, "/app/onboarding") && !within(pathname, "/app/compra");
+}

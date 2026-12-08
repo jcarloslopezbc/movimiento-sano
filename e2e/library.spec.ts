@@ -58,8 +58,8 @@ test("a student browses the library, filters it and plays a video", async ({ pag
   const [lumbar, hypo] = seedLibrary(tag);
   await signInWithPassword(page, email, PASSWORD);
 
-  // The home reaches the screen.
-  await page.getByRole("navigation", { name: "Tu cuenta" }).getByRole("link", { name: "Biblioteca" }).click();
+  // The bottom navigation reaches the screen.
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Biblioteca" }).click();
   await expect(page).toHaveURL(/\/app\/biblioteca$/);
   await expect(page.getByRole("heading", { level: 1, name: "Biblioteca Terapéutica" })).toBeVisible();
 

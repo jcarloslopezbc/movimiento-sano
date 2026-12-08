@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import { currentTab, showsStudentNav, STUDENT_NAV } from "./student-nav-paths";
+
+describe("student bottom nav", () => {
+  it("has the four Stitch tabs in order", () => {
+    expect(STUDENT_NAV.map((tab) => [tab.label, tab.href])).toEqual([
+      ["Hoy", "/app"],
+      ["Progreso", "/app/progreso"],
+      ["Biblioteca", "/app/biblioteca"],
+      ["Cuenta", "/app/cuenta"],
+    ]);
+  });
+
+  it("marks the tab of the current screen; the check-in belongs to Hoy", () => {
+    expect(currentTab("/app")).toBe("/app");
+    expect(currentTab("/app/check-in")).toBe("/app");
+    expect(currentTab("/app/progreso")).toBe("/app/progreso");
+    expect(currentTab("/app/biblioteca")).toBe("/app/biblioteca");
+    expect(currentTab("/app/cuenta")).toBe("/app/cuenta");
+    expect(currentTab("/app/compra")).toBeNull();
+  });
+
+  it("is hidden during onboarding and the purchase flow", () => {
+    expect(showsStudentNav("/app")).toBe(true);
+    expect(showsStudentNav("/app/check-in")).toBe(true);
+    expect(showsStudentNav("/app/cuenta")).toBe(true);
+    expect(showsStudentNav("/app/onboarding")).toBe(false);
+    expect(showsStudentNav("/app/compra")).toBe(false);
+    expect(showsStudentNav("/app/compra/transferencia/ABC123")).toBe(false);
+    expect(showsStudentNav("/app/compras")).toBe(true);
+  });
+});
