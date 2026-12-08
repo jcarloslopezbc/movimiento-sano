@@ -18,6 +18,14 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const okBody = (message: unknown, finish = "stop") => ({ choices: [{ message, finish_reason: finish }] });
 
 describe("createOpenRouterChatModel", () => {
+  it("forbids tool calls when asked for tool choice none", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => json(okBody({ role: "assistant", content: "resumen" })));
+    await createOpenRouterChatModel(env, fetcher).complete({ model: "m", messages, tools, toolChoice: "none" });
+    const body = JSON.parse(fetcher.mock.calls[0]![1]?.body as string);
+    expect(body.tool_choice).toBe("none");
+    expect(body.tools).toHaveLength(1);
+  });
+
   it("posts the OpenAI-shaped request with auth headers, tools and mapped messages", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => json(okBody({ role: "assistant", content: "listo" })));
     const model = createOpenRouterChatModel(env, fetcher);

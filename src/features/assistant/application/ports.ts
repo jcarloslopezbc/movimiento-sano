@@ -23,7 +23,8 @@ export class ModelRateLimitedError extends Error {}
 export class ModelUnavailableError extends Error {}
 
 export type ChatModel = {
-  complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[] }): Promise<ModelReply>;
+  // toolChoice "none" asks for a plain text reply (default "auto").
+  complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[]; toolChoice?: "auto" | "none" }): Promise<ModelReply>;
 };
 
 // Who is acting: the signed-in staff member (requireStaff already passed).

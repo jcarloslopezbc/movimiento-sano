@@ -15,6 +15,9 @@ const MAX_RESULT_CHARS = 20_000;
 
 export const RATE_LIMITED_MESSAGE = "Se agotó el uso del modelo por ahora. Inténtalo más tarde.";
 const UNAVAILABLE_MESSAGE = "El asistente no está disponible en este momento. Inténtalo de nuevo en unos minutos.";
+// Sent (never stored) on the last allowed call, so a long request ends with a progress summary.
+const STEP_LIMIT_INSTRUCTION =
+  "Llegaste al límite de pasos para este mensaje: no uses herramientas. Resume en pocas líneas qué hiciste y qué falta, y dile a la coach que escriba \"continúa\" para seguir.";
 const TOO_MANY_STEPS_MESSAGE = "No pude terminar la solicitud en un número razonable de pasos. Intenta pedirlo en partes más pequeñas.";
 
 export const SYSTEM_PROMPT = [
@@ -45,7 +48,8 @@ function serialize(value: unknown): string {
   return JSON.stringify({ truncated: true, note: "Resultado demasiado grande; pide un subconjunto más específico.", partial: json.slice(0, MAX_RESULT_CHARS - 200) });
 }
 
-// The agent loop: the model may call tools up to MAX_MODEL_CALLS times. Returns the messages to
+// The agent loop: the model may call tools on MAX_MODEL_CALLS - 1 calls; the last call must reply
+// in text with a progress summary. Returns the messages to
 // persist (user, assistant turns, tool results); the system prompt is never stored.
 export async function runAssistant(input: RunAssistantInput): Promise<ChatMessage[]> {
   const { tools, onEvent } = input;
@@ -54,12 +58,19 @@ export async function runAssistant(input: RunAssistantInput): Promise<ChatMessag
   const definitions = tools.map(({ name, description, parameters }) => ({ name, description, parameters }));
 
   for (let step = 0; step < MAX_MODEL_CALLS; step++) {
+    const last = step === MAX_MODEL_CALLS - 1;
     let reply;
     try {
       reply = await input.chat.complete({
         model: input.model,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...input.history, ...added],
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          ...input.history,
+          ...added,
+          ...(last ? [{ role: "system" as const, content: STEP_LIMIT_INSTRUCTION }] : []),
+        ],
         tools: definitions,
+        toolChoice: last ? "none" : "auto",
       });
     } catch (error) {
       if (error instanceof ModelRateLimitedError) onEvent({ type: "error", code: "rate_limited", message: RATE_LIMITED_MESSAGE });
@@ -68,8 +79,11 @@ export async function runAssistant(input: RunAssistantInput): Promise<ChatMessag
       return added;
     }
 
-    added.push(reply.message);
     const calls = reply.message.toolCalls ?? [];
+    // A model that ignores toolChoice "none" gets nothing run or stored: unanswered tool calls
+    // would break the next turn's history.
+    if (last && calls.length > 0) break;
+    added.push(reply.message);
     if (calls.length === 0) {
       onEvent({ type: "reply", text: reply.message.content ?? "" });
       return added;
