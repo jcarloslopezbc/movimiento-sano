@@ -176,7 +176,9 @@ export function useOfflineSync(): OfflineSync {
 }
 
 // Sign-out on a shared phone: one last flush sends what can go (up to 3 s), then the queue is wiped.
-export async function wipeOfflineData(): Promise<void> {
-  if (activeFlush) await Promise.race([activeFlush().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 3000))]);
+// Away from the Today screen (no provider mounted) her own queue is flushed directly.
+export async function wipeOfflineData(userId: string): Promise<void> {
+  const flush = activeFlush ?? (() => withLock(async () => flushQueue(await openStore(), userId, send(userId))));
+  await Promise.race([flush().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 3000))]);
   if (typeof indexedDB !== "undefined") await deleteOfflineDatabase();
 }

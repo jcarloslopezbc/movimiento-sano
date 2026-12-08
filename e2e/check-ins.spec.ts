@@ -57,9 +57,9 @@ test("mid-week Today shows her workout and no check-in prompt", async ({ page })
   await signInWithPassword(page, email, PASSWORD);
 
   await expect(page).toHaveURL("/app");
-  // Existing Today behavior still holds: the day she is on and the account navigation.
+  // Existing Today behavior still holds: the day she is on and the main navigation.
   await expect(page.getByRole("heading", { level: 1, name: "Día 2" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Tu cuenta" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Check-in semanal" })).toHaveCount(0);
 });
 

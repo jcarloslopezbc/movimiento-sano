@@ -28,6 +28,7 @@
 
   /* shadcn semantic tokens */
   --radius: 0.875rem; /* 14px, cards and inputs */
+  --student-nav-height: calc(4.25rem + env(safe-area-inset-bottom)); /* bottom tabs, 68px + notch */
   --background: var(--cream);
   --foreground: var(--ink);
   --card: #ffffff;

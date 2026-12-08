@@ -75,8 +75,8 @@ test("a student sees her adherence, records, load chart and block map", async ({
   const slug = enrollWithHistory(email);
   await signInWithPassword(page, email, PASSWORD);
 
-  // The home reaches the screen.
-  await page.getByRole("navigation", { name: "Tu cuenta" }).getByRole("link", { name: "Mi progreso" }).click();
+  // The bottom navigation reaches the screen.
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Progreso" }).click();
   await expect(page).toHaveURL(/\/app\/progreso$/);
   await expect(page.getByText("Guía Anual · Bloque 2 en curso")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Mi progreso" })).toBeVisible();
