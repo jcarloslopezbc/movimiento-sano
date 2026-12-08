@@ -7,6 +7,7 @@ export const ADMIN_NAV: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/admin/pagos", label: "Pagos" },
   { href: "/admin/alertas", label: "Umbrales de alertas" },
   { href: "/admin/asistente", label: "Asistente" },
+  { href: "/admin/soporte", label: "Soporte" },
 ];
 
 // The section a path belongs to: "/admin" only for itself, the others also for their subpages.
