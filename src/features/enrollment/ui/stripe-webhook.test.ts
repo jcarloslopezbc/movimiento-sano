@@ -186,4 +186,13 @@ describe("handleStripeWebhook", () => {
     const reviews: ReviewPaymentRecorder = { recordReviewPayment: vi.fn(async () => { throw new Error("db down"); }) };
     expect((await run(signed(event("checkout.session.completed", reviewSession())), fakeEnrollmentRepository(), reviews)).status).toBe(500);
   });
+
+  it("never grants an offer for a review session, even one carrying an offer id", async () => {
+    const repository = fakeEnrollmentRepository();
+    const reviews = fakeReviews();
+    const withOffer = reviewSession({ metadata: { source: "guia-anual", kind: "technique_review", user_id: "user-1", offer_id: OFFER.id, price_cents: "35000" } });
+    expect((await run(signed(event("checkout.session.completed", withOffer)), repository, reviews)).status).toBe(200);
+    expect(repository.recordCheckout).not.toHaveBeenCalled();
+    expect(reviews.recordReviewPayment).toHaveBeenCalledTimes(1);
+  });
 });

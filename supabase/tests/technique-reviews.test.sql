@@ -3,7 +3,7 @@
 -- (service role) records payments and uploads; staff answer through answer_technique_review().
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000e151', 'ana@review.test'),
@@ -51,6 +51,7 @@ select throws_ok(
   $$insert into public.technique_reviews (user_id, provider_session_id, price_cents) values ('00000000-0000-0000-0000-00000000e151', 'cs_fake', 1)$$,
   '42501', null, 'a student cannot create a review without paying'
 );
+select throws_ok($$delete from public.technique_reviews$$, '42501', null, 'a student cannot delete reviews');
 select throws_ok(
   $$update public.technique_reviews set answer = 'Perfecto'$$,
   '42501', null, 'a student cannot write an answer'
@@ -93,6 +94,11 @@ select throws_ok(
   $$select public.answer_technique_review((select id from public.technique_reviews where provider_session_id = 'cs_test_ana_1'), 'Otra')$$,
   'P0001', 'review not submitted', 'an answered review cannot be answered again'
 );
+
+reset role;
+set local role anon;
+select throws_ok($$select count(*) from public.technique_reviews$$, '42501', null, 'anonymous visitors cannot read reviews');
+select throws_ok($$select count(*) from public.technique_review_settings$$, '42501', null, 'anonymous visitors cannot read the price');
 
 select * from finish();
 rollback;
