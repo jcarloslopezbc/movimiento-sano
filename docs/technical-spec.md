@@ -248,7 +248,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 
 ### 5.3 Today screen
 
-Resolves: enrollment → current block/week → `block_templates` → `workout_days` of every routine of the student's `level` (one per `environment`) → ordered `day_exercises`. Next day = first `day_index` without a completed session this week, in any version. When a day exists in both versions she switches between the follow-along video (`home`: home or the gym's functional area, "Casa o funcional") and the machines routine (`gym`, "Gimnasio con máquinas") with `?modo=casa|maquinas`; her onboarding `environment` opens first (`odd/tasks/e14-wix-parity.md` S1). Prefill each set with the latest `set_logs` for the same `exercise_id`.
+Resolves: enrollment → current block/week → `block_templates` → `workout_days` of every routine of the student's `level` (one per `environment`) → ordered `day_exercises`. Next day = first `day_index` without a completed session this week, in any version. A "¿Qué es RPE, RIR y tempo?" dialog explains the three with the coach's examples on any day with exercises (E14 S5). When a day exists in both versions she switches between the follow-along video (`home`: home or the gym's functional area, "Casa o funcional") and the machines routine (`gym`, "Gimnasio con máquinas") with `?modo=casa|maquinas`; her onboarding `environment` opens first (`odd/tasks/e14-wix-parity.md` S1). Prefill each set with the latest `set_logs` for the same `exercise_id`.
 
 ### 5.4 Offline logging
 

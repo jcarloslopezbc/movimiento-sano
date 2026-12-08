@@ -94,6 +94,15 @@ test("a student sees today's day of her routine, its video and its exercises, an
   await expect(page.getByTitle("Sentadilla demo")).toHaveCount(0);
   await expect(exercises.nth(1).getByText("Ver demostración")).toHaveCount(0);
 
+  // Basic concepts help (odd/tasks/e14-wix-parity.md S5).
+  await page.getByRole("button", { name: "¿Qué es RPE, RIR y tempo?" }).click();
+  const concepts = page.getByRole("dialog", { name: "Conceptos básicos" });
+  await expect(concepts.getByText("RIR 0: no te guardas ninguna repetición, vas al fallo. ¡Máximo esfuerzo!")).toBeVisible();
+  await expect(concepts.getByText("RPE 10 equivale a RIR 0: no te queda ninguna repetición.")).toBeVisible();
+  await expect(concepts.getByText("Bajas en 3 segundos.")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar conceptos" }).click();
+  await expect(concepts).toHaveCount(0);
+
   // Tempo cue and rest timer (odd/tasks/e5-workout-session.md S4).
   await expect(exercises.nth(0)).toContainText("Baja en 3 s · Pausa 1 s abajo · Sube en 2 s · Sin pausa arriba");
   const timer = page.getByRole("timer", { name: "Descanso restante" });
@@ -115,6 +124,8 @@ test("a student sees today's day of her routine, its video and its exercises, an
   await expect(page).toHaveURL("/app?dia=2&modo=casa");
   await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
   await expect(page.getByTitle("Rutina día 1")).toHaveCount(0);
+  // Day 2 has no exercises: no concepts help.
+  await expect(page.getByRole("button", { name: "¿Qué es RPE, RIR y tempo?" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
 });
 

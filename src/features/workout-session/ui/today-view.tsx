@@ -8,6 +8,8 @@ import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { formatIntensity, formatRest } from "../domain/present";
+import { showsConcepts } from "../domain/concepts";
+import { ConceptsDialog } from "./concepts-dialog";
 import { DemoDialog } from "./demo-dialog";
 import { DiaryForm } from "./diary-form";
 import { OfflineSyncProvider } from "./offline-sync";
@@ -152,6 +154,8 @@ function Workout({ today }: { today: Ready }) {
               </details>
             </section>
           ) : null}
+
+          {showsConcepts(today.exercises) ? <ConceptsDialog /> : null}
 
           <ol aria-label="Ejercicios" className="flex flex-col gap-4">
             {today.exercises.map((exercise, index) => {
