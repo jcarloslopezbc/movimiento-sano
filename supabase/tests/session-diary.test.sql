@@ -2,7 +2,7 @@
 -- improve and the session RPE; she writes it on her own sessions only, staff read it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(11);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000d01', 'diary-a@test.local', '{}'),
@@ -47,6 +47,10 @@ select throws_ok(
   $$update public.workout_sessions set to_improve = repeat('x', 1001) where id = '00000000-0000-0000-0000-00000000dd01'$$,
   '23514', null, 'what to improve is at most 1000 characters');
 
+select throws_ok(
+  $$update public.workout_sessions set user_id = '00000000-0000-0000-0000-000000000d02' where id = '00000000-0000-0000-0000-00000000dd01'$$,
+  '42501', null, 'the diary grant does not let her move the session to another student');
+
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000d02", "role": "authenticated"}';
 update public.workout_sessions set feeling = 'ajeno' where id = '00000000-0000-0000-0000-00000000dd01';
 select is(
@@ -61,6 +65,15 @@ update public.workout_sessions set feeling = 'coach' where id = '00000000-0000-0
 select is(
   (select feeling from public.workout_sessions where id = '00000000-0000-0000-0000-00000000dd01'), 'Con energía',
   'staff do not write her diary');
+
+-- Once her day is locked (the enrollment has not started), she can no longer write the diary.
+reset role;
+update public.enrollments set starts_on = public.access_today() + 400 where id = '00000000-0000-0000-0000-00000000fd01';
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000d01", "role": "authenticated"}';
+select throws_ok(
+  $$update public.workout_sessions set feeling = 'locked' where id = '00000000-0000-0000-0000-00000000dd01'$$,
+  '42501', null, 'no diary writes once the day is locked');
 
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
