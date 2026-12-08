@@ -4,7 +4,7 @@ import type { LibraryEntry } from "../domain/library";
 import type { LibraryRepository } from "./ports";
 import { readLibrary } from "./read-library";
 
-const video = { provider: "bunny", providerId: "v", libraryId: null, durationSeconds: null } as const;
+const video = { provider: "bunny", providerId: "v", libraryId: null, durationSeconds: null, thumbnailFileName: null } as const;
 const entry = (id: string, category: LibraryEntry["category"], position: number): LibraryEntry => ({
   id, category, level: null, bodyZones: [], conditions: [], whenToUseMd: null, position, video: { ...video, title: id },
 });

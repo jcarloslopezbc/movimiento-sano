@@ -9,6 +9,10 @@ test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run library 
 
 const PASSWORD = "biblioteca de prueba 2026";
 
+// Covers come from Bunny's CDN, answered here by page.route; requests made through the PWA service
+// worker would bypass it.
+test.use({ serviceWorkers: "block" });
+
 function answerOnboarding(email: string) {
   runSqlForEmail(
     `insert into public.onboarding_answers (user_id, goal, environment, level, postpartum_status, legal_version)
@@ -33,10 +37,10 @@ function enroll(email: string) {
 function seedLibrary(tag: string) {
   const ids = [randomUUID(), randomUUID(), randomUUID()];
   runSqlForEmail(
-    `with v as (insert into public.videos (provider, provider_id, title, duration_seconds) values
-                  ('bunny', '${ids[0]}', 'Descarga lumbar ${tag}', 900),
-                  ('bunny', '${ids[1]}', 'Hipopresivos base ${tag}', 1440),
-                  ('bunny', '${ids[2]}', 'Cadera 90-90 ${tag}', null) returning id, title)
+    `with v as (insert into public.videos (provider, provider_id, title, duration_seconds, thumbnail_file_name) values
+                  ('bunny', '${ids[0]}', 'Descarga lumbar ${tag}', 900, 'thumbnail_e2e.jpg'),
+                  ('bunny', '${ids[1]}', 'Hipopresivos base ${tag}', 1440, null),
+                  ('bunny', '${ids[2]}', 'Cadera 90-90 ${tag}', null, null) returning id, title)
      insert into public.library_items (video_id, category, level, body_zones, conditions, when_to_use_md, position)
      select id, c, l::public.training_level, string_to_array(z, ','), string_to_array(k, ','), w, 1
        from v join (values
@@ -55,7 +59,12 @@ test("a student browses the library, filters it and plays a video", async ({ pag
   answerOnboarding(email);
   enroll(email);
   const tag = Math.random().toString(36).slice(2, 8);
-  const [lumbar, hypo] = seedLibrary(tag);
+  const [lumbar, hypo, hip] = seedLibrary(tag);
+  // Bunny's CDN stand-in: covers load, except the hip video's, which is missing.
+  const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+  await page.route("https://vz-e2e.b-cdn.net/**", (route) =>
+    route.request().url().includes(hip!) ? route.fulfill({ status: 404 }) : route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+  );
   await signInWithPassword(page, email, PASSWORD);
 
   // The bottom navigation reaches the screen.
@@ -72,6 +81,15 @@ test("a student browses the library, filters it and plays a video", async ({ pag
   await expect(card("Hipopresivos base")).toContainText("Hipopresivos");
   await expect(card("Hipopresivos base")).toContainText("24 min");
   await expect(card("Cadera 90-90")).toContainText("Hipopresivos");
+
+  // Each card shows its Bunny cover: the stored file name, or Bunny's default; a missing one is hidden.
+  await expect(card("Descarga lumbar").locator("img")).toHaveAttribute("src", `https://vz-e2e.b-cdn.net/${lumbar}/thumbnail_e2e.jpg`);
+  await expect(card("Hipopresivos base").locator("img")).toHaveAttribute("src", `https://vz-e2e.b-cdn.net/${hypo}/thumbnail.jpg`);
+  // Covers load lazily: bring the card on screen first.
+  await card("Descarga lumbar").locator("img").scrollIntoViewIfNeeded();
+  await expect.poll(() => card("Descarga lumbar").locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
+  await card("Cadera 90-90").scrollIntoViewIfNeeded();
+  await expect(card("Cadera 90-90").locator("img")).toHaveCount(0);
 
   // Category tabs.
   await page.getByRole("tab", { name: "Hipopresivos" }).click();

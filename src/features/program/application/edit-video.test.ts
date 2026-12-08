@@ -35,6 +35,7 @@ describe("attachVideo", () => {
       libraryId: "79941",
       title: "Pierna día 1",
       durationSeconds: 330,
+      thumbnailFileName: "thumbnail_a1.jpg",
     });
     expect(repository.setDayVideo).toHaveBeenCalledWith("t1", "d1", "v1");
   });

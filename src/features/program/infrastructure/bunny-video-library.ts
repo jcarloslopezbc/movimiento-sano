@@ -35,6 +35,7 @@ const videoSchema = z.object({
   title: z.string().nullish(),
   length: z.number().int().nonnegative().nullish(),
   status: z.number().int(),
+  thumbnailFileName: z.string().nullish(),
 });
 
 const pageSchema = z.object({
@@ -51,10 +52,18 @@ function toLibraryVideo(video: z.infer<typeof videoSchema>): LibraryVideo {
     title: video.title?.trim() || video.guid,
     durationSeconds: video.length ?? null,
     ready: video.status === FINISHED,
+    thumbnailFileName: thumbnailFileName(video.thumbnailFileName),
   };
 }
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+// A bare file name the `videos` check accepts; anything else means "Bunny's default cover", so an
+// odd name never blocks linking the video.
+function thumbnailFileName(raw: string | null | undefined): string | null {
+  const name = raw?.trim();
+  return name && name.length <= 200 && !/[/\\]/.test(name) ? name : null;
+}
 
 export function createBunnyVideoLibrary(env: BunnyEnv, fetchImpl: Fetch = fetch): VideoLibrary {
   async function request(path: string): Promise<{ status: "ok"; body: unknown } | { status: "not_found" | "unavailable" }> {

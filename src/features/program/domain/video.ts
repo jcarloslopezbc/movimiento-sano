@@ -3,7 +3,7 @@
 
 // A video of the Bunny Stream library, as the picker lists it. `ready`: Bunny finished encoding
 // it (status 4), so it can be played.
-export type LibraryVideo = { guid: string; title: string; durationSeconds: number | null; ready: boolean };
+export type LibraryVideo = { guid: string; title: string; durationSeconds: number | null; ready: boolean; thumbnailFileName: string | null };
 
 // A video already registered in `videos` and linked to a day or an exercise.
 export type LinkedVideo = { id: string; title: string; durationSeconds: number | null };

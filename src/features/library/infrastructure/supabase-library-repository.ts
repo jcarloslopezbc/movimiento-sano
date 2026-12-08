@@ -19,7 +19,7 @@ type ItemRow = {
   conditions: string[];
   when_to_use_md: string | null;
   position: number;
-  video: { provider: LibraryVideo["provider"]; provider_id: string; library_id: string | null; title: string; duration_seconds: number | null } | null;
+  video: { provider: LibraryVideo["provider"]; provider_id: string; library_id: string | null; title: string; duration_seconds: number | null; thumbnail_file_name: string | null } | null;
 };
 
 export function createSupabaseLibraryRepository(supabase: SupabaseClient): LibraryRepository {
@@ -41,7 +41,7 @@ export function createSupabaseLibraryRepository(supabase: SupabaseClient): Libra
     async items() {
       const { data, error } = await supabase
         .from("library_items")
-        .select("id, category, level, body_zones, conditions, when_to_use_md, position, video:videos(provider, provider_id, library_id, title, duration_seconds)")
+        .select("id, category, level, body_zones, conditions, when_to_use_md, position, video:videos(provider, provider_id, library_id, title, duration_seconds, thumbnail_file_name)")
         ;
       if (error) fail("the library", error);
       return (data as unknown as ItemRow[]).flatMap((row) =>
@@ -61,6 +61,7 @@ export function createSupabaseLibraryRepository(supabase: SupabaseClient): Libra
                   libraryId: row.video.library_id,
                   title: row.video.title,
                   durationSeconds: row.video.duration_seconds,
+                  thumbnailFileName: row.video.thumbnail_file_name,
                 },
               },
             ]

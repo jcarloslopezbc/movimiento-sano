@@ -55,7 +55,7 @@ export interface ContentRepository {
   deleteExercise(id: string): Promise<WriteOutcome>;
 
   // Registers a Bunny video (one row per guid: a second pick refreshes its title and length).
-  registerVideo(video: { providerId: string; libraryId: string; title: string; durationSeconds: number | null }): Promise<WriteOutcome<string>>;
+  registerVideo(video: { providerId: string; libraryId: string; title: string; durationSeconds: number | null; thumbnailFileName: string | null }): Promise<WriteOutcome<string>>;
   // Links (or with null unlinks) a video: a day only under its own routine.
   setDayVideo(templateId: string, dayId: string, videoId: string | null): Promise<WriteOutcome<string>>;
   setExerciseVideo(exerciseId: string, videoId: string | null): Promise<WriteOutcome<string>>;

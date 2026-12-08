@@ -42,6 +42,16 @@ function FilterChip({ label, pressed, onToggle }: { label: string; pressed: bool
   );
 }
 
+// The video's cover from Bunny behind the play button; hidden when it cannot load.
+function Cover({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a CDN thumbnail, no Next image optimizer needed
+    <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 size-full object-cover" />
+  );
+}
+
 function VideoCard({ item }: { item: PlayableEntry }) {
   const duration = formatDuration(item.video.durationSeconds);
   return (
@@ -53,11 +63,12 @@ function VideoCard({ item }: { item: PlayableEntry }) {
               <button
                 type="button"
                 aria-label={`Ver ${item.video.title}`}
-                className="relative flex aspect-video w-full items-center justify-center bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               />
             }
           >
-            <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card">
+            {item.video.thumbnailUrl ? <Cover src={item.video.thumbnailUrl} /> : null}
+            <span className="relative flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card">
               <CirclePlayIcon aria-hidden="true" className="size-6" />
             </span>
             {duration ? <Badge variant="outline" className="absolute right-2.5 bottom-2.5">{duration}</Badge> : null}

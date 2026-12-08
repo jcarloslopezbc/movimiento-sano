@@ -26,6 +26,7 @@ export type LibraryVideo = {
   libraryId: string | null;
   title: string;
   durationSeconds: number | null;
+  thumbnailFileName: string | null;
 };
 
 // An item has no title of its own: it shows its video's title.

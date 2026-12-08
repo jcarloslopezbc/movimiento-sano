@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CATEGORY_LABELS, filterLibrary, filterOptions, formatDuration, LEVEL_LABELS, type LibraryEntry } from "./library";
 
-const video = { provider: "bunny", providerId: "v", libraryId: null, durationSeconds: null } as const;
+const video = { provider: "bunny", providerId: "v", libraryId: null, durationSeconds: null, thumbnailFileName: null } as const;
 function entry(id: string, overrides: Partial<LibraryEntry> = {}): LibraryEntry {
   return { id, category: "mobility", level: null, bodyZones: [], conditions: [], whenToUseMd: null, position: 1, video: { ...video, title: `Video ${id}` }, ...overrides };
 }

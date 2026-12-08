@@ -585,6 +585,7 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
             library_id: video.libraryId,
             title: video.title,
             duration_seconds: video.durationSeconds,
+            thumbnail_file_name: video.thumbnailFileName,
           },
           { onConflict: "provider,provider_id" },
         )

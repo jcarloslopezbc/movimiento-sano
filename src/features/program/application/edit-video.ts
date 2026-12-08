@@ -63,6 +63,7 @@ export async function registerBunnyVideo(
     libraryId: library.libraryId,
     title: read.video.title,
     durationSeconds: read.video.durationSeconds,
+    thumbnailFileName: read.video.thumbnailFileName,
   });
   return registered.status === "ok" ? { status: "ok", videoId: registered.value } : failure(registered);
 }
