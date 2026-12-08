@@ -10,6 +10,7 @@ export const INITIAL_SIGN_UP_STATE: LoginState = { step: "signup" };
 export const LOGIN_MESSAGES = {
   invalidEmail: "Escribe un correo válido, por ejemplo nombre@correo.com.",
   invalidName: "Escribe tu nombre (máximo 80 caracteres).",
+  signUpRateLimited: "Hiciste varios intentos seguidos. Espera una hora y vuelve a intentarlo.",
   invalidCode: "El código no es válido o ya venció. Revisa el último correo o pide uno nuevo.",
   rateLimited: "Pediste varios códigos seguidos. Espera un minuto y vuelve a intentarlo.",
   unavailable: "No pudimos conectar con el servidor. Inténtalo de nuevo en unos minutos.",

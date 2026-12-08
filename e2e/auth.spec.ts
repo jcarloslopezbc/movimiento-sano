@@ -838,3 +838,30 @@ test("sign-up asks for a name and a valid email, and creates nothing until both 
   await page.getByRole("link", { name: "Crear cuenta" }).click();
   await expect(page).toHaveURL("/registro");
 });
+
+test("sign-up from one address is limited to 5 per hour, other addresses are not affected", async ({ page }) => {
+  // Traefik appends the visitor's address to X-Forwarded-For; the app reads the last entry.
+  const address = () => `198.18.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;
+  const submit = async (email: string) => {
+    await page.goto("/registro");
+    await page.getByLabel("Tu nombre").fill("Prueba límite");
+    await page.getByLabel("Correo electrónico").fill(email);
+    await page.getByRole("button", { name: "Crear cuenta" }).click();
+  };
+
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": address() });
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await submit(uniqueEmail(`limite-${attempt}`));
+    await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
+  }
+  const sixth = uniqueEmail("limite-6");
+  await submit(sixth);
+  await expect(page.getByRole("alert").filter({ hasText: "varios intentos" })).toHaveText(
+    "Hiciste varios intentos seguidos. Espera una hora y vuelve a intentarlo.",
+  );
+  expect(runSqlForEmail(`select count(*) from auth.users where email = :'email';`, sixth).trim()).toBe("0");
+
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": address() });
+  await submit(uniqueEmail("limite-otra"));
+  await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
+});

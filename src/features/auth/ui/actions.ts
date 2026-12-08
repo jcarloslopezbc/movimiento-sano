@@ -1,11 +1,13 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import {
   createAuthServerSupabase,
   createServerSupabase,
 } from "@/shared/infrastructure/supabase/server";
+import { clientIpFrom } from "@/shared/infrastructure/supabase/auth-credentials";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 
 import {
@@ -16,6 +18,7 @@ import {
   verifyLoginCode,
 } from "../application/login";
 import { AUTH_RESPONSE_MINIMUM_MS, withMinimumDuration } from "../application/minimum-duration";
+import { createRateLimiter } from "../application/rate-limiter";
 import { requestSignUpCode } from "../application/sign-up";
 import { LOGIN_PATH } from "../domain/route-guard";
 import { safeNextPath } from "../domain/credentials";
@@ -34,12 +37,19 @@ async function gateway() {
 
 const field = (formData: FormData, name: string) => String(formData.get(name) ?? "");
 
+// At most 5 sign-ups per visitor IP and hour on this server (odd/tasks/e12-sign-up.md L6). The IP
+// is the last X-Forwarded-For entry, the one Traefik appends (spec §auth, per-IP limits); without
+// one (local development) there is no limit.
+const SIGN_UPS_PER_IP = createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 });
+
 // Sign-up creates the account with the admin API (secret key, server only); a missing key or any
 // failure there is "unavailable", never a crash of the form.
 async function signUp(name: string, email: string) {
   try {
     const registry = createSupabaseAccountRegistry(createServiceSupabase());
-    return await requestSignUpCode(registry, await gateway(), name, email);
+    const ip = clientIpFrom((await headers()).get("x-forwarded-for"));
+    const allow = () => (ip ? SIGN_UPS_PER_IP.tryAcquire(ip) : true);
+    return await requestSignUpCode(registry, await gateway(), name, email, allow);
   } catch (error) {
     console.error("Sign-up is not available", error instanceof Error ? error.message : error);
     return { status: "unavailable" as const };
@@ -83,6 +93,8 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
         return { step: "signup", name, email, error: LOGIN_MESSAGES.invalidName };
       case "invalid_email":
         return { step: "signup", name, email, error: LOGIN_MESSAGES.invalidEmail };
+      case "rate_limited":
+        return { step: "signup", name, email, error: LOGIN_MESSAGES.signUpRateLimited };
       default:
         return { step: "signup", name, email, error: LOGIN_MESSAGES.unavailable };
     }
