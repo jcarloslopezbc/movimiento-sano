@@ -213,7 +213,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 
 | Table | Key columns |
 | --- | --- |
-| `workout_sessions` | `user_id`, `enrollment_id`, `workout_day_id`, `block_position` (1-12), `week` (week in the block, 1-4), `day_index` (taken from the routine day by a trigger), `started_at`, `completed_at` (null while open; finishing marks the day completed), `client_id uuid unique` (offline idempotency); one open session per enrollment, day, block and week (`odd/tasks/e5-workout-session.md`) |
+| `workout_sessions` | `user_id`, `enrollment_id`, `workout_day_id`, `block_position` (1-12), `week` (week in the block, 1-4), `day_index` (taken from the routine day by a trigger), `started_at`, `completed_at` (null while open; finishing marks the day completed), `client_id uuid unique` (offline idempotency); one open session per enrollment, day, block and week (`odd/tasks/e5-workout-session.md`); diary (`odd/tasks/e14-wix-parity.md` S3): `feeling`, `to_improve` (≤1000 chars), `session_rpe` (1-10), written by the student on her own sessions, read by staff at `/admin/diario` |
 | `set_logs` | `session_id`, `day_exercise_id`, `set_index` (>= 1; unique per session and exercise), `weight_kg numeric(6,2)`, `reps int`, `duration_s int`, `rpe numeric(3,1)` (1-10), `client_id uuid unique`, `logged_at` (stamped by the database on every write) |
 | `check_ins` | `user_id`, `enrollment_id`, `scope` (`week`, `month`), `block_position`, `week`, `fatigue` (1–10), `progressed bool`, `pain bool`, `pain_zones text[]`, `notes` |
 | `alerts` | `user_id`, `kind` (`pain_reported`, `high_fatigue_streak`, `inactive`), `payload jsonb`, `status` (`open`, `acknowledged`, `resolved`), `resolved_by` |
@@ -300,6 +300,7 @@ The engine suggests only; it never changes the prescription automatically.
 - Content CMS: CRUD for programs, blocks, weeks, templates, days, exercises, library items. Drag-and-drop ordering. Markdown editor for copy. Bunny video picker (list library via Bunny API, server-side key).
 - Students: table with filters (program, block, last session, open alerts); student detail with charts and logs.
 - Alerts inbox: acknowledge / resolve with a note.
+- Session diary (`/admin/diario`, E14 S3): the latest 50 diaries students wrote after a session (how she felt, what to improve, session RPE).
 - Enrollments: manual grant, extend, revoke; payment history.
 - Broadcast: email to a segment (program, block, inactive).
 - Metrics: active students (WAU/MAU), adherence (sessions completed / prescribed), block-level drop-off funnel, revenue by month.

@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { DAY_EXERCISE_COLUMNS, type DayExerciseRow, toDayExercises } from "@/features/program/infrastructure/supabase-content-repository";
 
-import type { WorkoutRepository } from "../application/ports";
+import { RefusedWriteError, type WorkoutRepository } from "../application/ports";
 import type { ExerciseSession, LoggedSet, RoutineVersion, SetValues, Video } from "../domain/workout";
 import { writeError } from "./write-error";
 
@@ -270,6 +270,33 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
     async completeSession(sessionId) {
       const { error } = await supabase.from("workout_sessions").update({ completed_at: new Date().toISOString() }).eq("id", sessionId).is("completed_at", null);
       if (error) throw writeError("the session", error);
+    },
+
+    async sessionDiary(key) {
+      const { data, error } = await supabase
+        .from("workout_sessions")
+        .select("id, feeling, to_improve, session_rpe")
+        .eq("enrollment_id", key.enrollmentId)
+        .eq("day_index", key.dayIndex)
+        .eq("block_position", key.blockPosition)
+        .eq("week", key.week)
+        .not("completed_at", "is", null)
+        .order("completed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) fail("the session diary", error);
+      return data ? { sessionId: data.id, feeling: data.feeling, toImprove: data.to_improve, rpe: data.session_rpe === null ? null : Number(data.session_rpe) } : null;
+    },
+
+    async saveDiary(sessionId, diary) {
+      const { data, error } = await supabase
+        .from("workout_sessions")
+        .update({ feeling: diary.feeling, to_improve: diary.toImprove, session_rpe: diary.rpe })
+        .eq("id", sessionId)
+        .select("id");
+      if (error) throw writeError("the diary", error);
+      // RLS hides other students' sessions: nothing updated means it is not hers.
+      if (!data || data.length === 0) throw new RefusedWriteError("the diary");
     },
   };
 }

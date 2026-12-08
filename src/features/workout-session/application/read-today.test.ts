@@ -45,6 +45,8 @@ function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutReposito
     latestWeeklyFatigue: vi.fn(async () => null),
     saveSet: vi.fn(async () => undefined),
     completeSession: vi.fn(async () => undefined),
+    sessionDiary: vi.fn(async () => null),
+    saveDiary: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -108,6 +110,18 @@ describe("readToday", () => {
 
   // odd/tasks/e14-wix-parity.md S1: the follow-along video (home or the gym's functional area) and the
   // machines version of the same day; she switches between them on the day itself.
+  // odd/tasks/e14-wix-parity.md S3: the diary of the day's completed session.
+  it("returns the diary of the completed day, and none while the day is pending", async () => {
+    const diary = { sessionId: "s-7", feeling: "Bien", toImprove: null, rpe: 8 };
+    const repo = repository({ completedDays: vi.fn(async () => [1]), sessionDiary: vi.fn(async () => diary) });
+    expect(await readToday(repo, { userId: "u-1", today: "2026-12-01", dayIndex: 1 })).toMatchObject({ diary });
+    // By day index: a day completed in the other version still shows its diary (S1).
+    expect(repo.sessionDiary).toHaveBeenCalledWith({ enrollmentId: "e-1", blockPosition: 1, week: 1, dayIndex: 1 });
+    const pending = repository();
+    expect(await readToday(pending, { userId: "u-1", today: "2026-12-01" })).toMatchObject({ diary: null });
+    expect(pending.sessionDiary).not.toHaveBeenCalled();
+  });
+
   describe("home and gym versions of the day", () => {
     const HOME = { environment: "home", templateId: "t-home", title: "Casa básico", weekOffset: 0 } as const;
     const GYM = { environment: "gym", templateId: "t-gym", title: "Gimnasio básico", weekOffset: 4 } as const;

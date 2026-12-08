@@ -2,6 +2,7 @@ import type { DayExercise } from "@/features/program/domain/day-exercise";
 
 import type { BlockRule, ExerciseSession, Suggestion } from "@/features/progression/domain/progression";
 
+import type { SessionDiaryRecord } from "./session-diary";
 import type { EnrollmentClock } from "./today";
 
 // What the Today screen shows (odd/tasks/e5-workout-session.md S1, S2, S6).
@@ -56,4 +57,6 @@ export type Today =
       day: DaySummary;
       session: OpenSession | null;
       exercises: LoggedExercise[];
+      // The diary of the day once completed (odd/tasks/e14-wix-parity.md S3); null while pending or unwritten.
+      diary: SessionDiaryRecord | null;
     };

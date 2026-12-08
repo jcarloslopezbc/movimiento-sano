@@ -109,11 +109,24 @@ test("a student logs her sets, finds them after a reload, finishes the day and g
   await expect(edited.getByText("Guardada")).toBeVisible();
   expect(countSets(email)).toBe(3);
 
-  // Finishing completes day 1 and makes day 2 today.
+  // Finishing completes day 1, makes day 2 today, and keeps her on day 1 for its diary
+  // (odd/tasks/e14-wix-parity.md S3).
   await page.getByRole("button", { name: "Finalizar sesión" }).click();
   const days = page.getByRole("navigation", { name: "Días de la semana" });
-  await expect(days.getByRole("link", { name: "Día 1 · Completado" })).toBeVisible();
-  await expect(days.getByRole("link", { name: "Día 2 · hoy" })).toHaveAttribute("aria-current", "page");
+  await expect(days.getByRole("link", { name: "Día 1 · Completado" })).toHaveAttribute("aria-current", "page");
+  await expect(days.getByRole("link", { name: "Día 2 · hoy" })).toBeVisible();
+  const diary = page.getByRole("form", { name: "Diario de la sesión" });
+  await diary.getByLabel("¿Cómo te sentiste?").fill("Con energía");
+  await diary.getByLabel("¿En qué tienes que mejorar?").fill("Bajar más lento");
+  await diary.getByText("8", { exact: true }).click();
+  await diary.getByRole("button", { name: "Guardar diario" }).click();
+  await expect(diary.getByRole("status")).toHaveText("Diario guardado.");
+  expect(runSqlForEmail(`select feeling || '|' || to_improve || '|' || session_rpe from public.workout_sessions s join auth.users u on u.id = s.user_id where u.email = :'email' and s.completed_at is not null;`, email)).toBe("Con energía|Bajar más lento|8.0");
+  await page.reload();
+  await expect(diary.getByLabel("¿Cómo te sentiste?")).toHaveValue("Con energía");
+  await expect(diary.getByRole("radio", { name: "8" })).toBeChecked();
+
+  await days.getByRole("link", { name: "Día 2 · hoy" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
 
   // Day 2 reuses the squat: her latest squat values come prefilled, not yet saved.

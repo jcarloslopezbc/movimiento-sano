@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { formatIntensity, formatRest } from "../domain/present";
 import { DemoDialog } from "./demo-dialog";
+import { DiaryForm } from "./diary-form";
 import { OfflineSyncProvider } from "./offline-sync";
 import { Player } from "./player";
 import { describeTempo } from "./rest-and-tempo";
@@ -128,6 +129,8 @@ function Workout({ today }: { today: Ready }) {
 
         {completed ? <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p> : null}
 
+          {completed && today.diary ? <DiaryForm diary={today.diary} /> : null}
+
           {today.day.video ? (
             <section aria-label="Video de la sesión">
               <details open className="group overflow-hidden rounded-2xl bg-card shadow-card ring-1 ring-border">
@@ -173,7 +176,11 @@ function Workout({ today }: { today: Ready }) {
           {completed ? null : (
             <div className="sticky bottom-(--student-nav-height) z-20 -mx-4 flex flex-col gap-2.5 border-t bg-card/95 px-4 py-3 shadow-raised backdrop-blur">
               <RestTimerBar />
-              <FinishButton dayId={today.day.id} sessionClientId={today.sessionClientId} />
+              <FinishButton
+                dayId={today.day.id}
+                sessionClientId={today.sessionClientId}
+                completedHref={`/app?dia=${today.day.dayIndex}&modo=${MODE_BY_ENVIRONMENT[today.environment]}`}
+              />
             </div>
           )}
         </div>

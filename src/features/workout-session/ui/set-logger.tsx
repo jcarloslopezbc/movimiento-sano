@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { cn } from "cn";
 
@@ -212,7 +213,9 @@ function SetRow({ row, dayId, sessionClientId, dayExerciseId, logged, prefill, r
 }
 
 // Finishing offline is queued after her sets; the day shows as completed once it is sent.
-export function FinishButton({ dayId, sessionClientId }: { dayId: string; sessionClientId: string }) {
+// `completedHref`: the finished day, where its diary is asked (odd/tasks/e14-wix-parity.md S3).
+export function FinishButton({ dayId, sessionClientId, completedHref }: { dayId: string; sessionClientId: string; completedHref: string }) {
+  const router = useRouter();
   const sync = useOfflineSync();
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -228,6 +231,7 @@ export function FinishButton({ dayId, sessionClientId }: { dayId: string; sessio
           startTransition(async () => {
             const outcome = await sync.finish({ dayId, sessionClientId });
             setMessage(outcome.state === "error" ? outcome.message : null);
+            if (outcome.state === "saved") router.push(completedHref);
           })
         }
       >

@@ -163,12 +163,37 @@ test("a student never receives the panel, the inbox or the thresholds", async ({
   await signInWithPassword(page, email, PASSWORD);
   await expect(page).toHaveURL("/app");
 
-  for (const path of ["/admin", "/admin/alertas"]) {
+  for (const path of ["/admin", "/admin/alertas", "/admin/diario"]) {
     await page.goto(path);
     await expect(page).toHaveURL("/app");
     const body = await (await page.request.get(path, { maxRedirects: 0 })).text();
     expect(body).not.toContain("Bandeja de alertas");
     expect(body).not.toContain("Umbrales de alertas");
     expect(body).not.toContain("/admin/programas");
+    expect(body).not.toContain("Diario de sesiones");
   }
+});
+
+// odd/tasks/e14-wix-parity.md S3: the coach reads what students wrote after a session.
+test("the coach reads the session diaries of her students", async ({ page }) => {
+  const email = await seedStudentWithAlerts();
+  runSqlForEmail(
+    `with e as (select e.id, e.user_id, e.program_id from public.enrollments e join auth.users u on u.id = e.user_id where u.email = :'email'),
+          t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
+                select program_id, 'home', 'basic', 'Diario e2e', 4 from e returning id),
+          d as (insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
+                select id, 1, 4, 2, 'Tren superior + cardio' from t returning id)
+     insert into public.workout_sessions (user_id, enrollment_id, workout_day_id, block_position, week, day_index, completed_at, client_id, feeling, to_improve, session_rpe)
+     select e.user_id, e.id, d.id, 1, 1, 2, now(), gen_random_uuid(), 'Me costó el cardio', 'Respirar en los escaladores', 9 from e, d;`,
+    email,
+  );
+  await signInAsCoach(page);
+  await page.goto("/admin");
+  await page.getByRole("navigation", { name: "Menú del panel" }).getByRole("link", { name: "Diario" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Diario de sesiones" })).toBeVisible();
+  const entry = page.getByRole("list", { name: "Diarios" }).getByRole("listitem").filter({ hasText: email });
+  await expect(entry).toContainText("Bloque 1 · Semana 1 · Día 2: Tren superior + cardio");
+  await expect(entry).toContainText("Cómo se sintió: Me costó el cardio");
+  await expect(entry).toContainText("Qué mejorar: Respirar en los escaladores");
+  await expect(entry).toContainText("RPE 9");
 });
