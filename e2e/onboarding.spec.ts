@@ -97,6 +97,36 @@ test("a student without a purchase is not asked for the onboarding", async ({ pa
   await expect(page).toHaveURL("/app");
 });
 
+// Staff testing the student app: never sent to the questionnaire, but the Today card opens it.
+test("staff with an enrollment can open and answer the questionnaire from Today", async ({ page }) => {
+  const email = uniqueEmail("onb-coach");
+  await createUserWithPassword(email, PASSWORD);
+  runSqlForEmail(`update public.profiles set role = 'coach' where user_id = (select id from auth.users where email = :'email');`, email);
+  enroll(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page).toHaveURL(/\/(app|admin)$/);
+
+  // Not forced: other student pages still open.
+  await page.goto("/app/cuenta");
+  await expect(page).toHaveURL("/app/cuenta");
+
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Cuéntanos de ti" })).toBeVisible();
+  await page.getByRole("link", { name: "Contestar el cuestionario" }).click();
+  await expect(page).toHaveURL("/app/onboarding");
+  await page.getByRole("group", { name: "Objetivo" }).getByLabel("Perder grasa").check();
+  await page.getByRole("group", { name: "Dónde entrenas" }).getByLabel("Casa").check();
+  await page.getByRole("group", { name: "Nivel" }).getByLabel("Básico").check();
+  await page.getByRole("group", { name: "Posparto" }).getByLabel("No", { exact: true }).check();
+  await page.getByLabel("Leí y acepto el deslinde de salud.").check();
+  await page.getByRole("checkbox", { name: /aviso de privacidad/ }).check();
+  await page.getByRole("button", { name: "Empezar" }).click();
+
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Tu rutina se está preparando" })).toBeVisible();
+  expect(storedAnswers(email)).toMatch(/^fat_loss\|home\|basic\|no\|/);
+});
+
 test("the privacy notice is public", async ({ page }) => {
   await page.goto("/aviso-de-privacidad");
   await expect(page).toHaveURL("/aviso-de-privacidad");
