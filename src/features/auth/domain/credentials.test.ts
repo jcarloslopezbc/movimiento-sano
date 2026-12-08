@@ -101,5 +101,7 @@ describe("parseDisplayName", () => {
     const { parseDisplayName } = await import("./credentials");
     expect(parseDisplayName(" \t ")).toEqual({ ok: false });
     expect(parseDisplayName("a".repeat(81))).toEqual({ ok: false });
+    // Same blanks as normalize_display_name() in the database (NEL, zero-width space, BOM).
+    expect(parseDisplayName("\u0085\u200b\ufeff")).toEqual({ ok: false });
   });
 });

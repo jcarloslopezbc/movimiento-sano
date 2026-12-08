@@ -15,7 +15,7 @@ export function parseEmail(raw: string): Parsed<string> {
 export const DISPLAY_NAME_MAX_LENGTH = 80;
 
 export function parseDisplayName(raw: string): Parsed<string> {
-  const value = raw.replace(/^[\s\u00a0\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\s\u00a0\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$/g, "");
+  const value = raw.replace(/^[\s\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\s\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$/g, "");
   const length = [...value].length;
   return length >= 1 && length <= DISPLAY_NAME_MAX_LENGTH ? { ok: true, value } : { ok: false };
 }
