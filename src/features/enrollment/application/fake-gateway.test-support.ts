@@ -22,6 +22,7 @@ export function fakeEnrollmentRepository(overrides: Partial<EnrollmentRepository
 export function fakePaymentGateway(overrides: Partial<PaymentGateway> = {}): PaymentGateway {
   return {
     createCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/session" })),
+    createReviewCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/review" })),
     parseWebhook: vi.fn(() => ({ status: "event", event: { type: "ignored" } }) as const),
     ...overrides,
   };

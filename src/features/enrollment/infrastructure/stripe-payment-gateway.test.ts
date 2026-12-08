@@ -33,6 +33,27 @@ describe("createCheckoutSession", () => {
   });
 });
 
+describe("createReviewCheckoutSession", () => {
+  it("creates a one-time card payment for one technique review, tagged with the buyer, the kind and the quoted price", async () => {
+    const create = vi.fn(async () => ({ url: "https://checkout.stripe.com/c/pay/cs_2" }));
+    const stripe = { checkout: { sessions: { create } } } as unknown as Stripe;
+    const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, stripe);
+
+    const session = await gateway.createReviewCheckoutSession({ userId: "user-1", priceMxn: 350.5, successUrl: "https://app.example/ok", cancelUrl: "https://app.example/no" });
+
+    expect(session).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_2" });
+    expect(create).toHaveBeenCalledWith({
+      mode: "payment",
+      allowed_payment_method_types: ["card"],
+      client_reference_id: "user-1",
+      metadata: { source: "guia-anual", kind: "technique_review", user_id: "user-1", price_cents: "35050" },
+      line_items: [{ quantity: 1, price_data: { currency: "mxn", unit_amount: 35050, product_data: { name: "Revisión de técnica" } } }],
+      success_url: "https://app.example/ok",
+      cancel_url: "https://app.example/no",
+    });
+  });
+});
+
 describe("readStripeEnv", () => {
   it("needs the secret key, and reads the webhook secret and the app URL without a trailing slash", () => {
     expect(readStripeEnv({})).toBeNull();

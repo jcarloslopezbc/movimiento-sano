@@ -2,7 +2,7 @@ import "server-only";
 
 import Stripe from "stripe";
 
-import { CHECKOUT_CURRENCY, type CompletedCheckout, toCents } from "../domain/checkout";
+import { CHECKOUT_CURRENCY, type CompletedCheckout, type PaymentEvent, REVIEW_PRODUCT_NAME, toCents } from "../domain/checkout";
 import type { PaymentGateway } from "../application/ports";
 
 // PaymentGateway over Stripe Checkout (https://docs.stripe.com/payments/checkout): one-time card
@@ -26,21 +26,26 @@ export function readStripeEnv(source: Record<string, string | undefined> = proce
 // Marks the sessions this app creates, so a session of another integration on the same Stripe
 // account is never granted.
 const CHECKOUT_SOURCE = "guia-anual";
+// Marks the sessions that pay for a technique review instead of an offer.
+const REVIEW_KIND = "technique_review";
 
-function toCompletedCheckout(session: Stripe.Checkout.Session): CompletedCheckout | null {
+function toPaymentEvent(session: Stripe.Checkout.Session): PaymentEvent | null {
   const userId = session.client_reference_id;
-  const offerId = session.metadata?.offer_id;
-  // Both come from the session this app created; without them it is not ours to grant.
-  if (!userId || !offerId || session.metadata?.user_id !== userId || session.metadata?.source !== CHECKOUT_SOURCE) return null;
-  return {
+  // The buyer comes from the session this app created; without it it is not ours to grant.
+  if (!userId || session.metadata?.user_id !== userId || session.metadata?.source !== CHECKOUT_SOURCE) return null;
+  const paid = {
     sessionId: session.id,
     userId,
-    offerId,
     amountCents: session.amount_total ?? -1,
     quotedCents: /^\d+$/.test(session.metadata?.price_cents ?? "") ? Number(session.metadata?.price_cents) : -1,
     currency: session.currency ?? "",
     paid: session.payment_status === "paid",
   };
+  if (session.metadata?.kind === REVIEW_KIND) return { type: "review_checkout_completed", checkout: paid };
+  const offerId = session.metadata?.offer_id;
+  if (!offerId) return null;
+  const checkout: CompletedCheckout = { ...paid, offerId };
+  return { type: "checkout_completed", checkout };
 }
 
 export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "webhookSecret">, client?: Stripe): PaymentGateway {
@@ -67,6 +72,22 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
       return { url: session.url };
     },
 
+    async createReviewCheckoutSession({ userId, priceMxn, successUrl, cancelUrl }) {
+      const cents = toCents(priceMxn);
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        // Cards only (odd/tasks/e15-technique-review.md S3).
+        allowed_payment_method_types: ["card"],
+        client_reference_id: userId,
+        metadata: { source: CHECKOUT_SOURCE, kind: REVIEW_KIND, user_id: userId, price_cents: String(cents) },
+        line_items: [{ quantity: 1, price_data: { currency: CHECKOUT_CURRENCY, unit_amount: cents, product_data: { name: REVIEW_PRODUCT_NAME } } }],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      if (!session.url) throw new Error("Stripe returned a Checkout Session without a URL");
+      return { url: session.url };
+    },
+
     parseWebhook(rawBody, signature) {
       if (!env.webhookSecret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
       if (!signature) return { status: "invalid_signature" };
@@ -79,12 +100,12 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
       }
 
       if (event.type !== "checkout.session.completed") return { status: "event", event: { type: "ignored" } };
-      const checkout = toCompletedCheckout(event.data.object);
-      if (!checkout) {
+      const parsed = toPaymentEvent(event.data.object);
+      if (!parsed) {
         console.error(`Stripe session ${event.data.object.id} has no buyer or offer metadata; nothing granted`);
         return { status: "event", event: { type: "ignored" } };
       }
-      return { status: "event", event: { type: "checkout_completed", checkout } };
+      return { status: "event", event: parsed };
     },
   };
 }

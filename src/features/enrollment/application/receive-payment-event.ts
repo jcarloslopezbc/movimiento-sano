@@ -1,5 +1,5 @@
 import { paidTheQuotedPrice } from "../domain/checkout";
-import { CheckoutRejectedError, type EnrollmentRepository, type PaymentGateway } from "./ports";
+import { CheckoutRejectedError, type EnrollmentRepository, type PaymentGateway, type ReviewPaymentRecorder } from "./ports";
 
 export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch" | "rejected";
 
@@ -7,12 +7,24 @@ export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not
 // amount is the price quoted when the session was created (R1-001). Storage failures throw so the caller answers 5xx and the
 // provider retries; replays are safe because the database is idempotent per session id.
 export async function receivePaymentEvent(
-  deps: { repository: EnrollmentRepository; gateway: PaymentGateway },
+  deps: { repository: EnrollmentRepository; gateway: PaymentGateway; reviews: ReviewPaymentRecorder },
   rawBody: string,
   signature: string | null,
 ): Promise<ReceiveOutcome> {
   const parsed = deps.gateway.parseWebhook(rawBody, signature);
   if (parsed.status === "invalid_signature") return "invalid_signature";
+  if (parsed.event.type === "review_checkout_completed") {
+    const review = parsed.event.checkout;
+    if (!review.paid) return "not_paid";
+    if (!paidTheQuotedPrice(review)) {
+      console.error(
+        `Stripe session ${review.sessionId} paid ${review.amountCents} ${review.currency} for a review, quoted ${review.quotedCents} mxn; nothing recorded, refund it`,
+      );
+      return "amount_mismatch";
+    }
+    await deps.reviews.recordReviewPayment({ sessionId: review.sessionId, userId: review.userId, amountCents: review.amountCents });
+    return "recorded";
+  }
   if (parsed.event.type !== "checkout_completed") return "ignored";
 
   const { checkout } = parsed.event;
