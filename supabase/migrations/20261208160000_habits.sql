@@ -69,9 +69,12 @@ create policy "habits: staff edit" on public.habits
 grant select, insert (user_id, habit_id, day), delete on public.habit_checks to authenticated;
 create policy "habit_checks: own rows, or staff reads all" on public.habit_checks
   for select to authenticated using (user_id = (select auth.uid()) or (select public.is_staff()));
+-- Only habits staff keep visible: a hidden habit takes no new checks.
 create policy "habit_checks: students check this week up to today" on public.habit_checks
   for insert to authenticated with check (
-    user_id = (select auth.uid()) and public.habit_day_open(day)
+    user_id = (select auth.uid())
+    and public.habit_day_open(day)
+    and exists (select 1 from public.habits h where h.id = habit_id and h.is_active)
   );
 create policy "habit_checks: students uncheck this week" on public.habit_checks
   for delete to authenticated using (

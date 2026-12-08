@@ -2,7 +2,7 @@
 -- habits; a student checks a habit on a day of the current week up to today, only for herself.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(18);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000e01', 'habit-a@test.local', '{}'),
@@ -53,6 +53,16 @@ select lives_ok(
   $$delete from public.habit_checks where habit_id = (select id from public.habits where position = 2)$$,
   'she unchecks a habit');
 select is((select count(*)::int from public.habit_checks), 1, 'she reads her own checks');
+select throws_ok(
+  $$update public.habit_checks set day = day - 14$$,
+  '42501', null, 'checks cannot be updated, so a day cannot be moved to an old week');
+reset role;
+insert into public.habits (id, title, position, is_active) values ('00000000-0000-0000-0000-000000000e99', 'Oculto', 99, false);
+set local role authenticated;
+select throws_ok(
+  $$insert into public.habit_checks (user_id, habit_id, day)
+    values ('00000000-0000-0000-0000-000000000e01', '00000000-0000-0000-0000-000000000e99', (select today from test_days))$$,
+  '42501', null, 'she cannot check a hidden habit');
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000e02", "role": "authenticated"}';
 select is((select count(*)::int from public.habit_checks), 0, 'another student does not read her checks');
@@ -71,6 +81,7 @@ select throws_ok(
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 select throws_ok($$select * from public.habits$$, '42501', null, 'anonymous visitors read no habits');
+select throws_ok($$select public.habit_day_open(current_date)$$, '42501', null, 'anonymous visitors cannot call habit_day_open');
 
 select * from finish();
 rollback;
