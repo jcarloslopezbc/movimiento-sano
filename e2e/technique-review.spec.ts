@@ -113,3 +113,74 @@ test("a student uploads the video of a paid review and it goes to the coach", as
     ),
   ).toBe("submitted|Sentadilla búlgara|Siento la rodilla derecha.|true|true");
 });
+
+function submittedReview(email: string, exercise: string, due: string) {
+  runSqlForEmail(
+    `select public.record_technique_review_payment('cs_e2e_' || gen_random_uuid(), (select id from auth.users where email = :'email'), 35000);
+     update public.technique_reviews
+        set video_provider_id = gen_random_uuid()::text, video_library_id = '88888', status = 'submitted',
+            exercise = '${exercise}', submitted_at = now() - interval '4 days', due_at = ${due}
+      where user_id = (select id from auth.users where email = :'email') and status = 'awaiting_upload';`,
+    email,
+  );
+}
+
+test("a late review shows as still in process, and the coach answers it from the inbox", async ({ browser }) => {
+  const studentEmail = uniqueEmail("revision-tarde");
+  const coachEmail = uniqueEmail("revision-coach-inbox");
+  await createUserWithPassword(studentEmail, PASSWORD);
+  await createUserWithPassword(coachEmail, PASSWORD);
+  runSqlForEmail(
+    `update public.profiles set role = 'coach' where user_id = (select id from auth.users where email = :'email');`,
+    coachEmail,
+  );
+  const exercise = `Hip thrust ${Date.now()}`;
+  submittedReview(studentEmail, exercise, "now() - interval '1 hour'");
+
+  const student = await browser.newPage();
+  await signInWithPassword(student, studentEmail, PASSWORD);
+  await expect(student).toHaveURL("/app");
+  await student.goto("/app/revisiones");
+  await expect(student.getByText("Sigue en proceso", { exact: true })).toBeVisible();
+  await expect(student.getByText("Tu revisión sigue en proceso. Tu coach te responderá en cuanto termine de revisarla.")).toBeVisible();
+
+  const coach = await browser.newPage();
+  await signInWithPassword(coach, coachEmail, PASSWORD);
+  await expect(coach).toHaveURL(/\/(app|admin)/);
+  await coach.goto("/admin/revisiones");
+  const form = coach.getByRole("form", { name: `Responder: ${exercise}` });
+  const item = coach.getByRole("listitem").filter({ has: form });
+  await expect(item.getByText("Vencida")).toBeVisible();
+  await expect(item.getByText(studentEmail)).toBeVisible();
+  await expect(item.locator("iframe")).toHaveAttribute("src", /player\.mediadelivery\.net\/embed\/88888\//);
+
+  await form.getByRole("button", { name: "Enviar respuesta" }).click();
+  await expect(form.getByText("Escribe la respuesta (hasta 4000 caracteres).")).toBeVisible();
+  const answer = `Empuja con los talones y aprieta al final (${exercise}).`;
+  await form.getByLabel("Tu respuesta").fill(answer);
+  await form.getByRole("button", { name: "Enviar respuesta" }).click();
+  // The answered review leaves the pending list (with its form) and shows under "Respondidas".
+  await expect(coach.getByRole("form", { name: `Responder: ${exercise}` })).toHaveCount(0);
+  await expect(coach.getByText(answer)).toBeVisible();
+  expect(
+    runSqlForEmail(
+      `select status from public.technique_reviews where user_id = (select id from auth.users where email = :'email');`,
+      studentEmail,
+    ),
+  ).toBe("answered");
+
+  await student.reload();
+  await expect(student.getByText("Respondida")).toBeVisible();
+  await expect(student.getByText(answer)).toBeVisible();
+});
+
+test("a review within its deadline tells the student when the answer is due", async ({ page }) => {
+  const email = uniqueEmail("revision-a-tiempo");
+  await createUserWithPassword(email, PASSWORD);
+  submittedReview(email, "Plancha", "'2099-01-08 16:00+00'");
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page).toHaveURL("/app");
+  await page.goto("/app/revisiones");
+  await expect(page.getByText("En revisión")).toBeVisible();
+  await expect(page.getByText(/Tu coach te responde a más tardar el jueves, 8 de enero, 10:00/)).toBeVisible();
+});

@@ -4,10 +4,15 @@ import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import type { ReviewSettings } from "../domain/review-settings";
 import type { StudentReview } from "../domain/review";
+import { readBunnyReviewEnv } from "../infrastructure/bunny-review-library";
+import { reviewEmbedUrl } from "../infrastructure/review-embed";
 import { createReviewSettingsReader } from "../infrastructure/supabase-review-settings";
 import { createStudentReviewReader } from "../infrastructure/supabase-student-reviews";
 
-export type StudentReviewsPage = { settings: ReviewSettings | null; reviews: StudentReview[] };
+// Her review with the signed player link of her video, when it still exists.
+export type StudentReviewItem = StudentReview & { videoUrl: string | null };
+
+export type StudentReviewsPage = { settings: ReviewSettings | null; reviews: StudentReviewItem[]; now: Date };
 
 // What /app/revisiones shows: the offer and her own reviews. Null for a visitor (the proxy sends
 // visitors to the login first).
@@ -20,7 +25,13 @@ export async function loadStudentReviews(): Promise<StudentReviewsPage | null> {
     createReviewSettingsReader(supabase).read(),
     createStudentReviewReader(supabase).listOwn(userId),
   ]);
-  return { settings, reviews };
+  const env = readBunnyReviewEnv();
+  const now = new Date();
+  return {
+    settings,
+    now,
+    reviews: reviews.map((review) => ({ ...review, videoUrl: env && review.video ? reviewEmbedUrl(env, review.video, now) : null })),
+  };
 }
 
 // Whether the home shows the link: the review is on sale or she already has reviews.

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { loadReviewInbox } from "@/features/technique-review/ui/review-inbox-data";
+import { ReviewInboxView } from "@/features/technique-review/ui/review-inbox-view";
 import { loadReviewSettingsPage } from "@/features/technique-review/ui/review-settings-data";
 import { ReviewSettingsForm } from "@/features/technique-review/ui/review-settings-form";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
@@ -12,10 +14,11 @@ export const metadata: Metadata = { title: "Revisiones de técnica" };
 // inside the loaders.
 async function Reviews() {
   await connection();
-  const settings = await loadReviewSettingsPage();
+  const [settings, inbox] = await Promise.all([loadReviewSettingsPage(), loadReviewInbox()]);
   return (
     <>
       <h1 className="text-3xl">Revisiones de técnica</h1>
+      <ReviewInboxView inbox={inbox} />
       <Card>
         <CardContent className="flex flex-col gap-4">
           <h2 className="text-xl">Precio</h2>

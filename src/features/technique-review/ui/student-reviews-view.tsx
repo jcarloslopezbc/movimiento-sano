@@ -5,14 +5,15 @@ import { formatPrice } from "@/features/enrollment/domain/storefront";
 import { Badge } from "@/shared/ui/primitives/badge";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
-import { formatReviewDate, reviewBadge } from "../domain/review";
+import { formatReviewDate, formatReviewDeadline, reviewBadge, reviewStage } from "../domain/review";
+import { ReviewPlayer } from "./review-player";
 import { ReviewBuyButton } from "./review-buy-button";
 import { ReviewUploadForm } from "./review-upload-form";
 import type { StudentReviewsPage } from "./student-reviews-data";
 
 // /app/revisiones (odd/tasks/e15-technique-review.md S1-S3): buy a review and follow her reviews.
 export function StudentReviewsView({ page, justPaid }: { page: StudentReviewsPage; justPaid: boolean }) {
-  const { settings, reviews } = page;
+  const { settings, reviews, now } = page;
   return (
     <>
       <h1 className="text-3xl">Revisión de técnica</h1>
@@ -45,7 +46,8 @@ export function StudentReviewsView({ page, justPaid }: { page: StudentReviewsPag
           ) : (
             <ul className="flex flex-col divide-y divide-border">
               {reviews.map((review) => {
-                const badge = reviewBadge(review);
+                const badge = reviewBadge(review, now);
+                const stage = reviewStage(review, now);
                 return (
                   <li key={review.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="flex items-start justify-between gap-3">
@@ -55,7 +57,20 @@ export function StudentReviewsView({ page, justPaid }: { page: StudentReviewsPag
                       </div>
                       <Badge variant={badge.tone}>{badge.label}</Badge>
                     </div>
-                    {review.status === "awaiting_upload" ? <ReviewUploadForm reviewId={review.id} /> : null}
+                    {stage === "awaiting_upload" ? <ReviewUploadForm reviewId={review.id} /> : null}
+                    {stage === "in_review" && review.dueAt ? (
+                      <p className="text-sm">Tu coach te responde a más tardar el {formatReviewDeadline(review.dueAt)}.</p>
+                    ) : null}
+                    {stage === "in_process" ? (
+                      <p className="text-sm">Tu revisión sigue en proceso. Tu coach te responderá en cuanto termine de revisarla.</p>
+                    ) : null}
+                    {review.videoUrl ? <ReviewPlayer url={review.videoUrl} title={`Tu video: ${review.exercise ?? "revisión"}`} /> : null}
+                    {stage === "answered" && review.answer ? (
+                      <div className="flex flex-col gap-1 rounded-xl bg-muted px-4 py-3">
+                        <p className="font-display font-bold">Respuesta de tu coach</p>
+                        <p className="whitespace-pre-line">{review.answer}</p>
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}

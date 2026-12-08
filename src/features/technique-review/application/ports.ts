@@ -45,3 +45,15 @@ export interface ReviewUploadRepository {
   // Moves a waiting review with a video to submitted; false when it was not waiting.
   submit(reviewId: string, submission: { exercise: string; note: string | null; submittedAt: Date; dueAt: Date }): Promise<boolean>;
 }
+
+// Staff answer one submitted review (RLS + answer_technique_review). Throws when storage fails.
+export interface ReviewAnswerRepository {
+  answer(reviewId: string, answer: string): Promise<"ok" | "not_submitted">;
+  // Who to tell the answer is ready; null when the account no longer exists.
+  recipient(reviewId: string): Promise<{ email: string; exercise: string } | null>;
+}
+
+// Tells the student her answer is ready (S8). Throws when the email could not be sent.
+export interface ReviewAnswerMailer {
+  sendAnswerReady(message: { to: string; reviewId: string; exercise: string }): Promise<void>;
+}
