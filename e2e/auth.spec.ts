@@ -16,6 +16,14 @@ const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
 test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run auth e2e tests");
 
+// The password form lives in a collapsed section of the account screen ("Seguridad y contraseña").
+async function openPasswordSection(page: Page) {
+  const section = page.locator("details").filter({ hasText: "Crear o cambiar contraseña" });
+  if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open))) {
+    await section.locator("summary").click();
+  }
+}
+
 type MailpitSummary = { ID: string };
 
 async function searchMail(email: string): Promise<MailpitSummary[]> {
@@ -307,9 +315,10 @@ test("a student creates a password and later signs in with it", async ({ page })
 
   await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Cuenta" }).click();
   await expect(page).toHaveURL("/app/cuenta");
+  await openPasswordSection(page);
   await page.getByLabel("Nueva contraseña").fill("mi clave segura 2026");
-  await page.getByLabel("Repite la contraseña").fill("mi clave segura 2026");
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByLabel("Confirmar contraseña").fill("mi clave segura 2026");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(page.locator("form").getByRole("status")).toHaveText(
     "Listo. Ya puedes entrar con tu correo y esta contraseña.",
   );
@@ -403,14 +412,16 @@ test("a short or mismatched new password is rejected", async ({ page }) => {
   const form = page.locator("form").filter({ has: page.getByLabel("Nueva contraseña") });
   // Bypass the browser's minlength check to exercise the server rule.
   await form.evaluate((el) => el.setAttribute("novalidate", ""));
+  await openPasswordSection(page);
   await page.getByLabel("Nueva contraseña").fill("corta");
-  await page.getByLabel("Repite la contraseña").fill("corta");
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByLabel("Confirmar contraseña").fill("corta");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(form.getByRole("alert")).toHaveText("Usa al menos 8 caracteres.");
 
+  await openPasswordSection(page);
   await page.getByLabel("Nueva contraseña").fill("mi clave segura 2026");
-  await page.getByLabel("Repite la contraseña").fill("otra clave segura 2026");
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByLabel("Confirmar contraseña").fill("otra clave segura 2026");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(form.getByRole("alert")).toHaveText("Las contraseñas no coinciden.");
 });
 
@@ -503,9 +514,10 @@ test("changing the password ends the session on other devices", async ({ browser
   const laptopRefreshToken = await renewableRefreshToken(laptop);
 
   await phone.goto("/app/cuenta");
+  await openPasswordSection(phone);
   await phone.getByLabel("Nueva contraseña").fill("clave nueva 2026");
-  await phone.getByLabel("Repite la contraseña").fill("clave nueva 2026");
-  await phone.getByRole("button", { name: "Guardar contraseña" }).click();
+  await phone.getByLabel("Confirmar contraseña").fill("clave nueva 2026");
+  await phone.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(phone.locator("form").getByRole("status")).toHaveText(
     "Listo. Ya puedes entrar con tu correo y esta contraseña.",
   );
@@ -606,9 +618,10 @@ test("after 24 hours, changing the password needs the code sent by email", async
   ageSessions(email);
 
   await page.goto("/app/cuenta");
+  await openPasswordSection(page);
   await page.getByLabel("Nueva contraseña").fill("clave nueva 2026");
-  await page.getByLabel("Repite la contraseña").fill("clave nueva 2026");
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByLabel("Confirmar contraseña").fill("clave nueva 2026");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(page.locator("form").getByRole("status")).toHaveText(
     "Por seguridad, te enviamos un código a tu correo. Escríbelo para guardar tu contraseña.",
   );
@@ -616,19 +629,19 @@ test("after 24 hours, changing the password needs the code sent by email", async
 
   // A wrong code is rejected and the typed passwords stay in the form.
   await page.getByLabel("Código de verificación").fill(firstCode === "000000" ? "111111" : "000000");
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(page.locator("form").getByRole("alert")).toHaveText(
     "El código no es correcto o ya venció. Revisa tu correo o pide otro.",
   );
   await expect(page.getByLabel("Nueva contraseña")).toHaveValue("clave nueva 2026");
 
   // A mismatch at this step keeps the code field.
-  await page.getByLabel("Repite la contraseña").fill("otra distinta 2026");
+  await page.getByLabel("Confirmar contraseña").fill("otra distinta 2026");
   await page.getByLabel("Código de verificación").fill(firstCode);
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(page.locator("form").getByRole("alert")).toHaveText("Las contraseñas no coinciden.");
   await expect(page.getByLabel("Código de verificación")).toBeVisible();
-  await page.getByLabel("Repite la contraseña").fill("clave nueva 2026");
+  await page.getByLabel("Confirmar contraseña").fill("clave nueva 2026");
 
   // Supabase spaces codes out (1 s locally, 60 s on hosted projects; the refusal is covered
   // by unit tests). Move the last send back so the new code is never refused here.
@@ -640,7 +653,7 @@ test("after 24 hours, changing the password needs the code sent by email", async
   await expect(page.locator("form").getByRole("status")).toHaveText("Te enviamos un código nuevo.");
   const secondCode = await readVerificationCode(email, 1);
   await page.getByLabel("Código de verificación").fill(secondCode);
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(page.locator("form").getByRole("status")).toHaveText(
     "Listo. Ya puedes entrar con tu correo y esta contraseña.",
   );
@@ -663,9 +676,10 @@ test("a session ended elsewhere asks to sign in again when saving a password", a
     `delete from auth.sessions where user_id = (select id from auth.users where email = :'email');`,
     email,
   );
+  await openPasswordSection(page);
   await page.getByLabel("Nueva contraseña").fill("clave nueva 2026");
-  await page.getByLabel("Repite la contraseña").fill("clave nueva 2026");
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByLabel("Confirmar contraseña").fill("clave nueva 2026");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(page.locator("form").getByRole("alert")).toHaveText(
     "Tu sesión terminó. Vuelve a entrar para cambiar tu contraseña.",
   );
@@ -676,9 +690,10 @@ test("a recent session changes the password without a code", async ({ page }) =>
   await createStudent(email);
   await signInWithCode(page, email);
   await page.goto("/app/cuenta");
+  await openPasswordSection(page);
   await page.getByLabel("Nueva contraseña").fill("clave nueva 2026");
-  await page.getByLabel("Repite la contraseña").fill("clave nueva 2026");
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByLabel("Confirmar contraseña").fill("clave nueva 2026");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(page.locator("form").getByRole("status")).toHaveText(
     "Listo. Ya puedes entrar con tu correo y esta contraseña.",
   );
@@ -690,9 +705,10 @@ test("changing the password emails the student a notice", async ({ page }) => {
   await createStudent(email);
   await signInWithCode(page, email);
   await page.goto("/app/cuenta");
+  await openPasswordSection(page);
   await page.getByLabel("Nueva contraseña").fill("mi clave segura 2026");
-  await page.getByLabel("Repite la contraseña").fill("mi clave segura 2026");
-  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await page.getByLabel("Confirmar contraseña").fill("mi clave segura 2026");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
   await expect(page.locator("form").getByRole("status")).toBeVisible();
 
   await expect

@@ -24,8 +24,8 @@ export function SignOutButton({ userId, signOut }: { userId: string; signOut: ()
       }}
       className="flex flex-col gap-2"
     >
-      <Button type="submit" variant="outline" size="lg" className="w-full">
-        Cerrar sesión
+      <Button type="submit" variant="secondary" size="lg" className="w-full">
+        Cerrar sesión en todos los dispositivos
       </Button>
       {message ? (
         <p role="alert" className="text-center text-sm text-destructive">

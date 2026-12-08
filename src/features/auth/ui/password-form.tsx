@@ -44,7 +44,7 @@ export function PasswordForm() {
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="confirmation">Repite la contraseña</Label>
+        <Label htmlFor="confirmation">Confirmar contraseña</Label>
         <Input
           id="confirmation"
           name="confirmation"
@@ -79,7 +79,7 @@ export function PasswordForm() {
         </p>
       )}
       <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Guardando…" : "Guardar contraseña"}
+        {pending ? "Guardando…" : "Actualizar contraseña"}
       </Button>
       {state.needsCode && (
         <Button
