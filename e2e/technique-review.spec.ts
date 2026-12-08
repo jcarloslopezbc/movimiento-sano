@@ -81,3 +81,35 @@ test("a student sees the review offer, and a paid review waits for her video", a
     resetSettings();
   }
 });
+
+test("a student uploads the video of a paid review and it goes to the coach", async ({ page }) => {
+  const email = uniqueEmail("revision-video");
+  await createUserWithPassword(email, PASSWORD);
+  runSqlForEmail(
+    `select public.record_technique_review_payment('cs_e2e_' || gen_random_uuid(), (select id from auth.users where email = :'email'), 35000);`,
+    email,
+  );
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page).toHaveURL("/app");
+  await page.goto("/app/revisiones");
+  await expect(page.getByText("Falta tu video")).toBeVisible();
+
+  const form = page.getByRole("form", { name: "Enviar video" });
+  await form.getByRole("button", { name: "Enviar video" }).click();
+  await expect(form.getByText("Escribe qué ejercicio es (hasta 200 caracteres).")).toBeVisible();
+
+  await form.getByLabel("¿Qué ejercicio es?").fill("Sentadilla búlgara");
+  await form.getByLabel("Nota para tu coach (opcional)").fill("Siento la rodilla derecha.");
+  await form.getByLabel("Video").setInputFiles({ name: "sentadilla.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(256 * 1024, 1) });
+  await form.getByRole("button", { name: "Enviar video" }).click();
+
+  await expect(page.getByText("En revisión")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("form", { name: "Enviar video" })).toHaveCount(0);
+  expect(
+    runSqlForEmail(
+      `select status || '|' || exercise || '|' || note || '|' || (video_provider_id is not null) || '|' || (due_at > submitted_at)
+         from public.technique_reviews where user_id = (select id from auth.users where email = :'email');`,
+      email,
+    ),
+  ).toBe("submitted|Sentadilla búlgara|Siento la rodilla derecha.|true|true");
+});
