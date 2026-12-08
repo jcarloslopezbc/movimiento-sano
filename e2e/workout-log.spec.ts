@@ -185,7 +185,7 @@ test("without network her sets and the finish wait on the phone and are sent onc
 
 // Signing out from the account screen, where the Today screen is not open, still sends the sets
 // left on the phone before wiping them.
-test("signing out from the account screen sends the sets left on the phone first", async ({ page }) => {
+test("signing out from the account screen sends the sets left on the phone first", async ({ page, context }) => {
   const email = uniqueEmail("salida");
   await createUserWithPassword(email, PASSWORD);
   enrollWithTwoDays(email);
@@ -205,6 +205,14 @@ test("signing out from the account screen sends the sets left on the phone first
   await page.goto("/app/cuenta");
   await page.unroute("**/app**", blockActions);
   expect(countSets(email)).toBe(0);
+
+  // Offline the sign-out is refused and the waiting set is kept.
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Necesitas conexión para cerrar sesión" })).toBeVisible();
+  await expect(page).toHaveURL("/app/cuenta");
+  await context.setOffline(false);
+
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL(/\/login/);
   expect(countSets(email)).toBe(1);
