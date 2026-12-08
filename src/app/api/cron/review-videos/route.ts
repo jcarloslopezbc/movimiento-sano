@@ -6,7 +6,7 @@ import { createExpiredVideoRepository } from "@/features/technique-review/infras
 import { handleReviewVideoRetention } from "@/features/technique-review/ui/review-videos-cron";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 
-// Called daily by a Coolify scheduled task (docs/operations/review-videos.md) with
+// Called daily by a Coolify scheduled task (docs/operations/technique-reviews.md) with
 // `Authorization: Bearer $CRON_SECRET`. Without CRON_SECRET it refuses everything.
 export async function GET(request: Request) {
   await connection();
