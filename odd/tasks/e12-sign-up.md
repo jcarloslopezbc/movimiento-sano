@@ -30,4 +30,4 @@ Route evidence: one unit of behavior, no parallel units; parent writes inline. H
 - L6 (2026-12-07, user): "si, implementa el límite por IP" (after the verifier advisory; options were per-IP limit, Turnstile, nothing).
 - L7 (2026-12-07): T3 written inline. IP = `clientIpFrom` (last X-Forwarded-For, verified in staging per spec §auth). RED observed: vitest (rate limiter module missing, use case rate_limited and allowance tests), e2e "limited to 5" on the build without the limit (6th sign-up passed). GREEN: vitest 923, tsc, eslint, e2e auth + smoke 42/42.
 - L8 (2026-12-07, user): "si, haz push y abre el PR". PR #74 (single PR, 3 commits, 565 changed lines incl. tests and docs; over the ~400 guide, chain split not asked before opening: offered to the user afterwards).
-
+- L9 (2026-12-07): CI green; #74 merged into `main` (1b5966e); publish run 47991401710 (GHCR, staging migrations, Coolify) success. User tested on staging: "ya lo probé, funciona el registro". Pending: Turnstile before production.
