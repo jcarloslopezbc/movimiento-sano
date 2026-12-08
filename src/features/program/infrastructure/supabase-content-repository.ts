@@ -599,6 +599,7 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     setDayVideo: (templateId, dayId, videoId) =>
       save("workout_days", { video_id: videoId }, { workout_template_id: templateId }, dayId),
     setExerciseVideo: (exerciseId, videoId) => save("exercises", { demo_video_id: videoId }, {}, exerciseId),
+    setProgramWelcomeVideo: (programId, videoId) => save("programs", { welcome_video_id: videoId }, {}, programId),
 
     async listLibraryItems() {
       const { data, error } = await supabase

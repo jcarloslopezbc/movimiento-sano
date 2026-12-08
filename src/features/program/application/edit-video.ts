@@ -9,7 +9,9 @@ import type { ContentRepository, VideoLibrary } from "./ports";
 export type VideoTarget =
   | { kind: "day"; templateId: string; dayId: string }
   | { kind: "exercise"; exerciseId: string }
-  | { kind: "library"; itemId: string };
+  | { kind: "library"; itemId: string }
+  // A program's welcome video (odd/tasks/e14-wix-parity.md S2).
+  | { kind: "program"; programId: string };
 // `library_items.video_id` is required: a library item's video can be changed, never removed.
 export type DetachTarget = Exclude<VideoTarget, { kind: "library" }>;
 
@@ -36,13 +38,14 @@ export async function searchVideos(library: VideoLibrary | null, rawQuery: unkno
 function link(repository: ContentRepository, target: VideoTarget, videoId: string) {
   if (target.kind === "day") return repository.setDayVideo(target.templateId, target.dayId, videoId);
   if (target.kind === "exercise") return repository.setExerciseVideo(target.exerciseId, videoId);
+  if (target.kind === "program") return repository.setProgramWelcomeVideo(target.programId, videoId);
   return repository.setLibraryItemVideo(target.itemId, videoId);
 }
 
 function unlink(repository: ContentRepository, target: DetachTarget) {
-  return target.kind === "day"
-    ? repository.setDayVideo(target.templateId, target.dayId, null)
-    : repository.setExerciseVideo(target.exerciseId, null);
+  if (target.kind === "day") return repository.setDayVideo(target.templateId, target.dayId, null);
+  if (target.kind === "program") return repository.setProgramWelcomeVideo(target.programId, null);
+  return repository.setExerciseVideo(target.exerciseId, null);
 }
 
 // The video is read again from Bunny by its guid (never trusted from the browser): it must exist

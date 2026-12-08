@@ -59,6 +59,8 @@ export interface ContentRepository {
   // Links (or with null unlinks) a video: a day only under its own routine.
   setDayVideo(templateId: string, dayId: string, videoId: string | null): Promise<WriteOutcome<string>>;
   setExerciseVideo(exerciseId: string, videoId: string | null): Promise<WriteOutcome<string>>;
+  // A program's welcome video (odd/tasks/e14-wix-parity.md S2); null removes it.
+  setProgramWelcomeVideo(programId: string, videoId: string | null): Promise<WriteOutcome<string>>;
 
   // Video library: every item with its video, by category and then position. A new item, or one
   // moved to another category, goes last in its category (storage decides the position).

@@ -4,6 +4,8 @@ import { Suspense } from "react";
 
 import { CheckInPrompt } from "@/features/check-ins/ui/check-in-prompt";
 import { loadHabitWeek } from "@/features/habits/ui/habit-data";
+import { loadWelcome } from "@/features/welcome/ui/welcome-data";
+import { WelcomeLink } from "@/features/welcome/ui/welcome-view";
 import { HabitWeekCard } from "@/features/habits/ui/habit-week";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { loadToday } from "@/features/workout-session/ui/today-data";
@@ -23,6 +25,14 @@ async function Today({ searchParams }: PageProps<"/app">) {
   return <TodayView today={await loadToday(dia, modo)} />;
 }
 
+// The program welcome, above the workout (odd/tasks/e14-wix-parity.md S2).
+async function Welcome() {
+  await connection();
+  await requireOnboarded();
+  const welcome = await loadWelcome();
+  return welcome ? <WelcomeLink programTitle={welcome.programTitle} /> : null;
+}
+
 // Weekly habits under the workout (odd/tasks/e14-wix-parity.md S4).
 async function Habits() {
   await connection();
@@ -34,6 +44,9 @@ async function Habits() {
 export default function AppHome(props: PageProps<"/app">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10">
+      <Suspense>
+        <Welcome />
+      </Suspense>
       <Suspense>
         <Today {...props} />
       </Suspense>

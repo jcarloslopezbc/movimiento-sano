@@ -59,6 +59,19 @@ export async function detachDayVideoAction(templateId: string, dayId: string): P
   return detach(repository, { kind: "day", templateId, dayId }, PROGRAMS_PATH);
 }
 
+// A program's welcome video (odd/tasks/e14-wix-parity.md S2).
+export async function attachProgramWelcomeVideoAction(programId: string, guid: string): Promise<FormState> {
+  const repository = await staffContentRepository();
+  if (!isUuid(programId)) return GONE;
+  return attach(repository, { kind: "program", programId }, guid, PROGRAMS_PATH);
+}
+
+export async function detachProgramWelcomeVideoAction(programId: string): Promise<FormState> {
+  const repository = await staffContentRepository();
+  if (!isUuid(programId)) return GONE;
+  return detach(repository, { kind: "program", programId }, PROGRAMS_PATH);
+}
+
 export async function attachExerciseVideoAction(exerciseId: string, guid: string): Promise<FormState> {
   const repository = await staffContentRepository();
   if (!isUuid(exerciseId)) return GONE;
