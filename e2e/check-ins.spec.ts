@@ -83,7 +83,7 @@ test("she completes the week, answers the check-in, sees the suggested video and
   await expect(page.getByText("Cuéntanos si tuviste dolor.")).toBeVisible();
 
   // Pain needs zones.
-  await page.getByText("8", { exact: true }).click();
+  await page.getByRole("group", { name: "¿Qué tan cansada terminaste la semana?" }).getByText("8", { exact: true }).click();
   await page.getByRole("group", { name: "¿Sentiste progreso esta semana?" }).getByText("Sí", { exact: true }).click();
   await page.getByRole("group", { name: "¿Tuviste dolor o molestias?" }).getByText("Sí", { exact: true }).click();
   await page.getByRole("button", { name: "Guardar check-in" }).click();
