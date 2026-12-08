@@ -6,7 +6,7 @@ const { createBunnyVideoLibrary, readBunnyEnv } = await import("./bunny-video-li
 
 const GUID = "eb1c4f77-0cda-46be-b47d-1118ad7c2ffe";
 const env = { apiKey: "secret-key", libraryId: "79941", apiUrl: "https://video.bunnycdn.com" };
-const bunnyVideo = { guid: GUID, title: "Pierna día 1", length: 330, status: 4 };
+const bunnyVideo = { guid: GUID, title: "Pierna día 1", length: 330, status: 4, thumbnailFileName: "thumbnail_a1.jpg" };
 
 function fakeFetch(status: number, body: unknown) {
   return vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
@@ -44,8 +44,8 @@ describe("search", () => {
     expect(result).toEqual({
       status: "ok",
       videos: [
-        { guid: GUID, title: "Pierna día 1", durationSeconds: 330, ready: true },
-        { guid: GUID, title: "Pierna día 1", durationSeconds: 0, ready: false },
+        { guid: GUID, title: "Pierna día 1", durationSeconds: 330, ready: true, thumbnailFileName: "thumbnail_a1.jpg" },
+        { guid: GUID, title: "Pierna día 1", durationSeconds: 0, ready: false, thumbnailFileName: "thumbnail_a1.jpg" },
       ],
       hasMore: true,
     });
@@ -73,9 +73,14 @@ describe("get", () => {
     const fetch = fakeFetch(200, bunnyVideo);
     expect(await createBunnyVideoLibrary(env, fetch).get(GUID)).toEqual({
       status: "ok",
-      video: { guid: GUID, title: "Pierna día 1", durationSeconds: 330, ready: true },
+      video: { guid: GUID, title: "Pierna día 1", durationSeconds: 330, ready: true, thumbnailFileName: "thumbnail_a1.jpg" },
     });
     expect(String(fetch.mock.calls[0]![0])).toBe(`https://video.bunnycdn.com/library/79941/videos/${GUID}`);
+  });
+
+  it("reads a missing thumbnail file name as none", async () => {
+    const fetch = fakeFetch(200, { ...bunnyVideo, thumbnailFileName: null });
+    expect(await createBunnyVideoLibrary(env, fetch).get(GUID)).toMatchObject({ status: "ok", video: { thumbnailFileName: null } });
   });
 
   it("reports a video Bunny does not have as not_found", async () => {

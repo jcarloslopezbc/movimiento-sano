@@ -27,7 +27,7 @@ describe("createLibraryItem", () => {
     const library = fakeLibrary();
     expect(await createLibraryItem(repository, library, fields, GUID)).toEqual({ status: "saved", id: "new-id" });
     expect(library.get).toHaveBeenCalledWith(GUID);
-    expect(repository.registerVideo).toHaveBeenCalledWith({ providerId: GUID, libraryId: "79941", title: ready.title, durationSeconds: 330 });
+    expect(repository.registerVideo).toHaveBeenCalledWith({ providerId: GUID, libraryId: "79941", title: ready.title, durationSeconds: 330, thumbnailFileName: "thumbnail_a1.jpg" });
     expect(repository.createLibraryItem).toHaveBeenCalledWith(input, "v1");
   });
 

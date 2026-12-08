@@ -51,7 +51,7 @@ export function fakeRepository(overrides: Partial<ContentRepository> = {}): Cont
 }
 
 export const GUID = "eb1c4f77-0cda-46be-b47d-1118ad7c2ffe";
-export const ready: LibraryVideo = { guid: GUID, title: "Pierna día 1", durationSeconds: 330, ready: true };
+export const ready: LibraryVideo = { guid: GUID, title: "Pierna día 1", durationSeconds: 330, ready: true, thumbnailFileName: "thumbnail_a1.jpg" };
 
 // Bunny library stand-in: finds `ready` unless overridden.
 export function fakeLibrary(overrides: Partial<VideoLibrary> = {}): VideoLibrary {

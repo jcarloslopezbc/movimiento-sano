@@ -288,19 +288,20 @@ describe("exercises", () => {
 });
 
 describe("videos", () => {
-  it("registers a Bunny video once per guid, refreshing its title and length", async () => {
+  it("registers a Bunny video once per guid, refreshing its title, length and thumbnail", async () => {
     const { client, calls } = fakeClient({ data: { id: "v1" } });
     const result = await createSupabaseContentRepository(client).registerVideo({
       providerId: "g1",
       libraryId: "79941",
       title: "Pierna",
       durationSeconds: 330,
+      thumbnailFileName: "thumbnail_a1.jpg",
     });
     expect(result).toEqual({ status: "ok", value: "v1" });
     expect(calls).toMatchObject({
       table: "videos",
       method: "upsert",
-      row: { provider: "bunny", provider_id: "g1", library_id: "79941", title: "Pierna", duration_seconds: 330 },
+      row: { provider: "bunny", provider_id: "g1", library_id: "79941", title: "Pierna", duration_seconds: 330, thumbnail_file_name: "thumbnail_a1.jpg" },
       options: { onConflict: "provider,provider_id" },
     });
   });

@@ -35,6 +35,7 @@ const videoSchema = z.object({
   title: z.string().nullish(),
   length: z.number().int().nonnegative().nullish(),
   status: z.number().int(),
+  thumbnailFileName: z.string().nullish(),
 });
 
 const pageSchema = z.object({
@@ -51,6 +52,7 @@ function toLibraryVideo(video: z.infer<typeof videoSchema>): LibraryVideo {
     title: video.title?.trim() || video.guid,
     durationSeconds: video.length ?? null,
     ready: video.status === FINISHED,
+    thumbnailFileName: video.thumbnailFileName?.trim() || null,
   };
 }
 

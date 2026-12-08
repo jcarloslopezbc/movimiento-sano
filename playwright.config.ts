@@ -54,6 +54,8 @@ export default defineConfig({
             RESEND_API_KEY: "",
             BUNNY_STREAM_API_KEY: "e2e-bunny-key",
             BUNNY_STREAM_LIBRARY_ID: "79941",
+            // Library covers point here; the library e2e answers these requests itself.
+            BUNNY_STREAM_CDN_HOSTNAME: "vz-e2e.b-cdn.net",
             // The assistant talks to the stand-in with a dummy key, never to OpenRouter.
             OPENROUTER_BASE_URL: `http://127.0.0.1:${OPENROUTER_MOCK_PORT}`,
             OPENROUTER_API_KEY: "e2e-openrouter-key",
