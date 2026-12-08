@@ -9,8 +9,12 @@ import type { EnrollmentClock } from "./today";
 export type Video = { provider: "bunny" | "youtube" | "loom"; providerId: string; libraryId: string | null; title: string };
 
 export type ActiveEnrollment = EnrollmentClock & { id: string; programId: string; programTitle: string };
-export type Profile = { environment: "gym" | "home"; level: "basic" | "intermediate" | "advanced" };
+export type Environment = "gym" | "home";
+export type Profile = { environment: Environment; level: "basic" | "intermediate" | "advanced" };
 export type Routine = { templateId: string; title: string; weekOffset: number };
+// A routine of the block for one environment (odd/tasks/e14-wix-parity.md S1): `home` is the
+// follow-along video (home or the gym's functional area), `gym` the machines version.
+export type RoutineVersion = Routine & { environment: Environment };
 export type DaySummary = { id: string; dayIndex: number; title: string; video: Video | null };
 export type TodayExercise = DayExercise & { demoVideo: Video | null };
 
@@ -40,6 +44,11 @@ export type Today =
       blockTitle: string;
       weekInBlock: number;
       routineTitle: string;
+      // The version shown and the versions that have this day, her onboarding environment first
+      // (odd/tasks/e14-wix-parity.md S1); one entry means there is nothing to switch to.
+      environment: Environment;
+      versions: Environment[];
+      // The days of the week across every version, by day index.
       days: DaySummary[];
       // The last day once every day of the routine week is completed.
       nextDayIndex: number;

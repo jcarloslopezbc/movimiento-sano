@@ -50,7 +50,7 @@ describe("readProgress", () => {
     const repo = repository();
     await readProgress(repo, { userId: "u-1", today: "2027-01-04" });
     expect(repo.activeEnrollment).toHaveBeenCalledWith("u-1", "2027-01-04");
-    expect(repo.routines).toHaveBeenCalledWith("p-1", { environment: "home", level: "basic" });
+    expect(repo.routines).toHaveBeenCalledWith("p-1", "basic");
     expect(repo.completedSessions).toHaveBeenCalledWith("e-1");
     expect(repo.weightedSets).toHaveBeenCalledWith("e-1");
   });
@@ -91,6 +91,17 @@ describe("readProgress", () => {
     expect(noProfile.routines).not.toHaveBeenCalled();
     const noRoutine = repository({ routines: vi.fn(async () => []) });
     expect(await readProgress(noRoutine, { userId: "u-1", today: "2027-01-04" })).toMatchObject({ status: "ready", adherence: { prescribed: 0, percent: null } });
+  });
+
+  it("prescribes the days of every version of the block once (odd/tasks/e14-wix-parity.md S1)", async () => {
+    const repo = repository({
+      routines: vi.fn(async () => [
+        { blockPosition: 1, weekOffset: 0, days: [{ weekFrom: 1, weekTo: 4, dayIndex: 1 }, { weekFrom: 1, weekTo: 4, dayIndex: 3 }] },
+        { blockPosition: 1, weekOffset: 0, days: [{ weekFrom: 1, weekTo: 4, dayIndex: 1 }, { weekFrom: 1, weekTo: 4, dayIndex: 2 }] },
+      ]),
+    });
+    const progress = await readProgress(repo, { userId: "u-1", today: "2027-01-04" });
+    expect(progress).toMatchObject({ blocks: expect.arrayContaining([expect.objectContaining({ position: 1, prescribed: 12 })]) });
   });
 
   it("counts the routine weeks with the block's week offset", async () => {

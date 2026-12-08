@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adherence, completedCount, prescribedDays, type CompletedSession, type RoutineDay } from "./adherence";
+import { adherence, completedCount, prescribedDays, prescribedDaysAcross, type CompletedSession, type RoutineDay } from "./adherence";
 
 const DAYS: RoutineDay[] = [
   { weekFrom: 1, weekTo: 4, dayIndex: 1 },
@@ -18,6 +18,18 @@ describe("prescribedDays", () => {
     { weekOffset: 8, week: 1, expected: 0 },
   ])("counts $expected days at routine week offset $weekOffset + $week", ({ weekOffset, week, expected }) => {
     expect(prescribedDays(DAYS, weekOffset, week)).toBe(expected);
+  });
+});
+
+// odd/tasks/e14-wix-parity.md S1: a block may use the video and the machines version; a day index
+// either version prescribes counts once, each version with its own week offset.
+describe("prescribedDaysAcross", () => {
+  it("counts each day index once across the versions of the block", () => {
+    const video = { weekOffset: 0, days: [{ weekFrom: 1, weekTo: 4, dayIndex: 1 }, { weekFrom: 1, weekTo: 4, dayIndex: 3 }] };
+    const machines = { weekOffset: 4, days: [{ weekFrom: 5, weekTo: 8, dayIndex: 1 }, { weekFrom: 5, weekTo: 8, dayIndex: 2 }] };
+    expect(prescribedDaysAcross([video, machines], 1)).toBe(3);
+    expect(prescribedDaysAcross([video], 1)).toBe(2);
+    expect(prescribedDaysAcross([], 1)).toBe(0);
   });
 });
 

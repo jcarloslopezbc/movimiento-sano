@@ -17,7 +17,7 @@ import { countPlannedSets, savedSetKeys, supersetRails } from "./session-layout"
 import { SessionProgressBar, SessionProgressProvider } from "./session-progress";
 import { FinishButton, SetRows } from "./set-logger";
 import { SyncNotice, SyncStatus } from "./sync-status";
-import type { TodayPage } from "./today-data";
+import { MODE_BY_ENVIRONMENT, type TodayPage } from "./today-data";
 
 // The Today screen (odd/tasks/e5-workout-session.md S1-S3), laid out after the Stitch design
 // "Entrenamiento de Hoy": sticky header with the session progress, the day video, one card per
@@ -111,7 +111,7 @@ function Workout({ today }: { today: Ready }) {
               return (
                 <Link
                   key={day.dayIndex}
-                  href={`/app?dia=${day.dayIndex}`}
+                  href={`/app?dia=${day.dayIndex}&modo=${MODE_BY_ENVIRONMENT[today.environment]}`}
                   aria-current={current ? "page" : undefined}
                   className={buttonVariants({ size: "touch", variant: current ? "default" : "outline", className: "rounded-full" })}
                 >
@@ -121,6 +121,8 @@ function Workout({ today }: { today: Ready }) {
               );
             })}
           </nav>
+
+          <VersionSwitch today={today} />
 
           {completed ? null : <SyncNotice />}
 
@@ -178,6 +180,31 @@ function Workout({ today }: { today: Ready }) {
       </RestTimerProvider>
     </SessionProgressProvider>
     </OfflineSyncProvider>
+  );
+}
+
+// odd/tasks/e14-wix-parity.md S1: the same day as the follow-along video (home or the gym's
+// functional area) or with machines; shown only when the day has both versions.
+const VERSION_LABELS: Record<Ready["environment"], string> = { home: "Casa o funcional", gym: "Gimnasio con máquinas" };
+
+function VersionSwitch({ today }: { today: Ready }) {
+  if (today.versions.length < 2) return null;
+  return (
+    <nav aria-label="Versión del entrenamiento" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+      {today.versions.map((environment) => {
+        const current = environment === today.environment;
+        return (
+          <Link
+            key={environment}
+            href={`/app?dia=${today.day.dayIndex}&modo=${MODE_BY_ENVIRONMENT[environment]}`}
+            aria-current={current ? "page" : undefined}
+            className={buttonVariants({ size: "touch", variant: current ? "default" : "ghost", className: "rounded-full" })}
+          >
+            {VERSION_LABELS[environment]}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 

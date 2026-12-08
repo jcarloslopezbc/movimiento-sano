@@ -15,8 +15,9 @@ export interface ProgressRepository {
   profile(userId: string): Promise<Profile | null>;
   // The blocks of the program she can read titles of.
   blocks(programId: string): Promise<{ position: number; title: string }[]>;
-  // The routine of her environment and level per block position; blocks without one are left out.
-  routines(programId: string, profile: Profile): Promise<BlockRoutine[]>;
+  // The routines of her level per block position, one per environment (video and machines,
+  // odd/tasks/e14-wix-parity.md S1); blocks without one are left out.
+  routines(programId: string, level: Profile["level"]): Promise<BlockRoutine[]>;
   // Sessions of the enrollment with `completed_at` (may repeat a block, week and day).
   completedSessions(enrollmentId: string): Promise<CompletedSession[]>;
   // Every set with weight logged in the enrollment, open sessions included.

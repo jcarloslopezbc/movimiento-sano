@@ -1,4 +1,4 @@
-import { adherence, completedCount, prescribedDays } from "../domain/adherence";
+import { adherence, completedCount, prescribedDaysAcross } from "../domain/adherence";
 import { blockMap, type BlockMapEntry } from "../domain/block-map";
 import { currentPosition } from "@/features/workout-session/domain/today";
 import { type ExerciseSeries, personalRecords, type PersonalRecord, weeklyTopWeights } from "../domain/records";
@@ -33,16 +33,13 @@ export async function readProgress(repository: ProgressRepository, request: { us
   const profile = await repository.profile(request.userId);
   const [blocks, routines, sessions, sets] = await Promise.all([
     repository.blocks(enrollment.programId),
-    profile ? repository.routines(enrollment.programId, profile) : Promise.resolve([] as BlockRoutine[]),
+    profile ? repository.routines(enrollment.programId, profile.level) : Promise.resolve([] as BlockRoutine[]),
     repository.completedSessions(enrollment.id),
     repository.weightedSets(enrollment.id),
   ]);
 
-  const routineOf = new Map(routines.map((routine) => [routine.blockPosition, routine]));
-  const prescribedInWeek = (blockPosition: number, week: number): number => {
-    const routine = routineOf.get(blockPosition);
-    return routine ? prescribedDays(routine.days, routine.weekOffset, week) : 0;
-  };
+  const prescribedInWeek = (blockPosition: number, week: number): number =>
+    prescribedDaysAcross(routines.filter((routine) => routine.blockPosition === blockPosition), week);
   const prescribedInBlock = (blockPosition: number): number => {
     let total = 0;
     for (let week = 1; week <= WEEKS_PER_BLOCK; week++) total += prescribedInWeek(blockPosition, week);

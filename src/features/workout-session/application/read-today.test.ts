@@ -33,7 +33,7 @@ function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutReposito
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
     block: vi.fn(async () => BLOCK),
     blockProgression: vi.fn(async () => RULE),
-    routineForBlock: vi.fn(async () => ({ templateId: "t-1", title: "Casa básico", weekOffset: 4 })),
+    routinesForBlock: vi.fn(async () => [{ environment: "home" as const, templateId: "t-1", title: "Casa básico", weekOffset: 4 }]),
     days: vi.fn(async () => DAYS),
     exercises: vi.fn(async () => []),
     completedDays: vi.fn(async () => []),
@@ -55,7 +55,7 @@ describe("readToday", () => {
     const today = await readToday(repo, { userId: "u-1", today: "2027-01-12" });
     expect(today).toMatchObject({ status: "ready", blockPosition: 2, weekInBlock: 3, routineTitle: "Casa básico", nextDayIndex: 1, day: DAYS[0] });
     expect(repo.block).toHaveBeenCalledWith("p-1", 2);
-    expect(repo.routineForBlock).toHaveBeenCalledWith("b-2", { environment: "home", level: "basic" });
+    expect(repo.routinesForBlock).toHaveBeenCalledWith("b-2", "basic");
     expect(repo.days).toHaveBeenCalledWith("t-1", 7);
     expect(repo.exercises).toHaveBeenCalledWith("d-1");
   });
@@ -101,9 +101,74 @@ describe("readToday", () => {
     expect(await readToday(repository(), { userId: "u-1", today: "2026-11-30" })).toEqual({ status: "not_started", programTitle: "Guía anual", startsOn: "2026-12-01" });
     expect(await readToday(repository({ profile: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual({ status: "no_onboarding" });
     const noRoutine = { status: "no_routine", programTitle: "Guía anual", blockPosition: 1, blockTitle: "Bloque 2" };
-    expect(await readToday(repository({ routineForBlock: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual(noRoutine);
+    expect(await readToday(repository({ routinesForBlock: vi.fn(async () => []) }), { userId: "u-1", today: "2026-12-01" })).toEqual(noRoutine);
     expect(await readToday(repository({ days: vi.fn(async () => []) }), { userId: "u-1", today: "2026-12-01" })).toEqual(noRoutine);
     expect(await readToday(repository({ block: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual({ ...noRoutine, blockTitle: null });
+  });
+
+  // odd/tasks/e14-wix-parity.md S1: the follow-along video (home or the gym's functional area) and the
+  // machines version of the same day; she switches between them on the day itself.
+  describe("home and gym versions of the day", () => {
+    const HOME = { environment: "home", templateId: "t-home", title: "Casa básico", weekOffset: 0 } as const;
+    const GYM = { environment: "gym", templateId: "t-gym", title: "Gimnasio básico", weekOffset: 4 } as const;
+    const HOME_DAYS: DaySummary[] = [
+      { id: "h-1", dayIndex: 1, title: "Tren inferior", video: null },
+      { id: "h-3", dayIndex: 3, title: "Core pilates", video: null },
+    ];
+    const GYM_DAYS: DaySummary[] = [
+      { id: "g-1", dayIndex: 1, title: "Glúteo con máquinas", video: null },
+      { id: "g-2", dayIndex: 2, title: "Tren superior", video: null },
+    ];
+    function twoVersions(overrides: Partial<WorkoutRepository> = {}) {
+      return repository({
+        routinesForBlock: vi.fn(async () => [GYM, HOME]),
+        days: vi.fn(async (templateId: string) => (templateId === "t-home" ? HOME_DAYS : GYM_DAYS)),
+        ...overrides,
+      });
+    }
+
+    it("opens the version of her onboarding environment first and lists both versions of the day", async () => {
+      const repo = twoVersions();
+      const today = await readToday(repo, { userId: "u-1", today: "2026-12-01" });
+      expect(today).toMatchObject({ status: "ready", environment: "home", versions: ["home", "gym"], routineTitle: "Casa básico", day: HOME_DAYS[0] });
+      expect(repo.days).toHaveBeenCalledWith("t-home", 1);
+      expect(repo.days).toHaveBeenCalledWith("t-gym", 5);
+      expect(repo.exercises).toHaveBeenCalledWith("h-1");
+    });
+
+    it("opens the version she switches to", async () => {
+      const repo = twoVersions();
+      const today = await readToday(repo, { userId: "u-1", today: "2026-12-01", environment: "gym" });
+      expect(today).toMatchObject({ environment: "gym", versions: ["home", "gym"], routineTitle: "Gimnasio básico", day: GYM_DAYS[0] });
+      expect(repo.exercises).toHaveBeenCalledWith("g-1");
+      expect(repo.openSession).toHaveBeenCalledWith({ enrollmentId: "e-1", dayId: "g-1", blockPosition: 1, week: 1 });
+    });
+
+    it("shows a day only one version has in that version, with no switch", async () => {
+      const gymOnly = await readToday(twoVersions(), { userId: "u-1", today: "2026-12-01", dayIndex: 2 });
+      expect(gymOnly).toMatchObject({ environment: "gym", versions: ["gym"], day: GYM_DAYS[1] });
+      const homeOnly = await readToday(twoVersions(), { userId: "u-1", today: "2026-12-01", dayIndex: 3, environment: "gym" });
+      expect(homeOnly).toMatchObject({ environment: "home", versions: ["home"], day: HOME_DAYS[1] });
+    });
+
+    it("lists the days of both versions and counts a day completed in either version", async () => {
+      const today = await readToday(twoVersions({ completedDays: vi.fn(async () => [1]) }), { userId: "u-1", today: "2026-12-01" });
+      if (today.status !== "ready") throw new Error("expected ready");
+      expect(today.days.map((day) => [day.dayIndex, day.title])).toEqual([
+        [1, "Tren inferior"],
+        [2, "Tren superior"],
+        [3, "Core pilates"],
+      ]);
+      expect(today).toMatchObject({ nextDayIndex: 2, environment: "gym", day: GYM_DAYS[1] });
+    });
+
+    it("keeps the single version as before when the block has one routine", async () => {
+      expect(await readToday(repository(), { userId: "u-1", today: "2026-12-01", environment: "gym" })).toMatchObject({
+        environment: "home",
+        versions: ["home"],
+        day: DAYS[0],
+      });
+    });
   });
 
   describe("progression suggestion", () => {

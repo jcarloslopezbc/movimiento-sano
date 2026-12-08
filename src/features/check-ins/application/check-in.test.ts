@@ -17,7 +17,7 @@ function repository(overrides: Partial<CheckInRepository> = {}): CheckInReposito
     activeEnrollment: vi.fn(async () => ENROLLMENT),
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
     block: vi.fn(async () => ({ id: "b-1", title: "Bloque 1" })),
-    routineForBlock: vi.fn(async () => ({ templateId: "t-1", title: "Casa", weekOffset: 0 })),
+    routinesForBlock: vi.fn(async () => [{ environment: "home" as const, templateId: "t-1", title: "Casa", weekOffset: 0 }]),
     days: vi.fn(async () => DAYS),
     completedDays: vi.fn(async () => [1]),
     existing: vi.fn(async () => null),
@@ -43,6 +43,20 @@ describe("readCheckIn", () => {
     expect(result).toMatchObject({ prompt: true });
   });
 
+  it("counts the week completed with the days of every version (odd/tasks/e14-wix-parity.md S1)", async () => {
+    const twoVersions = {
+      routinesForBlock: vi.fn(async () => [
+        { environment: "gym" as const, templateId: "t-gym", title: "Máquinas", weekOffset: 0 },
+        { environment: "home" as const, templateId: "t-home", title: "Casa", weekOffset: 0 },
+      ]),
+      days: vi.fn(async (templateId: string) => (templateId === "t-gym" ? [DAYS[0]!] : [DAYS[0]!, { id: "d-3", dayIndex: 3, title: "Pilates", video: null }])),
+    };
+    const pending = await readCheckIn(repository({ ...twoVersions, completedDays: vi.fn(async () => [1]) }), { userId: "u", today: "2026-12-03" });
+    expect(pending).toMatchObject({ status: "ready", prompt: false });
+    const done = await readCheckIn(repository({ ...twoVersions, completedDays: vi.fn(async () => [1, 3]) }), { userId: "u", today: "2026-12-03" });
+    expect(done).toMatchObject({ prompt: true });
+  });
+
   it("prompts on the week's last day without a check-in", async () => {
     const result = await readCheckIn(repository(), { userId: "u", today: "2026-12-07" });
     expect(result).toMatchObject({ prompt: true });
@@ -56,7 +70,7 @@ describe("readCheckIn", () => {
   it("closes the month at week 4 and still works without a published routine", async () => {
     const week4 = await readCheckIn(repository(), { userId: "u", today: "2026-12-23" });
     expect(week4).toMatchObject({ week: 4, scopes: ["week", "month"] });
-    const noRoutine = await readCheckIn(repository({ routineForBlock: vi.fn(async () => null) }), { userId: "u", today: "2026-12-03" });
+    const noRoutine = await readCheckIn(repository({ routinesForBlock: vi.fn(async () => []) }), { userId: "u", today: "2026-12-03" });
     expect(noRoutine).toMatchObject({ status: "ready", prompt: false });
   });
 });

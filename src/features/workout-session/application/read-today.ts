@@ -1,15 +1,17 @@
 import { suggestProgression } from "@/features/progression/domain/progression";
 
 import { currentPosition, nextDayIndex, routineWeek } from "../domain/today";
-import type { Today } from "../domain/workout";
+import type { DaySummary, Environment, RoutineVersion, Today } from "../domain/workout";
 import type { WorkoutRepository } from "./ports";
 
-// S1, S2: her routine (environment and level) for today's block and week, and the day she asked
-// for (`dayIndex`) or the next one to do (days with a completed session are skipped), plus what she
+// S1, S2: her routines (her level; one per environment) for today's block and week, and the day she asked
+// for (`dayIndex`) or the next one to do (days with a completed session are skipped). The day opens in
+// the version she switched to (`environment`), else her onboarding environment, else the only version
+// that has the day (odd/tasks/e14-wix-parity.md S1). Plus what she
 // logged in the day's open session and her latest values per exercise as prefill (S3), and the progression suggestion per exercise (E6 S1, S5).
 export async function readToday(
   repository: WorkoutRepository,
-  request: { userId: string; today: string; dayIndex?: number | null },
+  request: { userId: string; today: string; dayIndex?: number | null; environment?: Environment | null },
 ): Promise<Today> {
   const enrollment = await repository.activeEnrollment(request.userId, request.today);
   if (!enrollment) return { status: "no_enrollment" };
@@ -19,15 +21,25 @@ export async function readToday(
   if (!profile) return { status: "no_onboarding" };
 
   const block = await repository.block(enrollment.programId, position.blockPosition);
-  const routine = block ? await repository.routineForBlock(block.id, profile) : null;
+  const found = block ? await repository.routinesForBlock(block.id, profile.level) : [];
   const notReady = { status: "no_routine", programTitle: enrollment.programTitle, blockPosition: position.blockPosition, blockTitle: block?.title ?? null } as const;
-  if (!block || !routine) return notReady;
+  if (!block || found.length === 0) return notReady;
 
-  const days = await repository.days(routine.templateId, routineWeek(routine.weekOffset, position.weekInBlock));
+  // Her onboarding environment first: it opens by default and leads the switch.
+  const routines = [...found].sort((a, b) => Number(b.environment === profile.environment) - Number(a.environment === profile.environment));
+  const weeks: { routine: RoutineVersion; days: DaySummary[] }[] = await Promise.all(
+    routines.map(async (routine) => ({ routine, days: await repository.days(routine.templateId, routineWeek(routine.weekOffset, position.weekInBlock)) })),
+  );
+  const dayIndexes = [...new Set(weeks.flatMap((week) => week.days.map((day) => day.dayIndex)))].sort((a, b) => a - b);
   const completedDays = await repository.completedDays(enrollment.id, position.blockPosition, position.weekInBlock);
-  const next = nextDayIndex(days.map((day) => day.dayIndex), completedDays);
-  const day = days.find((candidate) => candidate.dayIndex === request.dayIndex) ?? days.find((candidate) => candidate.dayIndex === next);
-  if (next === null || !day) return notReady;
+  const next = nextDayIndex(dayIndexes, completedDays);
+  if (next === null) return notReady;
+  const dayIndex = request.dayIndex && dayIndexes.includes(request.dayIndex) ? request.dayIndex : next;
+  const having = weeks.filter((week) => week.days.some((day) => day.dayIndex === dayIndex));
+  const shown = having.find((week) => week.routine.environment === request.environment) ?? having[0]!;
+  const routine = shown.routine;
+  const day = shown.days.find((candidate) => candidate.dayIndex === dayIndex)!;
+  const days = dayIndexes.map((index) => (index === dayIndex ? day : weeks.flatMap((week) => week.days).find((candidate) => candidate.dayIndex === index)!));
 
   const session = await repository.openSession({ enrollmentId: enrollment.id, dayId: day.id, blockPosition: position.blockPosition, week: position.weekInBlock });
   const exercises = await repository.exercises(day.id);
@@ -47,6 +59,8 @@ export async function readToday(
     blockTitle: block.title,
     weekInBlock: position.weekInBlock,
     routineTitle: routine.title,
+    environment: routine.environment,
+    versions: having.map((week) => week.routine.environment),
     days,
     nextDayIndex: next,
     completedDays,

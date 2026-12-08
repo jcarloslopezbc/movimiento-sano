@@ -31,12 +31,13 @@ async function weekCompleted(repository: CheckInRepository, request: { userId: s
   const profile = await repository.profile(request.userId);
   if (!profile) return false;
   const block = await repository.block(programId, request.blockPosition);
-  const routine = block ? await repository.routineForBlock(block.id, profile) : null;
-  if (!routine) return false;
-  const days = await repository.days(routine.templateId, routineWeek(routine.weekOffset, request.weekInBlock));
-  if (days.length === 0) return false;
+  // Every version of the block (video and machines): a day done in either counts (odd/tasks/e14-wix-parity.md S1).
+  const routines = block ? await repository.routinesForBlock(block.id, profile.level) : [];
+  const weeks = await Promise.all(routines.map((routine) => repository.days(routine.templateId, routineWeek(routine.weekOffset, request.weekInBlock))));
+  const dayIndexes = new Set(weeks.flat().map((day) => day.dayIndex));
+  if (dayIndexes.size === 0) return false;
   const completed = await repository.completedDays(request.enrollmentId, request.blockPosition, request.weekInBlock);
-  return days.every((day) => completed.includes(day.dayIndex));
+  return [...dayIndexes].every((dayIndex) => completed.includes(dayIndex));
 }
 
 export async function readCheckIn(repository: CheckInRepository, request: { userId: string; today: string }): Promise<CheckInState> {
