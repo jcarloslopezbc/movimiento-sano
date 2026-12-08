@@ -217,6 +217,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 | `set_logs` | `session_id`, `day_exercise_id`, `set_index` (>= 1; unique per session and exercise), `weight_kg numeric(6,2)`, `reps int`, `duration_s int`, `rpe numeric(3,1)` (1-10), `client_id uuid unique`, `logged_at` (stamped by the database on every write) |
 | `check_ins` | `user_id`, `enrollment_id`, `scope` (`week`, `month`), `block_position`, `week`, `fatigue` (1–10), `progressed bool`, `pain bool`, `pain_zones text[]`, `notes` |
 | `alerts` | `user_id`, `kind` (`pain_reported`, `high_fatigue_streak`, `inactive`), `payload jsonb`, `status` (`open`, `acknowledged`, `resolved`), `resolved_by` |
+| `habits`, `habit_checks` | Weekly habits (`odd/tasks/e14-wix-parity.md` S4): `habits` (`title` 1-80, `position`, `is_active`; seeded with the five bitácora habits; staff add, rename and hide them at `/admin/habitos`, never delete); `habit_checks` (`user_id`, `habit_id`, `day`; primary key on the three). A student checks or unchecks only her own habits on Monday of the current week up to today (`habit_day_open(day)`, Mexico City); staff read every check |
 | `technique_reviews` (Phase 2) | `user_id`, `day_exercise_id`, `bunny_video_id`, `status`, `coach_feedback_md`, `coach_audio_path` |
 
 ### 4.4 Row Level Security
@@ -300,6 +301,7 @@ The engine suggests only; it never changes the prescription automatically.
 - Content CMS: CRUD for programs, blocks, weeks, templates, days, exercises, library items. Drag-and-drop ordering. Markdown editor for copy. Bunny video picker (list library via Bunny API, server-side key).
 - Students: table with filters (program, block, last session, open alerts); student detail with charts and logs.
 - Alerts inbox: acknowledge / resolve with a note.
+- Habits (`/admin/habitos`, E14 S4): the weekly habit list students check on the Today screen.
 - Session diary (`/admin/diario`, E14 S3): the latest 50 diaries students wrote after a session (how she felt, what to improve, session RPE).
 - Enrollments: manual grant, extend, revoke; payment history.
 - Broadcast: email to a segment (program, block, inactive).

@@ -5,7 +5,7 @@ import { ADMIN_NAV, isCurrent } from "./admin-nav-paths";
 describe("admin navigation", () => {
   it("links every existing admin section", () => {
     expect(ADMIN_NAV.map((item) => item.href)).toEqual(
-      expect.arrayContaining(["/admin", "/admin/biblioteca", "/admin/ejercicios", "/admin/inscripciones", "/admin/pagos", "/admin/programas", "/admin/alertas", "/admin/asistente", "/admin/soporte", "/admin/diario"]),
+      expect.arrayContaining(["/admin", "/admin/biblioteca", "/admin/ejercicios", "/admin/inscripciones", "/admin/pagos", "/admin/programas", "/admin/alertas", "/admin/asistente", "/admin/soporte", "/admin/diario", "/admin/habitos"]),
     );
   });
 
