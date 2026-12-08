@@ -19,7 +19,8 @@ import { type Args, bool, defineTool, error, failureMessage, id, int, list, num,
 // Drafts (S5): create and edit content through the admin use cases, so the validation is the one
 // the admin forms get. Nothing here publishes: new programs are created unpublished and edits keep
 // the stored publish state (publishing is a confirm tool, S6). Content of an already published
-// program is proposed and only written after "Confirmar" (S6b, `contentTool`).
+// program is proposed and only written after "Confirmar" (S6b, `contentTool`). Catalog exercises
+// and library items are live for students, so their edits are always proposed (`liveTool`).
 
 const PROGRAM: Props = {
   slug: str("URL slug: lowercase letters, digits and hyphens"),
@@ -107,6 +108,8 @@ const LABELS: Record<string, string> = {
   alternativeExerciseId: "el ejercicio alternativo", setsScheme: "las series", restSeconds: "el descanso (s)", restSecondsMax: "el descanso máximo (s)",
   tempo: "el tempo", intensityType: "la escala de intensidad", intensityValue: "la intensidad", intensityValueMax: "la intensidad máxima",
   goalTag: "la meta", supersetGroup: "el grupo de superserie", requiresReview: "la revisión de la coach", notesMd: "las notas",
+  name: "el nombre", cuesMd: "las indicaciones técnicas", muscleGroups: "los grupos musculares", equipment: "el equipo",
+  category: "la categoría", bodyZones: "las zonas del cuerpo", conditions: "las condiciones", whenToUseMd: "cuándo usarlo",
 };
 
 // "cambiar el título a «X»; el descanso (s) a «60»": the fields the model sent, for the proposal card.
@@ -187,6 +190,32 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
         const trial = await spec.write(dryRun(content), args);
         if (trial.status !== "ok") return trial;
         const summary = `Editar el programa publicado «${located.program.title}»: ${await spec.describe(args, located, content)}`;
+        return { status: "needs_confirmation", proposal: { summary, input: args.raw } };
+      },
+      execute: async (args) => {
+        const invalid = checked(args);
+        return invalid ? error(invalid) : spec.write(content, args);
+      },
+    });
+  }
+
+  // An edit to content students see right away: `run` validates with a dry run and proposes,
+  // `execute` writes. `write` reads the stored record itself, so a confirm applies to fresh data.
+  function liveTool(spec: Omit<ContentSpec, "locate" | "describe"> & { describe(args: Args): Promise<string | null> }): AssistantTool {
+    const checked = (args: Args) => requireIds(args, spec.ids);
+    return defineTool({
+      name: spec.name,
+      description: spec.description,
+      kind: "draft",
+      properties: spec.properties,
+      required: spec.required,
+      run: async (args) => {
+        const invalid = checked(args);
+        if (invalid) return error(invalid);
+        const summary = await spec.describe(args);
+        if (summary === null) return NOT_FOUND;
+        const trial = await spec.write(dryRun(content), args);
+        if (trial.status !== "ok") return trial;
         return { status: "needs_confirmation", proposal: { summary, input: args.raw } };
       },
       execute: async (args) => {
@@ -364,20 +393,22 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
       required: ["name"],
       run: async (args) => savedOutcome(await saveExercise(content, pick(args, keys(EXERCISE))), () => `Ejercicio «${text(args.raw.name)}» creado`),
     }),
-    defineTool({
+    liveTool({
       name: "edit_exercise",
-      description: "Edits the given fields of a catalog exercise.",
-      kind: "draft",
+      description: "Edits the given fields of a catalog exercise. Students see the catalog live, so it proposes the change and waits for the coach's confirmation.",
       properties: { exerciseId: id("Catalog exercise id"), ...without(EXERCISE) },
       required: ["exerciseId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["exerciseId"]);
-        if (invalid) return error(invalid);
-        const current = await content.getExercise(args.raw.exerciseId as string);
+      ids: ["exerciseId"],
+      write: async (repo, args) => {
+        const current = await repo.getExercise(args.raw.exerciseId as string);
         if (!current) return NOT_FOUND;
         const stored = { name: current.name, cuesMd: text(current.cuesMd), muscleGroups: current.muscleGroups.join(", "), equipment: current.equipment.join(", ") };
         const raw = merge(stored, args, keys(EXERCISE));
-        return savedOutcome(await saveExercise(content, raw, current.id), () => `Ejercicio «${text(raw.name)}» actualizado`);
+        return savedOutcome(await saveExercise(repo, raw, current.id), () => `Ejercicio «${text(raw.name)}» actualizado`);
+      },
+      describe: async (args) => {
+        const current = await content.getExercise(args.raw.exerciseId as string);
+        return current && `Editar el ejercicio «${current.name}» del catálogo: ${changes(args, keys(EXERCISE))}`;
       },
     }),
     defineTool({
@@ -389,16 +420,14 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
       run: async (args) =>
         savedOutcome(await createLibraryItem(content, library, pick(args, keys(LIBRARY)), args.raw.videoGuid), () => "Elemento agregado a la biblioteca"),
     }),
-    defineTool({
+    liveTool({
       name: "edit_library_item",
-      description: "Edits the given fields of a library item (the video does not change).",
-      kind: "draft",
+      description: "Edits the given fields of a library item (the video does not change). Students see the library live, so it proposes the change and waits for the coach's confirmation.",
       properties: { itemId: id("Library item id"), ...without(LIBRARY) },
       required: ["itemId"],
-      run: async (args) => {
-        const invalid = requireIds(args, ["itemId"]);
-        if (invalid) return error(invalid);
-        const current = await content.getLibraryItem(args.raw.itemId as string);
+      ids: ["itemId"],
+      write: async (repo, args) => {
+        const current = await repo.getLibraryItem(args.raw.itemId as string);
         if (!current) return NOT_FOUND;
         const stored = {
           category: current.category,
@@ -407,7 +436,11 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
           conditions: current.conditions.join(", "),
           whenToUseMd: text(current.whenToUseMd),
         };
-        return savedOutcome(await updateLibraryItem(content, merge(stored, args, keys(LIBRARY)), current.id), () => "Elemento de la biblioteca actualizado");
+        return savedOutcome(await updateLibraryItem(repo, merge(stored, args, keys(LIBRARY)), current.id), () => "Elemento de la biblioteca actualizado");
+      },
+      describe: async (args) => {
+        const current = await content.getLibraryItem(args.raw.itemId as string);
+        return current && `Editar «${current.video.title}» de la biblioteca: ${changes(args, keys(LIBRARY))}`;
       },
     }),
   ];

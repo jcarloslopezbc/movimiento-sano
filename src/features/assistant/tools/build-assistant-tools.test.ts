@@ -249,7 +249,7 @@ describe("published program content (S6b)", () => {
     expect(content.saveProgram).toHaveBeenCalledWith(expect.objectContaining({ title: "Nuevo título", isPublished: true }), PROGRAM_ID);
   });
 
-  it("catalog exercise and create_program stay direct whatever is published", async () => {
+  it("catalog exercise creation and create_program stay direct whatever is published", async () => {
     const { content, tool } = withProgram(true);
     expect((await tool("create_exercise").run({ name: "Peso muerto" }, context)).status).toBe("ok");
     expect(content.saveExercise).toHaveBeenCalledTimes(1);
@@ -354,5 +354,65 @@ describe("read tools", () => {
   it("reports storage failures as an error outcome instead of throwing", async () => {
     const { tool } = setup({ listPrograms: vi.fn(async () => Promise.reject(new Error("boom"))) });
     expect((await tool("list_programs").run({}, context)).status).toBe("error");
+  });
+});
+
+// Catalog exercises and library items are live for students: edits are always proposed first.
+describe("catalog and library edits", () => {
+  const EXERCISE_ID = "55555555-5555-4555-8555-555555555555";
+  const ITEM_ID = "66666666-6666-4666-8666-666666666666";
+  const exercise = { id: EXERCISE_ID, name: "Sentadilla", cuesMd: null, muscleGroups: ["piernas"], equipment: [] };
+  const item = {
+    id: ITEM_ID,
+    category: "mobility",
+    level: null,
+    bodyZones: ["cadera"],
+    conditions: [],
+    whenToUseMd: null,
+    position: 1,
+    video: { id: "v1", title: "Movilidad de cadera", durationSeconds: 90 },
+  };
+  const stored = () => setup({ getExercise: vi.fn(async () => exercise as never), getLibraryItem: vi.fn(async () => item as never) });
+
+  it("edit_exercise proposes the change and only execute writes", async () => {
+    const { content, tool } = stored();
+    const outcome = await tool("edit_exercise").run({ exerciseId: EXERCISE_ID, name: "Sentadilla goblet" }, context);
+    expect(outcome).toMatchObject({
+      status: "needs_confirmation",
+      proposal: { summary: expect.stringMatching(/^Editar el ejercicio «Sentadilla» del catálogo: cambiar el nombre a «Sentadilla goblet»/) },
+    });
+    expect(content.saveExercise).not.toHaveBeenCalled();
+    const proposal = outcome.status === "needs_confirmation" ? outcome.proposal : null;
+    const done = await tool("edit_exercise").execute?.(proposal?.input, context);
+    expect(done?.status).toBe("ok");
+    expect(content.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Sentadilla goblet", muscleGroups: ["piernas"] }), EXERCISE_ID);
+  });
+
+  it("edit_library_item proposes the change and only execute writes", async () => {
+    const { content, tool } = stored();
+    const outcome = await tool("edit_library_item").run({ itemId: ITEM_ID, whenToUseMd: "Antes de pierna" }, context);
+    expect(outcome).toMatchObject({
+      status: "needs_confirmation",
+      proposal: { summary: expect.stringMatching(/^Editar «Movilidad de cadera» de la biblioteca: cambiar cuándo usarlo a «Antes de pierna»/) },
+    });
+    expect(content.updateLibraryItem).not.toHaveBeenCalled();
+    const proposal = outcome.status === "needs_confirmation" ? outcome.proposal : null;
+    const done = await tool("edit_library_item").execute?.(proposal?.input, context);
+    expect(done?.status).toBe("ok");
+    expect(content.updateLibraryItem).toHaveBeenCalledTimes(1);
+  });
+
+  it("validates before proposing, without writing", async () => {
+    const { content, tool } = stored();
+    expect((await tool("edit_exercise").run({ exerciseId: EXERCISE_ID, name: "" }, context)).status).toBe("error");
+    expect((await tool("edit_library_item").run({ itemId: ITEM_ID, category: "nope" }, context)).status).toBe("error");
+    expect(content.saveExercise).not.toHaveBeenCalled();
+    expect(content.updateLibraryItem).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing exercise or item without proposing", async () => {
+    const { tool } = setup();
+    expect(await tool("edit_exercise").run({ exerciseId: EXERCISE_ID, name: "X" }, context)).toMatchObject({ status: "error", message: expect.stringMatching(/not found/i) });
+    expect(await tool("edit_library_item").execute?.({ itemId: ITEM_ID, level: "basic" }, context)).toMatchObject({ status: "error", message: expect.stringMatching(/not found/i) });
   });
 });
