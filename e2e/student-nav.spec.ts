@@ -15,6 +15,18 @@ function answerOnboarding(email: string) {
   );
 }
 
+// The onboarding is due once she has an enrollment.
+function enroll(email: string) {
+  const slug = uniqueEmail("nav").split("@")[0]!.toLowerCase();
+  runSqlForEmail(
+    `insert into public.programs (slug, title, kind, duration_weeks, is_published) values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true);
+     insert into public.enrollments (user_id, program_id, status, starts_on, source)
+     select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual'
+       from auth.users u, public.programs p where u.email = :'email' and p.slug = '${slug}';`,
+    email,
+  );
+}
+
 test("the bottom tabs reach every student screen and mark the current one", async ({ page }) => {
   const email = uniqueEmail("navegacion");
   await createUserWithPassword(email, PASSWORD);
@@ -51,6 +63,7 @@ test("the bottom tabs reach every student screen and mark the current one", asyn
 test("the bottom tabs are hidden during onboarding and the purchase", async ({ page }) => {
   const email = uniqueEmail("navoculta");
   await createUserWithPassword(email, PASSWORD);
+  enroll(email);
   await signInWithPassword(page, email, PASSWORD);
   await expect(page).toHaveURL(/\/app\/onboarding/);
   await expect(page.getByRole("navigation", { name: "Navegación principal" })).toHaveCount(0);

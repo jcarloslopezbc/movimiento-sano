@@ -35,6 +35,7 @@ test("a student requests a bank transfer and sees the CLABE and her reference", 
 
   // Without an enrollment the Today screen also links to the purchase; use the account screen.
   await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Cuenta" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Mi cuenta" })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Comprar un programa" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Elige tu programa" })).toBeVisible();
   const offer = page.getByRole("listitem").filter({ hasText: `Dos meses ${slug}` });
