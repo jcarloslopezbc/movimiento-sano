@@ -31,13 +31,17 @@ describe("guardRoute", () => {
     expect(guardRoute({ pathname: "/login", search: "", signedIn: true })).toBe("/app");
   });
 
+  it("sends a signed-in student from sign-up to the app", () => {
+    expect(guardRoute({ pathname: "/registro", search: "", signedIn: true })).toBe("/app");
+  });
+
   it("honors a safe next path when a signed-in student opens login", () => {
     expect(
       guardRoute({ pathname: "/login", search: "?next=%2Fapp%2Fcuenta", signedIn: true }),
     ).toBe("/app/cuenta");
   });
 
-  it.each(["/", "/login", "/~offline", "/application", "/apps"])(
+  it.each(["/", "/login", "/registro", "/~offline", "/application", "/apps"])(
     "leaves public page %s alone for signed-out visitors",
     (path) => {
       expect(guardRoute({ pathname: path, search: "", signedIn: false })).toBeNull();

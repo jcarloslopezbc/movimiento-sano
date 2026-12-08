@@ -771,3 +771,97 @@ test("a student signs in with her password while it is shown", async ({ page }) 
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page).toHaveURL(/\/app/);
 });
+
+// Self sign-up (odd/tasks/e12-sign-up.md S1-S3): name and email, then the usual emailed code.
+async function signUp(page: Page, name: string, email: string) {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Crear cuenta" }).click();
+  await expect(page).toHaveURL("/registro");
+  await expect(page.getByRole("heading", { level: 1, name: "Crea tu cuenta" })).toBeVisible();
+  await page.getByLabel("Tu nombre").fill(name);
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
+}
+
+function displayName(email: string): string {
+  return runSqlForEmail(
+    `select coalesce(p.display_name, '<null>') from public.profiles p join auth.users u on u.id = p.user_id where u.email = :'email';`,
+    email,
+  ).trim();
+}
+
+test("a visitor creates her account from the home page and lands in the app with the emailed code", async ({ page }) => {
+  const email = uniqueEmail("registro");
+  await signUp(page, "  Ana López ", email);
+
+  const { code } = await readLoginEmail(email);
+  await page.getByLabel("Código de 6 dígitos").fill(code);
+  await page.getByRole("button", { name: "Entrar" }).click();
+
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Aún no tienes un programa" })).toBeVisible();
+  expect(displayName(email)).toBe("Ana López");
+
+  // Signed in, the sign-up page sends her back to the app.
+  await page.goto("/registro");
+  await expect(page).toHaveURL("/app");
+});
+
+test("signing up with an email that already has an account looks the same and only sends a login code", async ({ page }) => {
+  const email = uniqueEmail("registro-existe");
+  await createStudent(email);
+  runSqlForEmail(`update public.profiles set display_name = 'Nombre original' where user_id = (select id from auth.users where email = :'email');`, email);
+
+  await signUp(page, "Otra persona", email);
+  const { code } = await readLoginEmail(email);
+  await page.getByLabel("Código de 6 dígitos").fill(code);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL("/app");
+  expect(displayName(email)).toBe("Nombre original");
+});
+
+test("sign-up asks for a name and a valid email, and creates nothing until both are right", async ({ page }) => {
+  const email = uniqueEmail("registro-invalido");
+  await page.goto("/registro");
+  await page.getByLabel("Tu nombre").fill("   ");
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Escribe tu nombre" })).toHaveText("Escribe tu nombre (máximo 80 caracteres).");
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue(email);
+  expect(runSqlForEmail(`select count(*) from auth.users where email = :'email';`, email).trim()).toBe("0");
+
+  // The privacy notice is linked, and the login page leads here.
+  await expect(page.getByRole("link", { name: "aviso de privacidad" })).toHaveAttribute("href", "/aviso-de-privacidad");
+  await page.getByRole("link", { name: "Ya tengo cuenta" }).click();
+  await expect(page).toHaveURL("/login");
+  await page.getByRole("link", { name: "Crear cuenta" }).click();
+  await expect(page).toHaveURL("/registro");
+});
+
+test("sign-up from one address is limited to 5 per hour, other addresses are not affected", async ({ page }) => {
+  // Traefik appends the visitor's address to X-Forwarded-For; the app reads the last entry.
+  const address = () => `198.18.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;
+  const submit = async (email: string) => {
+    await page.goto("/registro");
+    await page.getByLabel("Tu nombre").fill("Prueba límite");
+    await page.getByLabel("Correo electrónico").fill(email);
+    await page.getByRole("button", { name: "Crear cuenta" }).click();
+  };
+
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": address() });
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await submit(uniqueEmail(`limite-${attempt}`));
+    await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
+  }
+  const sixth = uniqueEmail("limite-6");
+  await submit(sixth);
+  await expect(page.getByRole("alert").filter({ hasText: "varios intentos" })).toHaveText(
+    "Hiciste varios intentos seguidos. Espera una hora y vuelve a intentarlo.",
+  );
+  expect(runSqlForEmail(`select count(*) from auth.users where email = :'email';`, sixth).trim()).toBe("0");
+
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": address() });
+  await submit(uniqueEmail("limite-otra"));
+  await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
+});

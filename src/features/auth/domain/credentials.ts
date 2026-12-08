@@ -10,6 +10,16 @@ export function parseEmail(raw: string): Parsed<string> {
   return EMAIL_PATTERN.test(value) ? { ok: true, value } : { ok: false };
 }
 
+// Her name on sign-up, stored as the profile's display name: blanks at both ends (Unicode spaces
+// included, like normalize_display_name() in the database) are dropped; 1 to 80 characters.
+export const DISPLAY_NAME_MAX_LENGTH = 80;
+
+export function parseDisplayName(raw: string): Parsed<string> {
+  const value = raw.replace(/^[\s\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\s\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$/g, "");
+  const length = [...value].length;
+  return length >= 1 && length <= DISPLAY_NAME_MAX_LENGTH ? { ok: true, value } : { ok: false };
+}
+
 // Matches `otp_length = 6` in supabase/config.toml.
 export const LOGIN_CODE_LENGTH = 6;
 const CODE_PATTERN = new RegExp(`^\\d{${LOGIN_CODE_LENGTH}}$`);

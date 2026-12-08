@@ -1,6 +1,7 @@
 import { safeNextPath } from "./credentials";
 
 export const LOGIN_PATH = "/login";
+export const SIGN_UP_PATH = "/registro";
 // Areas that need a session. The admin area also needs a staff role, checked by its pages
 // (src/features/profiles/ui/require-staff.ts), since the role lives in the database.
 const PROTECTED_PREFIXES = ["/app", "/admin"];
@@ -24,7 +25,7 @@ export function guardRoute({
   if (!signedIn && isProtected(pathname)) {
     return `${LOGIN_PATH}?next=${encodeURIComponent(pathname + search)}`;
   }
-  if (signedIn && pathname === LOGIN_PATH) {
+  if (signedIn && (pathname === LOGIN_PATH || pathname === SIGN_UP_PATH)) {
     return safeNextPath(new URLSearchParams(search).get("next"));
   }
   return null;
