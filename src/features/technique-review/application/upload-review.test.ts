@@ -18,6 +18,7 @@ function fakes(review: OwnReview | null = WAITING, overrides: Partial<ReviewUplo
     createVideo: vi.fn(async () => ({ videoId: "v1", libraryId: "888" })),
     uploadPermission: vi.fn(() => PERMISSION),
     videoState: vi.fn(async () => "uploaded" as const),
+    deleteVideo: vi.fn(async () => "deleted" as const),
     ...overrides,
   };
   return { repository, videos };

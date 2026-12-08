@@ -32,6 +32,8 @@ export interface ReviewVideoStore {
   createVideo(title: string): Promise<{ videoId: string; libraryId: string }>;
   uploadPermission(videoId: string, now: Date): UploadPermission;
   videoState(videoId: string): Promise<ReviewVideoState>;
+  // "missing" when the library no longer has it.
+  deleteVideo(videoId: string): Promise<"deleted" | "missing">;
 }
 
 export type OwnReview = { id: string; status: "awaiting_upload" | "submitted" | "answered"; videoId: string | null };
@@ -56,4 +58,10 @@ export interface ReviewAnswerRepository {
 // Tells the student her answer is ready (S8). Throws when the email could not be sent.
 export interface ReviewAnswerMailer {
   sendAnswerReady(message: { to: string; reviewId: string; exercise: string }): Promise<void>;
+}
+
+// Review videos past their retention (S7), read and marked through service-only functions.
+export interface ExpiredVideoRepository {
+  expired(): Promise<Array<{ reviewId: string; videoId: string }>>;
+  markDeleted(reviewId: string): Promise<void>;
 }

@@ -82,5 +82,17 @@ export function createBunnyReviewLibrary(env: BunnyReviewEnv, fetchImpl: Fetch =
       if (!parsed.success) throw new Error("Bunny answered the video read with an unexpected body");
       return stateOf(parsed.data.status);
     },
+
+    async deleteVideo(videoId) {
+      const response = await fetchImpl(`${base}/${encodeURIComponent(videoId)}`, {
+        method: "DELETE",
+        headers,
+        cache: "no-store",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (response.status === 404) return "missing";
+      if (!response.ok) throw new Error(`Bunny could not delete the review video (${response.status})`);
+      return "deleted";
+    },
   };
 }

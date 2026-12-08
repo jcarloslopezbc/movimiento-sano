@@ -218,7 +218,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 | `check_ins` | `user_id`, `enrollment_id`, `scope` (`week`, `month`), `block_position`, `week`, `fatigue` (1–10), `progressed bool`, `pain bool`, `pain_zones text[]`, `notes` |
 | `alerts` | `user_id`, `kind` (`pain_reported`, `high_fatigue_streak`, `inactive`), `payload jsonb`, `status` (`open`, `acknowledged`, `resolved`), `resolved_by` |
 | `habits`, `habit_checks` | Weekly habits (`odd/tasks/e14-wix-parity.md` S4): `habits` (`title` 1-80, `position`, `is_active`; seeded with the five bitácora habits; staff add, rename and hide them at `/admin/habitos`, never delete); `habit_checks` (`user_id`, `habit_id`, `day`; primary key on the three). A student checks or unchecks only her own habits on Monday of the current week up to today (`habit_day_open(day)`, Mexico City); staff read every check |
-| `technique_reviews` (Phase 2) | `user_id`, `day_exercise_id`, `bunny_video_id`, `status`, `coach_feedback_md`, `coach_audio_path` |
+| `technique_review_settings`, `technique_reviews` | Paid technique reviews (`odd/tasks/e15-technique-review.md`): one settings row (`price_mxn` ≥ 10, `is_active`, edited by staff at `/admin/revisiones`); one review per paid card checkout (`provider_session_id` unique, `price_cents`, `status` `awaiting_upload` → `submitted` → `answered`, `exercise`, `note`, `video_provider_id`/`video_library_id` in the private Bunny review library, `submitted_at`, `due_at` = 3 business days later in Mexico City, `answer` ≤4000, `answered_at`, `answered_by`, `video_deleted_at`). Students read only their own; payments, uploads and retention go through service-only definer functions; staff answer with `answer_technique_review()` |
 
 ### 4.4 Row Level Security
 
@@ -274,6 +274,13 @@ Resolves: enrollment → current block/week → `block_templates` → `workout_d
   - `inactive`: no completed session for N days (default 10, configurable by coach).
 - Coach notified by email digest (daily) plus admin badge.
 
+### 5.7 Paid technique review (E15)
+
+1. The student pays one review by card (`/app/revisiones`, Stripe Checkout tagged `kind=technique_review`, price read from `technique_review_settings`). The webhook records it through `record_technique_review_payment()` after checking the paid amount against the quoted one; an offer is never granted from a review session.
+2. She uploads one video straight from the browser to the private Bunny review library over TUS, with a signed two-hour permission for one video created by the server (the library key never reaches the browser). The server then checks with Bunny that the video arrived and submits the review with `due_at` 3 business days later.
+3. The coach answers in writing from the inbox at `/admin/revisiones` (closest deadline first, signed expiring player). Past the deadline the review stays owed: the student only sees "Sigue en proceso". The answer email links to the app.
+4. A daily scheduled task (`/api/cron/review-videos`, `docs/operations/technique-reviews.md`) deletes each video from Bunny 30 days after the answer; the written answer stays.
+
 ## 6. Progression engine (pure domain)
 
 Encodes the guide's rules. Pure functions, fully unit-tested, no I/O.
@@ -304,6 +311,7 @@ The engine suggests only; it never changes the prescription automatically.
 - Program welcome (program page, section "Bienvenida", E14 S2): welcome video (Bunny picker), welcome text (Markdown, ≤4000 chars) and "Lo que necesitas" (`program_equipment`: name ≤80, optional https product link ≤500, in order). Students with an active enrollment read it at `/app/bienvenida`, linked from Today; `video_readable` also lets them play the welcome video of their program. Product links open in a new tab with `rel="noopener noreferrer sponsored"`.
 - Habits (`/admin/habitos`, E14 S4): the weekly habit list students check on the Today screen.
 - Session diary (`/admin/diario`, E14 S3): the latest 50 diaries students wrote after a session (how she felt, what to improve, session RPE).
+- Technique reviews (`/admin/revisiones`, E15): price and on-sale switch, inbox of submitted reviews with the student's video, and the written answer (§5.7).
 - Enrollments: manual grant, extend, revoke; payment history.
 - Broadcast: email to a segment (program, block, inactive).
 - Metrics: active students (WAU/MAU), adherence (sessions completed / prescribed), block-level drop-off funnel, revenue by month.
@@ -360,7 +368,7 @@ Status (2026-12-04): E1–E4 delivered to staging (`odd/tasks/e1-*.md`, `e2-*.md
 
 ### Phase 2
 
-Technique review uploads (Bunny TUS, coach feedback with text/audio) sold as a monthly premium subscription, web push notifications (iOS 16.4+ for installed PWAs), home routines, annual renewal flow.
+Technique review uploads delivered in E15 as a paid per-review purchase with a written answer (§5.7); audio feedback and subscriptions are not planned. Web push notifications (iOS 16.4+ for installed PWAs), home routines, annual renewal flow.
 
 ### Phase 3 (optional)
 

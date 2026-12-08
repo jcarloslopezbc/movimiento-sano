@@ -90,4 +90,15 @@ describe("createBunnyReviewLibrary", () => {
       expect(await createBunnyReviewLibrary(env, fakeFetch(status, body)).videoState("v-1")).toBe(expected);
     }
   });
+
+  it("deletes a video from the review library, and treats one already gone as deleted", async () => {
+    const fetchImpl = fakeFetch(200, { success: true });
+    expect(await createBunnyReviewLibrary(env, fetchImpl).deleteVideo("v-1")).toBe("deleted");
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("https://video.bunnycdn.com/library/888/videos/v-1");
+    expect(init.method).toBe("DELETE");
+    expect(await createBunnyReviewLibrary(env, fakeFetch(404, {})).deleteVideo("v-1")).toBe("missing");
+    await expect(createBunnyReviewLibrary(env, fakeFetch(500, {})).deleteVideo("v-1")).rejects.toThrow();
+  });
 });
+
