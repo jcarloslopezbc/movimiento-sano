@@ -10,6 +10,13 @@ export type GatewayOutcome =
   | "reauthentication_needed"
   | "unavailable";
 
+// Creates accounts with the Supabase admin API (public sign-up stays off in Supabase).
+export type AccountOutcome = "created" | "exists" | "unavailable";
+
+export interface AccountRegistry {
+  createAccount(email: string, displayName: string): Promise<AccountOutcome>;
+}
+
 export interface AuthGateway {
   // Emails a magic link and a one-time code. Must never create an account.
   sendLoginCode(email: string): Promise<GatewayOutcome>;

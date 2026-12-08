@@ -89,3 +89,17 @@ describe("parseNewPassword", () => {
     expect(parseNewPassword("ñ".repeat(37))).toEqual({ ok: false, reason: "too_long" });
   });
 });
+
+describe("parseDisplayName", () => {
+  it("trims blanks, Unicode spaces included, and keeps up to 80 characters", async () => {
+    const { parseDisplayName } = await import("./credentials");
+    expect(parseDisplayName("  Ana López\u00a0")).toEqual({ ok: true, value: "Ana López" });
+    expect(parseDisplayName("é".repeat(80))).toEqual({ ok: true, value: "é".repeat(80) });
+  });
+
+  it("rejects a blank or longer name", async () => {
+    const { parseDisplayName } = await import("./credentials");
+    expect(parseDisplayName(" \t ")).toEqual({ ok: false });
+    expect(parseDisplayName("a".repeat(81))).toEqual({ ok: false });
+  });
+});

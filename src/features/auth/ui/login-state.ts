@@ -1,12 +1,15 @@
 export type LoginState =
   | { step: "email"; email?: string; error?: string }
   | { step: "code"; email: string; error?: string; notice?: string }
-  | { step: "password"; email?: string; error?: string };
+  | { step: "password"; email?: string; error?: string }
+  | { step: "signup"; name?: string; email?: string; error?: string };
 
 export const INITIAL_LOGIN_STATE: LoginState = { step: "email" };
+export const INITIAL_SIGN_UP_STATE: LoginState = { step: "signup" };
 
 export const LOGIN_MESSAGES = {
   invalidEmail: "Escribe un correo válido, por ejemplo nombre@correo.com.",
+  invalidName: "Escribe tu nombre (máximo 80 caracteres).",
   invalidCode: "El código no es válido o ya venció. Revisa el último correo o pide uno nuevo.",
   rateLimited: "Pediste varios códigos seguidos. Espera un minuto y vuelve a intentarlo.",
   unavailable: "No pudimos conectar con el servidor. Inténtalo de nuevo en unos minutos.",

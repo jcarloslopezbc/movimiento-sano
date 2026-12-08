@@ -23,9 +23,14 @@ export default function Home() {
         </p>
       </div>
       <div className="rainbow-bar h-1 w-24" aria-hidden />
-      <Link href="/login" className={buttonVariants({ size: "lg" })}>
-        Iniciar sesión
-      </Link>
+      <div className="flex w-full max-w-xs flex-col gap-3">
+        <Link href="/login" className={buttonVariants({ size: "lg" })}>
+          Iniciar sesión
+        </Link>
+        <Link href="/registro" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+          Crear cuenta
+        </Link>
+      </div>
     </main>
   );
 }

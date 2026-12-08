@@ -6,6 +6,7 @@ import {
   createAuthServerSupabase,
   createServerSupabase,
 } from "@/shared/infrastructure/supabase/server";
+import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 
 import {
   requestLoginCode,
@@ -15,8 +16,10 @@ import {
   verifyLoginCode,
 } from "../application/login";
 import { AUTH_RESPONSE_MINIMUM_MS, withMinimumDuration } from "../application/minimum-duration";
+import { requestSignUpCode } from "../application/sign-up";
 import { LOGIN_PATH } from "../domain/route-guard";
 import { safeNextPath } from "../domain/credentials";
+import { createSupabaseAccountRegistry } from "../infrastructure/supabase-account-registry";
 import { createSupabaseAuthGateway } from "../infrastructure/supabase-auth-gateway";
 import {
   LOGIN_MESSAGES,
@@ -30,6 +33,18 @@ async function gateway() {
 }
 
 const field = (formData: FormData, name: string) => String(formData.get(name) ?? "");
+
+// Sign-up creates the account with the admin API (secret key, server only); a missing key or any
+// failure there is "unavailable", never a crash of the form.
+async function signUp(name: string, email: string) {
+  try {
+    const registry = createSupabaseAccountRegistry(createServiceSupabase());
+    return await requestSignUpCode(registry, await gateway(), name, email);
+  } catch (error) {
+    console.error("Sign-up is not available", error instanceof Error ? error.message : error);
+    return { status: "unavailable" as const };
+  }
+}
 
 // One action for the two-step form: "send" emails the code, "verify" checks it.
 export async function loginAction(_previous: LoginState, formData: FormData): Promise<LoginState> {
@@ -55,6 +70,21 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
         return { step: "password", email, error: LOGIN_MESSAGES.rateLimited };
       default:
         return { step: "password", email, error: LOGIN_MESSAGES.unavailable };
+    }
+  }
+
+  if (intent === "sign-up") {
+    const name = field(formData, "name");
+    const result = await withMinimumDuration(AUTH_RESPONSE_MINIMUM_MS, signUp(name, email));
+    switch (result.status) {
+      case "sent":
+        return { step: "code", email: result.email };
+      case "invalid_name":
+        return { step: "signup", name, email, error: LOGIN_MESSAGES.invalidName };
+      case "invalid_email":
+        return { step: "signup", name, email, error: LOGIN_MESSAGES.invalidEmail };
+      default:
+        return { step: "signup", name, email, error: LOGIN_MESSAGES.unavailable };
     }
   }
 

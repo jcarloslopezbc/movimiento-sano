@@ -1,15 +1,19 @@
 "use client";
 
 import { EyeIcon, EyeOffIcon, KeyRoundIcon, MailIcon } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import { Label } from "@/shared/ui/primitives/label";
 
-import { LOGIN_CODE_LENGTH } from "../domain/credentials";
+import { DISPLAY_NAME_MAX_LENGTH, LOGIN_CODE_LENGTH } from "../domain/credentials";
+import { LOGIN_PATH, SIGN_UP_PATH } from "../domain/route-guard";
 import { loginAction } from "./actions";
-import { INITIAL_LOGIN_STATE, type LoginState } from "./login-state";
+import { INITIAL_LOGIN_STATE, INITIAL_SIGN_UP_STATE, LOGIN_MESSAGES, type LoginState } from "./login-state";
+
+const LOGIN_MESSAGES_INVALID_NAME = LOGIN_MESSAGES.invalidName;
 
 function FormMessage({ state }: { state: LoginState }) {
   if (state.error) {
@@ -63,17 +67,71 @@ function PasswordField({ id, invalid }: { id: string; invalid: boolean }) {
 // step, changing the email or resending the code.
 const DIVIDER = "border-t pt-3";
 
+const SECONDARY_LINK = "mx-auto flex min-h-11 items-center text-sm font-semibold text-secondary-foreground underline-offset-4 hover:underline";
+
 export function LoginForm({
   next,
   initialError,
+  signUp = false,
 }: {
   next: string;
   initialError?: string;
+  // Starts on the sign-up step (/registro); the code step is shared.
+  signUp?: boolean;
 }) {
   const [state, action, pending] = useActionState(loginAction, {
-    ...INITIAL_LOGIN_STATE,
+    ...(signUp ? INITIAL_SIGN_UP_STATE : INITIAL_LOGIN_STATE),
     error: initialError,
   });
+
+  if (state.step === "signup") {
+    return (
+      <form action={action} className="flex flex-col gap-4 text-left">
+        <input type="hidden" name="next" value={next} />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="name">Tu nombre</Label>
+          <Input
+            id="name"
+            name="name"
+            autoComplete="name"
+            required
+            maxLength={DISPLAY_NAME_MAX_LENGTH + 20}
+            defaultValue={state.name}
+            aria-invalid={state.error === LOGIN_MESSAGES_INVALID_NAME || undefined}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">Correo electrónico</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            required
+            defaultValue={state.email}
+            aria-invalid={(Boolean(state.error) && state.error !== LOGIN_MESSAGES_INVALID_NAME) || undefined}
+          />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Al crear tu cuenta aceptas el{" "}
+          <Link href="/aviso-de-privacidad" className="font-semibold text-brand-dark underline underline-offset-4">
+            aviso de privacidad
+          </Link>
+          .
+        </p>
+        <FormMessage state={state} />
+        <Button type="submit" name="intent" value="sign-up" size="lg" disabled={pending}>
+          {pending ? "Creando…" : "Crear cuenta"}
+        </Button>
+        <div className={DIVIDER}>
+          <Link href={LOGIN_PATH} className={SECONDARY_LINK}>
+            Ya tengo cuenta
+          </Link>
+        </div>
+      </form>
+    );
+  }
 
   if (state.step === "email") {
     return (
@@ -110,6 +168,9 @@ export function LoginForm({
             <KeyRoundIcon aria-hidden="true" data-icon="inline-start" />
             Entrar con contraseña
           </Button>
+          <Link href={SIGN_UP_PATH} className={SECONDARY_LINK}>
+            ¿Primera vez? Crear cuenta
+          </Link>
         </div>
       </form>
     );
