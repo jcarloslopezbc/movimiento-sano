@@ -43,7 +43,7 @@ test("the bottom tabs reach every student screen and mark the current one", asyn
   const screens: Array<[string, RegExp, string]> = [
     ["Progreso", /\/app\/progreso$/, "Mi progreso"],
     ["Biblioteca", /\/app\/biblioteca$/, "Biblioteca Terapéutica"],
-    ["Cuenta", /\/app\/cuenta$/, "Mi cuenta"],
+    ["Cuenta", /\/app\/cuenta$/, "Cuenta y Seguridad"],
   ];
   for (const [tab, url, heading] of screens) {
     await nav.getByRole("link", { name: tab }).click();
