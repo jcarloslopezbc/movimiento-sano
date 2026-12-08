@@ -78,6 +78,14 @@ describe("get", () => {
     expect(String(fetch.mock.calls[0]![0])).toBe(`https://video.bunnycdn.com/library/79941/videos/${GUID}`);
   });
 
+  it.each([["a path", "../x.jpg"], ["a backslash", "a\\b.jpg"], ["a too long name", `${"a".repeat(200)}.jpg`]])(
+    "reads %s as no thumbnail file name, so linking still works",
+    async (_case, name) => {
+      const fetch = fakeFetch(200, { ...bunnyVideo, thumbnailFileName: name });
+      expect(await createBunnyVideoLibrary(env, fetch).get(GUID)).toMatchObject({ status: "ok", video: { thumbnailFileName: null } });
+    },
+  );
+
   it("reads a missing thumbnail file name as none", async () => {
     const fetch = fakeFetch(200, { ...bunnyVideo, thumbnailFileName: null });
     expect(await createBunnyVideoLibrary(env, fetch).get(GUID)).toMatchObject({ status: "ok", video: { thumbnailFileName: null } });

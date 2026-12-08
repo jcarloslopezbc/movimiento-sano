@@ -99,7 +99,14 @@ async function seedLibrary(db: SupabaseClient, seed: SeedData): Promise<number> 
     const video = await must(
       db
         .from("videos")
-        .insert({ provider: "bunny", provider_id: guid, library_id: env.libraryId, title: read.video.title, duration_seconds: read.video.durationSeconds })
+        .insert({
+          provider: "bunny",
+          provider_id: guid,
+          library_id: env.libraryId,
+          title: read.video.title,
+          duration_seconds: read.video.durationSeconds,
+          thumbnail_file_name: read.video.thumbnailFileName,
+        })
         .select("id")
         .single(),
       `register video ${guid}`,
