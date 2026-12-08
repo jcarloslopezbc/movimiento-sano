@@ -17,8 +17,8 @@ async function Today({ searchParams }: PageProps<"/app">) {
   // Per-request content: her enrollment, routine and today's date.
   await connection();
   await requireOnboarded();
-  const { dia } = await searchParams;
-  return <TodayView today={await loadToday(dia)} />;
+  const { dia, modo } = await searchParams;
+  return <TodayView today={await loadToday(dia, modo)} />;
 }
 
 export default function AppHome(props: PageProps<"/app">) {

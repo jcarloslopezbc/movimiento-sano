@@ -9,7 +9,7 @@ import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { readToday } from "../application/read-today";
 import { accessToday } from "../domain/today";
-import type { Today, Video } from "../domain/workout";
+import type { Environment, Today, Video } from "../domain/workout";
 import { readBunnyEmbedEnv } from "../infrastructure/bunny-embed";
 import { createSupabaseWorkoutRepository } from "../infrastructure/supabase-workout-repository";
 import { playerUrl } from "../infrastructure/video-player";
@@ -33,15 +33,23 @@ function parseDayIndex(raw: string | string[] | undefined): number | null {
   return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
 }
 
+// The `modo` query value of each version of a day (odd/tasks/e14-wix-parity.md S1).
+export const MODE_BY_ENVIRONMENT: Record<Environment, string> = { home: "casa", gym: "maquinas" };
+
+export function parseMode(raw: string | string[] | undefined): Environment | null {
+  const entry = Object.entries(MODE_BY_ENVIRONMENT).find(([, mode]) => mode === raw);
+  return entry ? (entry[0] as Environment) : null;
+}
+
 // The Today screen's data (odd/tasks/e5-workout-session.md S1, S2, S6): videos become signed
 // player URLs only here, after the RLS-checked read.
-export async function loadToday(dia: string | string[] | undefined): Promise<TodayPage> {
+export async function loadToday(dia: string | string[] | undefined, modo?: string | string[]): Promise<TodayPage> {
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
   if (typeof userId !== "string") redirect(LOGIN_PATH);
 
-  const today = await readToday(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), dayIndex: parseDayIndex(dia) });
+  const today = await readToday(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), dayIndex: parseDayIndex(dia), environment: parseMode(modo) });
   if (today.status !== "ready") return today;
 
   const bunny = readBunnyEmbedEnv();

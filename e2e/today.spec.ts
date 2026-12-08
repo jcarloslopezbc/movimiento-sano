@@ -48,7 +48,25 @@ function enrollWithHomeRoutine(email: string, environment: string, level: string
      select id, 'strength', '${environment}', '${level}', 'no', 'draft-2026-12-04' from auth.users where email = :'email';`,
     email,
   );
-  return { dayVideo, demoVideo };
+  return { dayVideo, demoVideo, slug };
+}
+
+// odd/tasks/e14-wix-parity.md S1: the same block also uses a gym/basic routine (the machines version)
+// whose day 1 has one exercise.
+function addMachinesRoutine(slug: string) {
+  runSqlForEmail(
+    `with p as (select id from public.programs where slug = '${slug}'),
+          b as (select b.id from public.blocks b, p where b.program_id = p.id and b.position = 1),
+          t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
+                select id, 'gym', 'basic', 'Máquinas básico ${slug}', 4 from p returning id),
+          m as (insert into public.block_templates (block_id, workout_template_id, week_offset) select b.id, t.id, 0 from b, t),
+          e as (insert into public.exercises (name) values ('Prensa ${slug}') returning id),
+          d as (insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
+                select id, 1, 4, 1, 'Pierna con máquinas' from t returning id)
+     insert into public.day_exercises (workout_day_id, position, exercise_id, sets_scheme)
+     select d.id, 1, e.id, '[{"reps": 10, "count": 4}]' from d, e;`,
+    "",
+  );
 }
 
 test("a student sees today's day of her routine, its video and its exercises, and can open another day", async ({ page }) => {
@@ -94,7 +112,7 @@ test("a student sees today's day of her routine, its video and its exercises, an
   const days = page.getByRole("navigation", { name: "Días de la semana" });
   await expect(days.getByRole("link", { name: "Día 1 · hoy" })).toHaveAttribute("aria-current", "page");
   await days.getByRole("link", { name: "Día 2" }).click();
-  await expect(page).toHaveURL("/app?dia=2");
+  await expect(page).toHaveURL("/app?dia=2&modo=casa");
   await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
   await expect(page.getByTitle("Rutina día 1")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
@@ -108,4 +126,28 @@ test("without a routine for her environment and level she is told it is being pr
 
   await expect(page.getByRole("heading", { level: 1, name: "Tu rutina se está preparando" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Ejercicios" })).toHaveCount(0);
+});
+
+test("a student switches today's day between the follow-along video and the machines version", async ({ page }) => {
+  const email = uniqueEmail("hoy-version");
+  await createUserWithPassword(email, PASSWORD);
+  const { slug } = enrollWithHomeRoutine(email, "home", "basic");
+  addMachinesRoutine(slug);
+  await signInWithPassword(page, email, PASSWORD);
+
+  const versions = page.getByRole("navigation", { name: "Versión del entrenamiento" });
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(versions.getByRole("link", { name: "Casa o funcional" })).toHaveAttribute("aria-current", "page");
+  await versions.getByRole("link", { name: "Gimnasio con máquinas" }).click();
+  await expect(page).toHaveURL("/app?dia=1&modo=maquinas");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna con máquinas" })).toBeVisible();
+  const exercises = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem");
+  await expect(exercises).toHaveCount(1);
+  await expect(exercises.nth(0)).toContainText("Prensa");
+  await expect(page.getByTitle("Rutina día 1")).toHaveCount(0);
+
+  // Day 2 exists only in the video version: no switch, and the day opens there.
+  await page.getByRole("navigation", { name: "Días de la semana" }).getByRole("link", { name: "Día 2" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await expect(versions).toHaveCount(0);
 });
