@@ -21,16 +21,18 @@ const text = (content: string): ModelReply => ({ message: { role: "assistant", c
 
 function fakeChat(script: (ModelReply | Error)[]) {
   const seen: ChatMessage[][] = [];
+  const choices: (string | undefined)[] = [];
   let i = 0;
   const chat: ChatModel = {
-    async complete({ messages }) {
+    async complete({ messages, toolChoice }) {
       seen.push(messages);
+      choices.push(toolChoice);
       const next = script[Math.min(i++, script.length - 1)]!;
       if (next instanceof Error) throw next;
       return next;
     },
   };
-  return { chat, seen, calls: () => i };
+  return { chat, seen, choices, calls: () => i };
 }
 
 function fakeActions() {
@@ -69,12 +71,12 @@ const confirmTool = (): AssistantTool => ({
 });
 
 function setup(script: (ModelReply | Error)[], tools: AssistantTool[]) {
-  const { chat, seen, calls } = fakeChat(script);
+  const { chat, seen, choices, calls } = fakeChat(script);
   const { actions, records } = fakeActions();
   const events: AssistantEvent[] = [];
   const run = () =>
     runAssistant({ conversationId: "c1", actorId: "u1", userText: "hola", model: "m", history: [], tools, chat, actions, onEvent: (e) => events.push(e) });
-  return { run, events, records, seen, calls };
+  return { run, events, records, seen, choices, calls };
 }
 
 describe("runAssistant", () => {
@@ -176,10 +178,34 @@ describe("runAssistant", () => {
     expect(s.events[0]).toMatchObject({ type: "error", code: "unavailable" });
   });
 
-  it("stops at the step cap", async () => {
-    const s = setup([call("t", "list_programs")], [readTool()]);
-    await s.run();
+  it("asks for a tool-free summary on the last allowed call instead of failing", async () => {
+    const tool = readTool();
+    const script = [...Array.from({ length: MAX_MODEL_CALLS - 1 }, (_, i) => call(`t${i}`, "list_programs")), text("Hice 7 consultas; falta X. Escribe continúa.")];
+    const s = setup(script, [tool]);
+    const out = await s.run();
+
     expect(s.calls()).toBe(MAX_MODEL_CALLS);
+    expect(tool.run).toHaveBeenCalledTimes(MAX_MODEL_CALLS - 1);
+    expect(s.choices.slice(0, -1).every((c) => c === undefined || c === "auto")).toBe(true);
+    expect(s.choices.at(-1)).toBe("none");
+    const last = s.seen.at(-1)!.at(-1)!;
+    expect(last.role).toBe("system");
+    expect((last as { content: string }).content).toMatch(/continúa/);
+    expect(s.events.at(-1)).toEqual({ type: "reply", text: "Hice 7 consultas; falta X. Escribe continúa." });
+    expect(s.events.some((e) => e.type === "error")).toBe(false);
+    expect(out.at(-1)).toEqual({ role: "assistant", content: "Hice 7 consultas; falta X. Escribe continúa." });
+    expect(out.some((m) => m.role === "system")).toBe(false);
+  });
+
+  it("stops at the step cap without running or storing tool calls from the summary call", async () => {
+    const tool = readTool();
+    const s = setup([call("t", "list_programs")], [tool]);
+    const out = await s.run();
+
+    expect(s.calls()).toBe(MAX_MODEL_CALLS);
+    expect(tool.run).toHaveBeenCalledTimes(MAX_MODEL_CALLS - 1);
     expect(s.events.at(-1)).toMatchObject({ type: "error", code: "too_many_steps" });
+    expect(out.at(-1)!.role).toBe("tool");
+    expect(out.filter((m) => m.role === "assistant")).toHaveLength(MAX_MODEL_CALLS - 1);
   });
 });

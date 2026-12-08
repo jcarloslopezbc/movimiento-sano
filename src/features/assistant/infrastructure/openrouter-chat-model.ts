@@ -53,7 +53,7 @@ function finishOf(reason: unknown): ModelReply["finish"] {
 // are fixed strings: neither provider bodies nor the key are ever echoed.
 export function createOpenRouterChatModel(env: OpenRouterEnv, fetcher: typeof fetch = fetch): ChatModel {
   return {
-    async complete({ model, messages, tools }) {
+    async complete({ model, messages, tools, toolChoice = "auto" }) {
       if (!env.apiKey) throw new ModelUnavailableError("OPENROUTER_API_KEY is not configured");
       const headers: Record<string, string> = {
         Authorization: `Bearer ${env.apiKey}`,
@@ -71,7 +71,7 @@ export function createOpenRouterChatModel(env: OpenRouterEnv, fetcher: typeof fe
             model,
             messages: messages.map(toWire),
             tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } })),
-            tool_choice: "auto",
+            tool_choice: toolChoice,
           }),
         });
       } catch {
