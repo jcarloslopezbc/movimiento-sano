@@ -52,6 +52,15 @@ describe("attachVideo", () => {
     expect(repository.setLibraryItemVideo).toHaveBeenCalledWith("l1", "v1");
   });
 
+  // odd/tasks/e14-wix-parity.md S2.
+  it("links it as a program's welcome video and unlinks it", async () => {
+    const repository = fakeRepository({ registerVideo: vi.fn(async () => ({ status: "ok", value: "v1" }) as WriteOutcome<string>) });
+    expect(await attachVideo(repository, fakeLibrary(), { kind: "program", programId: "p1" }, GUID)).toEqual({ status: "attached" });
+    expect(repository.setProgramWelcomeVideo).toHaveBeenCalledWith("p1", "v1");
+    expect(await detachVideo(repository, { kind: "program", programId: "p1" })).toEqual({ status: "detached" });
+    expect(repository.setProgramWelcomeVideo).toHaveBeenCalledWith("p1", null);
+  });
+
   it("refuses an id that is not a Bunny guid without asking Bunny", async () => {
     const library = fakeLibrary();
     expect(await attachVideo(fakeRepository(), library, day, "../x")).toEqual({ status: "video_not_found" });

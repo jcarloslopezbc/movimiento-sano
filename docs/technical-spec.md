@@ -301,6 +301,7 @@ The engine suggests only; it never changes the prescription automatically.
 - Content CMS: CRUD for programs, blocks, weeks, templates, days, exercises, library items. Drag-and-drop ordering. Markdown editor for copy. Bunny video picker (list library via Bunny API, server-side key).
 - Students: table with filters (program, block, last session, open alerts); student detail with charts and logs.
 - Alerts inbox: acknowledge / resolve with a note.
+- Program welcome (program page, section "Bienvenida", E14 S2): welcome video (Bunny picker), welcome text (Markdown, ≤4000 chars) and "Lo que necesitas" (`program_equipment`: name ≤80, optional https product link ≤500, in order). Students with an active enrollment read it at `/app/bienvenida`, linked from Today; `video_readable` also lets them play the welcome video of their program. Product links open in a new tab with `rel="noopener noreferrer sponsored"`.
 - Habits (`/admin/habitos`, E14 S4): the weekly habit list students check on the Today screen.
 - Session diary (`/admin/diario`, E14 S3): the latest 50 diaries students wrote after a session (how she felt, what to improve, session RPE).
 - Enrollments: manual grant, extend, revoke; payment history.

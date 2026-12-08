@@ -32,6 +32,7 @@ export function fakeRepository(overrides: Partial<ContentRepository> = {}): Cont
     registerVideo: vi.fn(created),
     setDayVideo: vi.fn(created),
     setExerciseVideo: vi.fn(created),
+    setProgramWelcomeVideo: vi.fn(created),
     listLibraryItems: vi.fn(async () => []),
     getLibraryItem: vi.fn(async () => null),
     createLibraryItem: vi.fn(created),

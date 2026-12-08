@@ -10,6 +10,8 @@ import { TemplateForm } from "@/features/coach-admin/ui/routine-forms";
 import { OfferForm, OfferList } from "@/features/coach-admin/ui/sale-forms";
 import { isUuid, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
 import { BLOCKS_PER_PROGRAM } from "@/features/program/domain/program";
+import { loadProgramWelcome } from "@/features/welcome/ui/welcome-admin-data";
+import { WelcomeEditor } from "@/features/welcome/ui/welcome-admin-forms";
 import { periodCount } from "@/features/program/domain/sale";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
@@ -22,7 +24,7 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
   const { programId } = await params;
   const program = isUuid(programId) ? await repository.getProgramOutline(programId) : null;
   if (!program) notFound();
-  const [templates, offers] = await Promise.all([repository.listTemplates(program.id), repository.listOffers(program.id)]);
+  const [templates, offers, welcome] = await Promise.all([repository.listTemplates(program.id), repository.listOffers(program.id), loadProgramWelcome(program.id)]);
   const usedPositions = new Set(program.blocks.map((block) => block.position));
   const nextPosition = Array.from({ length: BLOCKS_PER_PROGRAM }, (_, index) => index + 1).find(
     (position) => !usedPositions.has(position),
@@ -36,6 +38,17 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
           <DeleteProgramButton programId={program.id} title={program.title} />
         </CardContent>
       </Card>
+      <section className="flex flex-col gap-3" aria-labelledby="bienvenida">
+        <h2 id="bienvenida" className="text-xl">
+          Bienvenida
+        </h2>
+        <p className="text-sm text-muted-foreground">Lo primero que ven tus alumnas al empezar el programa: un video, un texto y lo que necesitan para entrenar.</p>
+        <Card>
+          <CardContent>
+            <WelcomeEditor programId={program.id} welcome={welcome} />
+          </CardContent>
+        </Card>
+      </section>
       <section className="flex flex-col gap-3" aria-labelledby="venta">
         <h2 id="venta" className="text-xl">
           Venta
