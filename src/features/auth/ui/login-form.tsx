@@ -12,6 +12,7 @@ import { DISPLAY_NAME_MAX_LENGTH, LOGIN_CODE_LENGTH } from "../domain/credential
 import { LOGIN_PATH, SIGN_UP_PATH } from "../domain/route-guard";
 import { loginAction } from "./actions";
 import { INITIAL_LOGIN_STATE, INITIAL_SIGN_UP_STATE, LOGIN_MESSAGES, type LoginState } from "./login-state";
+import { TurnstileField } from "./turnstile-field";
 
 const LOGIN_MESSAGES_INVALID_NAME = LOGIN_MESSAGES.invalidName;
 
@@ -73,16 +74,23 @@ export function LoginForm({
   next,
   initialError,
   signUp = false,
+  turnstileSiteKey = null,
 }: {
   next: string;
   initialError?: string;
   // Starts on the sign-up step (/registro); the code step is shared.
   signUp?: boolean;
+  // Turnstile on (odd/tasks/e16-turnstile.md S1): the actions that email a code or try a password
+  // wait for the widget's token.
+  turnstileSiteKey?: string | null;
 }) {
   const [state, action, pending] = useActionState(loginAction, {
     ...(signUp ? INITIAL_SIGN_UP_STATE : INITIAL_LOGIN_STATE),
     error: initialError,
   });
+  const [humanReady, setHumanReady] = useState(false);
+  const waitingForHuman = turnstileSiteKey !== null && !humanReady;
+  const human = turnstileSiteKey ? <TurnstileField siteKey={turnstileSiteKey} onReadyChange={setHumanReady} /> : null;
 
   if (state.step === "signup") {
     return (
@@ -120,8 +128,9 @@ export function LoginForm({
           </Link>
           .
         </p>
+        {human}
         <FormMessage state={state} />
-        <Button type="submit" name="intent" value="sign-up" size="lg" disabled={pending}>
+        <Button type="submit" name="intent" value="sign-up" size="lg" disabled={pending || waitingForHuman}>
           {pending ? "Creando…" : "Crear cuenta"}
         </Button>
         <div className={DIVIDER}>
@@ -150,8 +159,9 @@ export function LoginForm({
             aria-invalid={Boolean(state.error) || undefined}
           />
         </div>
+        {human}
         <FormMessage state={state} />
-        <Button type="submit" name="intent" value="send" size="lg" disabled={pending}>
+        <Button type="submit" name="intent" value="send" size="lg" disabled={pending || waitingForHuman}>
           {pending ? "Enviando…" : "Enviar código"}
         </Button>
         <div className={DIVIDER}>
@@ -196,8 +206,9 @@ export function LoginForm({
           <Label htmlFor="password">Contraseña</Label>
           <PasswordField id="password" invalid={Boolean(state.error)} />
         </div>
+        {human}
         <FormMessage state={state} />
-        <Button type="submit" name="intent" value="password-sign-in" size="lg" disabled={pending}>
+        <Button type="submit" name="intent" value="password-sign-in" size="lg" disabled={pending || waitingForHuman}>
           {pending ? "Entrando…" : "Entrar"}
         </Button>
         <div className={DIVIDER}>
@@ -248,6 +259,8 @@ export function LoginForm({
       <Button type="submit" name="intent" value="verify" size="lg" disabled={pending}>
         {pending ? "Entrando…" : "Entrar"}
       </Button>
+      {/* Only "Reenviar código" needs the token: entering the code does not. */}
+      {human}
       <div className={`flex justify-between gap-2 ${DIVIDER}`}>
         <Button
           type="submit"
@@ -268,7 +281,7 @@ export function LoginForm({
           variant="link"
           size="touch"
           formNoValidate
-          disabled={pending}
+          disabled={pending || waitingForHuman}
           className="text-secondary-foreground"
         >
           Reenviar código

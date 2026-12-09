@@ -28,3 +28,11 @@ export interface AuthGateway {
   // Emails the signed-in user a reauthentication code.
   sendReauthenticationCode(): Promise<GatewayOutcome>;
 }
+
+// Confirms a bot-protection token (Cloudflare Turnstile, odd/tasks/e16-turnstile.md S1). "failed":
+// missing, invalid, expired or already used; "unavailable": the provider could not answer.
+export type HumanCheckOutcome = "ok" | "failed" | "unavailable";
+
+export interface HumanVerifier {
+  verify(token: string, clientIp: string | undefined): Promise<HumanCheckOutcome>;
+}
