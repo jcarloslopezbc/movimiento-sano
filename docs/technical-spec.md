@@ -47,7 +47,7 @@ The PDFs are the reference for how the program runs today, not content to copy e
 | Build vs. buy | Build | Requires domain-specific progression rules, therapeutic library mapping, client branding and data ownership | Trainerize / Kajabi / Traineeks: faster to launch, generic UX, monthly fees, no custom progression engine |
 | Video hosting | Keep Bunny Stream | Content already there; supports embed token authentication | Mux, Cloudflare Stream: migration cost with no gain |
 | Payments | Stripe Checkout (cards) plus bank transfer confirmed by the admin (2026-12-03: OXXO dropped, `odd/tasks/e3-payments.md` L9-L11) | Mature webhooks, Checkout, Billing for subscriptions; transfers cover students without a card at no fee | Mercado Pago: higher local trust, weaker subscription API. Kept behind a `PaymentGateway` port so it can be added; OXXO can return without schema changes |
-| Pricing model | Annual guide = one-time payment (12 months of access). Technique review = optional monthly subscription (premium, Phase 2) | Client decision 2026-11-24 | Monthly subscription for the guide: deferred |
+| Pricing model | Programs = one-time payments of block ranges. Memberships (E18, 2026-12-09) = plans of programs picked by the admin, sold monthly, bimonthly or annually, with a price per payment type: prepaid card, bank transfer, or auto-renewing card subscription. Technique review = one-time payment per review | Client decisions 2026-11-24 and 2026-12-09 (`odd/tasks/e18-membership.md`) | — |
 | Brand | App name "Movimiento Sano" | Client decision 2026-11-24 | — |
 | Scope vs. existing tools | Phase 1 = Annual Guide only. Traineeks stays for personalized training; a Harbiz-style personalized coaching app is a later product (Phase 3) | Client decision 2026-11-24 | — |
 
@@ -206,7 +206,9 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 | `profiles` | `user_id` (auth.users), `role` (`student`, `coach`, `admin`), `display_name`, `timezone` |
 | `onboarding_answers` | `user_id` (one row per student, written once after her first purchase), `goal` (`strength`, `muscle_gain`, `fat_loss`, `recomposition`), `environment`, `level`, `postpartum_status` (`no`, `under_6_months`, `over_6_months`), `conditions text[]` (library condition tags), `legal_version`, `health_disclaimer_accepted_at`, `privacy_accepted_at` (`odd/tasks/e4-onboarding.md`) |
 | `enrollments` | `user_id`, `program_id`, `status` (`pending`, `active`, `paused`, `expired`, `refunded`), `starts_on`, `ends_on`, `source` (`stripe`, `manual`, `transfer`), `stripe_ref`, `unlock_offset`, `block_from`/`block_to` (null = whole program) |
-| `subscriptions` (Phase 2) | `user_id`, `product` (`technique_review`), `status` (`active`, `past_due`, `canceled`), `current_period_end`, `stripe_subscription_id` |
+| `membership_plans`, `membership_plan_programs`, `membership_prices` | Plans, the programs each includes, a price per plan, period (`monthly`, `bimonthly`, `annual`) and payment type (`card`, `transfer`, `card_recurring`) |
+| `memberships` | One paid stretch of a plan (`starts_on`..`ends_on`); a subscription keeps one row (`stripe_subscription_id`, `auto_renew`) and moves `ends_on` at each paid invoice |
+| `membership_payments` | Prepaid card sessions, subscription invoices and membership transfers (`provider_ref` unique) |
 | `payments` | `user_id`, `program_id`, `offer_id`, copy of the offer's `offer_periods` and `access_months`, `provider` (`stripe`, `transfer`), `provider_session_id unique` (Checkout session id or transfer reference `MS-XXXXXXXX`), `amount_mxn`, `status` (`pending`, `paid`, `failed`, `unfulfilled`), `enrollment_id` |
 | `payment_settings` | one row: `transfer_enabled`, `clabe` (18 digits), `bank`, `recipient` (admin-configured) |
 
@@ -238,10 +240,19 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 ### 5.1 Purchase → access
 
 1. The student signs in first (no guest checkout) and picks an offer of a program on `/app/compra` (`program_offers`: N periods or the whole program, price, access months). Premium technique review (Phase 2) = separate Stripe subscription product, requires an active annual enrollment.
-2. Card: Stripe Checkout (cards only, MXN, priced from the offer on the server; metadata carries the buyer, the offer, the quoted price and `source = guia-anual`). The webhook `checkout.session.completed` (and `invoice.paid` for the premium subscription) is a Next.js route handler (`src/app/api/stripe/webhook/route.ts`): it verifies the signature, checks the paid amount against the quoted price, and calls `record_checkout`, idempotent per session id, which grants her next block range (`next_block_for`) active from today for the offer's access months.
+2. Card: Stripe Checkout (cards only, MXN, priced from the offer on the server; metadata carries the buyer, the offer, the quoted price and `source = guia-anual`). The webhook `checkout.session.completed` is a Next.js route handler (`src/app/api/stripe/webhook/route.ts`): it verifies the signature, checks the paid amount against the quoted price, and calls `record_checkout`, idempotent per session id, which grants her next block range (`next_block_for`) active from today for the offer's access months.
 3. Bank transfer: `request_transfer(offer)` creates a pending payment with a reference for the transfer concept; the student sees the CLABE, bank and recipient (admin-configured, shown only while transfers are enabled). The admin marks it received (`confirm_transfer`, same grant as a card) or rejected (`reject_transfer`) on `/admin/pagos`. A pending transfer grants nothing.
 4. Manual grant from admin (`source = manual`) for in-clinic patients and comps on `/admin/inscripciones` (student by email; whole program or block range; status, end date and drip override editable).
 5. A paid payment with nothing left to buy is `unfulfilled`; staff refund it (listed as "Por reembolsar"). Purchases continue after the last block bought, expired ones included (no restart at block 1).
+
+### 5.1b Memberships (E18)
+
+Operations guide: `docs/operations/memberships.md`. Spec: `odd/tasks/e18-membership.md`.
+
+1. The storefront lists the plans on sale with their prices per period and payment type (program titles through `membership_plan_programs_on_sale()`).
+2. Prepaid card: Stripe Checkout `mode: payment` tagged `kind=membership` (price read from `membership_prices` on the server); the webhook `checkout.session.completed` calls `record_membership_checkout()`, idempotent per session. Transfer: `request_membership_transfer()` leaves a pending payment with its reference; staff confirm or reject it in Pagos. Both grant through `grant_membership_payment()`: from today, or the day after the same plan's current membership ends.
+3. Subscription: Stripe Checkout `mode: subscription` (inline recurring `price_data`, `subscription_data.metadata` tagged `kind=membership_subscription`). Each `invoice.paid` calls `record_subscription_invoice()`, idempotent per invoice, which creates the membership or moves its end to the paid period end; `customer.subscription.updated` / `deleted` set `auto_renew`. The student turns auto-renewal off in her account (`cancel_at_period_end`) and keeps access until the end date; a failed renewal extends nothing.
+4. Access: in Mis programas (`/app/programas`, `my_membership_programs()`), starting a program (`start_membership_program()`) creates an ordinary enrollment (`source = membership`, `membership_id`) that ends with her memberships, so every access rule (RLS, drip, Today, progress, alerts) applies unchanged. Each new membership extends her started programs of that plan (`apply_membership()`); after a lapse their start moves forward by the days without a membership, so she resumes where she was. Today follows the program she chose last (`enrollments.selected_at`), else the latest started. Membership enrollments are never counted as purchases (`next_block_for`).
 
 ### 5.2 Drip unlock
 
