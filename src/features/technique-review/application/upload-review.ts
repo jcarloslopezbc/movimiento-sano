@@ -21,6 +21,12 @@ export async function prepareReviewUpload(
     if (review.status !== "awaiting_upload") return { status: "already_submitted" };
 
     let videoId = review.videoId;
+    if (videoId && ["failed", "missing"].includes(await deps.videos.videoState(videoId))) {
+      // Bunny could not process the previous file (or it is gone): start over with a new video.
+      const created = await deps.videos.createVideo(`Revisión ${review.id}`);
+      if (!(await deps.repository.replaceVideo(review.id, videoId, created))) return { status: "unavailable" };
+      videoId = created.videoId;
+    }
     if (!videoId) {
       const created = await deps.videos.createVideo(`Revisión ${review.id}`);
       if (await deps.repository.attachVideo(review.id, created)) {

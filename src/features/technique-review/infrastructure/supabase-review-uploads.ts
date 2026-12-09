@@ -28,6 +28,17 @@ export function createReviewUploadRepository(own: SupabaseClient, service: Supab
       return data === true;
     },
 
+    async replaceVideo(reviewId, oldVideoId, video) {
+      const { data, error } = await service.rpc("replace_technique_review_video", {
+        review: reviewId,
+        old_video_id: oldVideoId,
+        new_video_id: video.videoId,
+        library_id: video.libraryId,
+      });
+      if (error) throw new Error(`Could not replace the review video (${error.code})`);
+      return data === true;
+    },
+
     async submit(reviewId, submission) {
       const { data, error } = await service.rpc("submit_technique_review", {
         review: reviewId,

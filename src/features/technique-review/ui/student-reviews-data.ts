@@ -34,8 +34,14 @@ export async function loadStudentReviews(): Promise<StudentReviewsPage | null> {
   };
 }
 
-// Whether the home shows the link: the review is on sale or she already has reviews.
+// Whether the home shows the link: the review is on sale or she already has reviews. The link is
+// optional, so a failed read hides it instead of breaking the home.
 export async function loadReviewLink(): Promise<boolean> {
-  const page = await loadStudentReviews();
-  return Boolean(page && (page.settings?.isActive || page.reviews.length > 0));
+  try {
+    const page = await loadStudentReviews();
+    return Boolean(page && (page.settings?.isActive || page.reviews.length > 0));
+  } catch (error) {
+    console.error("Could not decide whether to show the review link", error);
+    return false;
+  }
 }

@@ -4,13 +4,13 @@ import type { ExpiredVideoRepository, ReviewVideoStore } from "./ports";
 import { purgeExpiredVideos } from "./purge-videos";
 
 const EXPIRED = [
-  { reviewId: "r1", videoId: "v1" },
-  { reviewId: "r2", videoId: "v2" },
+  { reviewId: "r1", videoId: "v1", libraryId: "888" },
+  { reviewId: "r2", videoId: "v2", libraryId: "888" },
 ];
 
 function fakes(deleteVideo: ReviewVideoStore["deleteVideo"] = vi.fn(async () => "deleted" as const)) {
   const repository: ExpiredVideoRepository = { expired: vi.fn(async () => EXPIRED), markDeleted: vi.fn(async () => {}) };
-  const videos = { deleteVideo } as unknown as ReviewVideoStore;
+  const videos = { libraryId: "888", deleteVideo } as unknown as ReviewVideoStore;
   return { repository, videos };
 }
 
@@ -19,6 +19,7 @@ describe("purgeExpiredVideos", () => {
     const deps = fakes();
     expect(await purgeExpiredVideos(deps)).toEqual({ deleted: 2, failed: 0 });
     expect(deps.videos.deleteVideo).toHaveBeenCalledWith("v1");
+    expect(deps.videos.deleteVideo).toHaveBeenCalledWith("v2");
     expect(deps.repository.markDeleted).toHaveBeenCalledWith("r1");
     expect(deps.repository.markDeleted).toHaveBeenCalledWith("r2");
   });
@@ -38,5 +39,14 @@ describe("purgeExpiredVideos", () => {
     expect(await purgeExpiredVideos(deps)).toEqual({ deleted: 1, failed: 1 });
     expect(deps.repository.markDeleted).toHaveBeenCalledTimes(1);
     expect(deps.repository.markDeleted).toHaveBeenCalledWith("r2");
+  });
+
+  it("never marks a video that lives in another library than the configured one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const deps = fakes();
+    vi.mocked(deps.repository.expired).mockResolvedValue([{ reviewId: "r9", videoId: "v9", libraryId: "777" }]);
+    expect(await purgeExpiredVideos(deps)).toEqual({ deleted: 0, failed: 1 });
+    expect(deps.videos.deleteVideo).not.toHaveBeenCalled();
+    expect(deps.repository.markDeleted).not.toHaveBeenCalled();
   });
 });

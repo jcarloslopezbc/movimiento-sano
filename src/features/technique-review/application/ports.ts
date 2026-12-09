@@ -29,6 +29,8 @@ export type ReviewVideoState = "missing" | "pending" | "uploaded" | "failed";
 
 // The private review library (Bunny Stream, S4). Throws when the provider is unavailable.
 export interface ReviewVideoStore {
+  // The library this store writes to; videos stored elsewhere are never touched.
+  readonly libraryId: string;
   createVideo(title: string): Promise<{ videoId: string; libraryId: string }>;
   uploadPermission(videoId: string, now: Date): UploadPermission;
   videoState(videoId: string): Promise<ReviewVideoState>;
@@ -44,6 +46,8 @@ export interface ReviewUploadRepository {
   getOwn(userId: string, reviewId: string): Promise<OwnReview | null>;
   // Sets the video once, while the review waits for it; false when it already has one.
   attachVideo(reviewId: string, video: { videoId: string; libraryId: string }): Promise<boolean>;
+  // Swaps a failed video for a new one while the review waits; false when it no longer has `oldVideoId`.
+  replaceVideo(reviewId: string, oldVideoId: string, video: { videoId: string; libraryId: string }): Promise<boolean>;
   // Moves a waiting review with a video to submitted; false when it was not waiting.
   submit(reviewId: string, submission: { exercise: string; note: string | null; submittedAt: Date; dueAt: Date }): Promise<boolean>;
 }
@@ -62,6 +66,6 @@ export interface ReviewAnswerMailer {
 
 // Review videos past their retention (S7), read and marked through service-only functions.
 export interface ExpiredVideoRepository {
-  expired(): Promise<Array<{ reviewId: string; videoId: string }>>;
+  expired(): Promise<Array<{ reviewId: string; videoId: string; libraryId: string | null }>>;
   markDeleted(reviewId: string): Promise<void>;
 }

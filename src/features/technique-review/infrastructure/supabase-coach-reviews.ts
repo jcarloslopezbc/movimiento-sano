@@ -63,7 +63,8 @@ export function createReviewAnswerRepository(supabase: SupabaseClient): ReviewAn
     async answer(reviewId, answer) {
       const { error } = await supabase.rpc("answer_technique_review", { review: reviewId, answer_text: answer });
       if (!error) return "ok";
-      if (error.code === "P0001" || error.code === "22P02") return "not_submitted";
+      // P0001: the review is not waiting for an answer (already answered, or no video yet).
+      if (error.code === "P0001") return "not_submitted";
       throw new Error(`Could not answer the review (${error.code})`);
     },
 

@@ -8,7 +8,11 @@ export function createExpiredVideoRepository(service: SupabaseClient): ExpiredVi
     async expired() {
       const { data, error } = await service.rpc("expired_technique_review_videos");
       if (error) throw new Error(`Could not list the expired review videos (${error.code})`);
-      return ((data ?? []) as { review: string; video_id: string }[]).map((row) => ({ reviewId: row.review, videoId: row.video_id }));
+      return ((data ?? []) as { review: string; video_id: string; library_id: string | null }[]).map((row) => ({
+        reviewId: row.review,
+        videoId: row.video_id,
+        libraryId: row.library_id,
+      }));
     },
 
     async markDeleted(reviewId) {

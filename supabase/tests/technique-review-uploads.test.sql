@@ -2,7 +2,7 @@
 -- attaches one video and submits the review through service-only functions.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000e351', 'ana@upload.test');
 select public.record_technique_review_payment('cs_up_1', '00000000-0000-0000-0000-00000000e351', 35000);
@@ -35,6 +35,24 @@ select is(
   public.submit_technique_review((select id from public.technique_reviews where provider_session_id = 'cs_up_2'), 'Remo', null, now(), now()),
   false,
   'a review without a video is not submitted'
+);
+
+select public.record_technique_review_payment('cs_up_3', '00000000-0000-0000-0000-00000000e351', 35000);
+select public.attach_technique_review_video((select id from public.technique_reviews where provider_session_id = 'cs_up_3'), 'v-failed', '888');
+select is(
+  public.replace_technique_review_video((select id from public.technique_reviews where provider_session_id = 'cs_up_3'), 'v-other', 'v-new', '888'),
+  false,
+  'a video is replaced only when the caller names the current one'
+);
+select is(
+  public.replace_technique_review_video((select id from public.technique_reviews where provider_session_id = 'cs_up_3'), 'v-failed', 'v-new', '888'),
+  true,
+  'the server replaces a failed video while the review waits for one'
+);
+select is(
+  public.replace_technique_review_video((select id from review), 'v-1', 'v-x', '888'),
+  false,
+  'a sent review keeps its video'
 );
 
 set local role authenticated;

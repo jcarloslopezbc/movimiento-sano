@@ -50,6 +50,8 @@ export function createBunnyReviewLibrary(env: BunnyReviewEnv, fetchImpl: Fetch =
   const headers = { AccessKey: env.apiKey, Accept: "application/json", "Content-Type": "application/json" };
 
   return {
+    libraryId: env.libraryId,
+
     async createVideo(title) {
       const response = await fetchImpl(base, {
         method: "POST",
