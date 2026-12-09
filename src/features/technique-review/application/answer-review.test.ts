@@ -40,4 +40,12 @@ describe("answerReview", () => {
     expect(await answerReview(failing, { reviewId: "r1", answer: "Bien" })).toEqual({ status: "answered", emailed: false });
     expect(await answerReview({ ...fakes(), mailer: null }, { reviewId: "r1", answer: "Bien" })).toEqual({ status: "answered", emailed: false });
   });
+
+  it("reports storage being unavailable instead of failing, and sends no email", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const deps = fakes();
+    vi.mocked(deps.repository.answer).mockRejectedValue(new Error("db down"));
+    expect(await answerReview(deps, { reviewId: "r1", answer: "Bien" })).toEqual({ status: "unavailable" });
+    expect(deps.mailer.sendAnswerReady).not.toHaveBeenCalled();
+  });
 });

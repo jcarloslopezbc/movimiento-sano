@@ -11,13 +11,16 @@ function fakes(review: OwnReview | null = WAITING, overrides: Partial<ReviewUplo
   const repository: ReviewUploadRepository = {
     getOwn: vi.fn(async () => review),
     attachVideo: vi.fn(async () => true),
+    replaceVideo: vi.fn(async () => true),
     submit: vi.fn(async () => true),
     ...overrides,
   };
   const videos: ReviewVideoStore = {
+    libraryId: "888",
     createVideo: vi.fn(async () => ({ videoId: "v1", libraryId: "888" })),
     uploadPermission: vi.fn(() => PERMISSION),
     videoState: vi.fn(async () => "uploaded" as const),
+    deleteVideo: vi.fn(async () => "deleted" as const),
     ...overrides,
   };
   return { repository, videos };
@@ -37,6 +40,37 @@ describe("prepareReviewUpload", () => {
     await prepareReviewUpload(deps, { userId: "u1", reviewId: "r1", now: NOW });
     expect(deps.videos.createVideo).not.toHaveBeenCalled();
     expect(deps.videos.uploadPermission).toHaveBeenCalledWith("v0", NOW);
+  });
+
+  it("gives a review a new video when the library reports the attached one failed or gone", async () => {
+    for (const state of ["failed", "missing"] as const) {
+      const deps = fakes({ ...WAITING, videoId: "v0" }, { videoState: vi.fn(async () => state) });
+      expect(await prepareReviewUpload(deps, { userId: "u1", reviewId: "r1", now: NOW })).toEqual({ status: "ready", permission: PERMISSION });
+      expect(deps.repository.replaceVideo).toHaveBeenCalledWith("r1", "v0", { videoId: "v1", libraryId: "888" });
+      expect(deps.videos.uploadPermission).toHaveBeenCalledWith("v1", NOW);
+    }
+  });
+
+  it("never replaces a video of a review that is not hers", async () => {
+    const deps = fakes(null, { videoState: vi.fn(async () => "failed" as const) });
+    expect(await prepareReviewUpload(deps, { userId: "u1", reviewId: "r1", now: NOW })).toEqual({ status: "not_found" });
+    expect(deps.repository.replaceVideo).not.toHaveBeenCalled();
+    expect(deps.videos.createVideo).not.toHaveBeenCalled();
+  });
+
+  it("keeps an attached video that is still waiting for its bytes", async () => {
+    const deps = fakes({ ...WAITING, videoId: "v0" }, { videoState: vi.fn(async () => "pending" as const) });
+    await prepareReviewUpload(deps, { userId: "u1", reviewId: "r1", now: NOW });
+    expect(deps.videos.createVideo).not.toHaveBeenCalled();
+    expect(deps.repository.replaceVideo).not.toHaveBeenCalled();
+  });
+
+  it("reuses the video another request attached first", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const getOwn = vi.fn().mockResolvedValueOnce(WAITING).mockResolvedValueOnce({ ...WAITING, videoId: "v-winner" });
+    const deps = fakes(WAITING, { getOwn, attachVideo: vi.fn(async () => false) });
+    await prepareReviewUpload(deps, { userId: "u1", reviewId: "r1", now: NOW });
+    expect(deps.videos.uploadPermission).toHaveBeenCalledWith("v-winner", NOW);
   });
 
   it("refuses a visitor, a review that is not hers, and a review already sent", async () => {

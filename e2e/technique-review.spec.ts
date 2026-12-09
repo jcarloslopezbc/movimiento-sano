@@ -184,3 +184,34 @@ test("a review within its deadline tells the student when the answer is due", as
   await expect(page.getByText("En revisión")).toBeVisible();
   await expect(page.getByText(/Tu coach te responde a más tardar el jueves, 8 de enero, 10:00/)).toBeVisible();
 });
+
+test("the daily retention deletes a video 30 days after the answer and keeps the answer", async ({ page, request }) => {
+  const email = uniqueEmail("revision-retencion");
+  await createUserWithPassword(email, PASSWORD);
+  const exercise = `Peso muerto ${Date.now()}`;
+  submittedReview(email, exercise, "now() - interval '35 days'");
+  runSqlForEmail(
+    `update public.technique_reviews set status = 'answered', answer = 'Espalda neutra.', answered_at = now() - interval '31 days'
+      where user_id = (select id from auth.users where email = :'email');`,
+    email,
+  );
+
+  expect((await request.get("/api/cron/review-videos")).status()).toBe(401);
+  // Other tests' expired videos may be purged in the same run; the mock no longer has any of them,
+  // so each one counts as deleted.
+  const response = await request.get("/api/cron/review-videos", { headers: { authorization: "Bearer e2e-cron-secret" } });
+  expect(response.status()).toBe(200);
+  expect((await response.json()).failed).toBe(0);
+  expect(
+    runSqlForEmail(
+      `select (video_deleted_at is not null) || '|' || answer from public.technique_reviews where user_id = (select id from auth.users where email = :'email');`,
+      email,
+    ),
+  ).toBe("true|Espalda neutra.");
+
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page).toHaveURL("/app");
+  await page.goto("/app/revisiones");
+  await expect(page.getByText("Espalda neutra.")).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+});

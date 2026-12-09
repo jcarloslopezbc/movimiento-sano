@@ -32,6 +32,9 @@ export async function answerReviewAction(_previous: FormState, formData: FormDat
   if (result.status === "not_submitted") {
     return { status: "error", message: "Esta revisión ya fue respondida.", values: { answer } };
   }
+  if (result.status === "unavailable") {
+    return { status: "error", message: "No pudimos guardar la respuesta. Intenta de nuevo en un momento.", values: { answer } };
+  }
   revalidatePath("/admin/revisiones");
   return {
     status: "saved",
