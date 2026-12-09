@@ -2,6 +2,10 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { isMembershipPaymentType, isMembershipPeriod } from "@/features/membership/domain/membership";
+
+import type { OwnSubscription, SubscriptionStore } from "../application/set-auto-renew";
+import type { MembershipRecord } from "../domain/membership-summary";
 import type { PaymentRecord } from "../domain/payment-history";
 import type { ProfileAnswers } from "../domain/profile-summary";
 import type { ProfileStore } from "../application/update-profile";
@@ -15,6 +19,7 @@ export type AccountData = {
   timezone: string;
   answers: ProfileAnswers | null;
   payments: PaymentRecord[];
+  memberships: MembershipRecord[];
 };
 
 type TitleRow = { title: string } | null;
@@ -30,8 +35,21 @@ type PaymentQueryRow = {
   enrollments: { status: string } | null;
 };
 
+type MembershipQueryRow = {
+  id: string;
+  period: string;
+  payment_type: string;
+  status: string;
+  starts_on: string;
+  ends_on: string;
+  auto_renew: boolean;
+  stripe_subscription_id: string | null;
+  // Null for a plan she can no longer read (off sale).
+  membership_plans: { title: string } | null;
+};
+
 export async function readAccount(supabase: SupabaseClient, userId: string): Promise<AccountData> {
-  const [profile, answers, payments] = await Promise.all([
+  const [profile, answers, payments, memberships] = await Promise.all([
     supabase.from("profiles").select("display_name, timezone").eq("user_id", userId).maybeSingle(),
     supabase.from("onboarding_answers").select("environment, level").eq("user_id", userId).maybeSingle(),
     supabase
@@ -42,8 +60,15 @@ export async function readAccount(supabase: SupabaseClient, userId: string): Pro
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .returns<PaymentQueryRow[]>(),
+    // Her memberships (RLS: only her own); the plan title arrives only while the plan is on sale.
+    supabase
+      .from("memberships")
+      .select("id, period, payment_type, status, starts_on, ends_on, auto_renew, stripe_subscription_id, membership_plans(title)")
+      .eq("user_id", userId)
+      .order("ends_on", { ascending: false })
+      .returns<MembershipQueryRow[]>(),
   ]);
-  for (const result of [profile, answers, payments]) {
+  for (const result of [profile, answers, payments, memberships]) {
     if (result.error) throw new Error(`Could not read the account: ${result.error.message}`, { cause: result.error });
   }
   return {
@@ -61,6 +86,45 @@ export async function readAccount(supabase: SupabaseClient, userId: string): Pro
       offerTitle: row.program_offers?.title ?? null,
       enrollmentStatus: row.enrollments?.status ?? null,
     })),
+    memberships: (memberships.data ?? []).flatMap((row): MembershipRecord[] => {
+      // The enums come from the database; an unknown value means the app is behind a migration.
+      if (!isMembershipPeriod(row.period) || !isMembershipPaymentType(row.payment_type)) return [];
+      return [
+        {
+          id: row.id,
+          planTitle: row.membership_plans?.title ?? null,
+          period: row.period,
+          paymentType: row.payment_type,
+          status: row.status,
+          startsOn: row.starts_on,
+          endsOn: row.ends_on,
+          autoRenew: row.auto_renew,
+          subscriptionId: row.stripe_subscription_id,
+        },
+      ];
+    }),
+  };
+}
+
+// Her own membership is read with her session (RLS); the flag is written with the service client,
+// because only the server may change it (`set_subscription_auto_renew` is service role only).
+export function createSupabaseSubscriptionStore(student: SupabaseClient, service: SupabaseClient): SubscriptionStore {
+  return {
+    async findOwnSubscription(userId, membershipId): Promise<OwnSubscription | null> {
+      const { data, error } = await student
+        .from("memberships")
+        .select("payment_type, status, starts_on, ends_on, stripe_subscription_id")
+        .eq("id", membershipId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error) throw new Error(`Could not read the membership: ${error.message}`, { cause: error });
+      if (!data || !isMembershipPaymentType(data.payment_type)) return null;
+      return { subscriptionId: data.stripe_subscription_id, paymentType: data.payment_type, status: data.status, startsOn: data.starts_on, endsOn: data.ends_on };
+    },
+    async saveAutoRenew(subscriptionId, autoRenew) {
+      const { error } = await service.rpc("set_subscription_auto_renew", { subscription: subscriptionId, renew: autoRenew });
+      if (error) throw new Error(`Could not save the auto-renew: ${error.message}`, { cause: error });
+    },
   };
 }
 

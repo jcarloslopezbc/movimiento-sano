@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isMembershipPaymentType, isMembershipPeriod, MEMBERSHIP_PAYMENT_TYPES, MEMBERSHIP_PERIODS, paymentTypeLabel, periodLabel, periodMonths } from "./membership";
+import { isMembershipPaymentType, isMembershipPeriod, MEMBERSHIP_PAYMENT_TYPES, MEMBERSHIP_PERIODS, paymentTypeLabel, periodLabel, periodMonths, renewalLabel } from "./membership";
 
 describe("membership periods", () => {
   it("sells monthly, bimonthly and annual periods of 1, 2 and 12 months, as the database does", () => {
@@ -29,5 +29,11 @@ describe("membership payment types", () => {
   it("recognizes only the stored payment types", () => {
     expect(isMembershipPaymentType("card_recurring")).toBe(true);
     expect(isMembershipPaymentType("cash")).toBe(false);
+  });
+});
+
+describe("renewalLabel", () => {
+  it("says how often a subscription charges", () => {
+    expect(MEMBERSHIP_PERIODS.map((period) => renewalLabel(period))).toEqual(["Se renueva cada mes", "Se renueva cada 2 meses", "Se renueva cada año"]);
   });
 });

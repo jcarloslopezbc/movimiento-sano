@@ -16,7 +16,22 @@ export const metadata: Metadata = {
 async function PaymentStatus({ searchParams }: { searchParams: PageProps<"/app/compra/exito">["searchParams"] }) {
   // Per-request content: the payment is hers and appears once the webhook records it.
   await connection();
-  const { session_id: sessionId } = await searchParams;
+  const { session_id: sessionId, kind } = await searchParams;
+  // A subscription is recorded by its first invoice, which the page cannot look up by session: it
+  // points to where the membership will show up instead of waiting for it.
+  if (kind === "subscription") {
+    return (
+      <>
+        <p className="text-muted-foreground">Recibimos tu suscripción. Tu membresía se activa en unos segundos y aparece en tu cuenta, donde puedes desactivar la renovación automática cuando quieras.</p>
+        <Link href="/app/programas" className={buttonVariants({ size: "lg" })}>
+          Elegir mis programas
+        </Link>
+        <Link href="/app/cuenta" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+          Ver mi cuenta
+        </Link>
+      </>
+    );
+  }
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return null;

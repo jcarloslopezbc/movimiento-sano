@@ -194,6 +194,25 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       if (error) throw new Error(`Could not request the membership transfer: ${error.message}`, { cause: error });
       return toMembershipTransfer(data as MembershipPaymentRow);
     },
+
+    async recordSubscriptionInvoice({ invoiceId, subscriptionId, customerId, userId, priceId, amountMxn, periodEnd }) {
+      const { error } = await supabase.rpc("record_subscription_invoice", {
+        invoice: invoiceId,
+        subscription: subscriptionId,
+        customer: customerId,
+        buyer: userId,
+        price: priceId,
+        amount: amountMxn,
+        period_end: periodEnd,
+      });
+      if (error && isPermanentRefusal(error.code)) throw new CheckoutRejectedError(`${error.code} ${error.message}`, { cause: error });
+      if (error) throw new Error(`Could not record the subscription invoice: ${error.message}`, { cause: error });
+    },
+
+    async setSubscriptionAutoRenew(subscriptionId, autoRenew) {
+      const { error } = await supabase.rpc("set_subscription_auto_renew", { subscription: subscriptionId, renew: autoRenew });
+      if (error) throw new Error(`Could not set the subscription auto-renew: ${error.message}`, { cause: error });
+    },
   };
 }
 

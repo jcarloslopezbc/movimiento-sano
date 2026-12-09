@@ -6,6 +6,7 @@ import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { requestMembershipTransfer } from "../application/request-membership-transfer";
 import { startMembershipCheckout } from "../application/start-membership-checkout";
+import { startMembershipSubscription } from "../application/start-membership-subscription";
 import { transferRefusalMessage } from "../domain/storefront";
 import { createResendTransferMailer, readResendEnv } from "../infrastructure/resend-transfer-mailer";
 import { createStripePaymentGateway, readStripeEnv } from "../infrastructure/stripe-payment-gateway";
@@ -35,6 +36,32 @@ export async function payMembershipByCardFormAction(_previous: PurchaseState, fo
       gateway: createStripePaymentGateway(env),
       // Stripe fills in {CHECKOUT_SESSION_ID} on the redirect; the same return pages as programs.
       successUrl: `${env.appUrl}/app/compra/exito?session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${env.appUrl}/app/compra/cancelada`,
+    },
+    { userId: data.user?.id ?? null, priceId: priceIdOf(formData) },
+  );
+  if (result.status === "redirect") redirect(result.url);
+  return {
+    message: result.status === "unavailable" ? CARD_UNAVAILABLE : transferRefusalMessage(result.status),
+  };
+}
+
+// "Suscribirme" on an auto-renewing membership price: redirects to Stripe Checkout in subscription
+// mode, or says why it cannot. Only the price id comes from the form; the amount is the stored price.
+export async function subscribeToMembershipFormAction(_previous: PurchaseState, formData: FormData): Promise<PurchaseState> {
+  const env = readStripeEnv();
+  if (!env?.appUrl) {
+    console.error("Card checkout is not configured: set STRIPE_SECRET_KEY and APP_URL");
+    return { message: CARD_UNAVAILABLE };
+  }
+  const supabase = await createServerSupabase();
+  const { data } = await supabase.auth.getUser();
+  const result = await startMembershipSubscription(
+    {
+      repository: createSupabaseEnrollmentRepository(supabase),
+      gateway: createStripePaymentGateway(env),
+      // A subscription is recorded by its invoice, not by this session: the page cannot look the payment up by session id.
+      successUrl: `${env.appUrl}/app/compra/exito?kind=subscription`,
       cancelUrl: `${env.appUrl}/app/compra/cancelada`,
     },
     { userId: data.user?.id ?? null, priceId: priceIdOf(formData) },

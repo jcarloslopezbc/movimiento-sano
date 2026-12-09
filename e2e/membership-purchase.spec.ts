@@ -55,8 +55,9 @@ test("a student sees a membership plan with its prices and requests a transfer",
   await expect(monthly.getByText("$299.00")).toBeVisible();
   await expect(monthly.getByText("$249.00")).toBeVisible();
   await expect(monthly.getByRole("button", { name: /Pagar con tarjeta/ })).toBeVisible();
-  // The auto-renewing price is not sold yet.
-  await expect(plan.getByText("$199.00")).toHaveCount(0);
+  // The auto-renewing price is sold as a subscription.
+  await expect(monthly.getByText("$199.00")).toBeVisible();
+  await expect(monthly.getByRole("button", { name: /Suscribirme/ })).toBeVisible();
   const annual = plan.getByRole("group", { name: `${planTitle}, Anual` });
   await expect(annual.getByText("$2,999.00")).toBeVisible();
 

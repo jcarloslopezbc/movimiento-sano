@@ -8,7 +8,9 @@ import { createServiceSupabase } from "@/shared/infrastructure/supabase/service"
 
 // Stripe calls this with each event (spec §5.1 step 2). Configure the endpoint in the Stripe
 // dashboard (or `stripe listen --forward-to localhost:3000/api/stripe/webhook`) for
-// `checkout.session.completed`, and set STRIPE_WEBHOOK_SECRET to its signing secret.
+// `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` and
+// `customer.subscription.deleted` (membership subscriptions, odd/tasks/e18-membership.md S4), and set
+// STRIPE_WEBHOOK_SECRET to its signing secret.
 export async function POST(request: Request) {
   await connection();
   const env = readStripeEnv();

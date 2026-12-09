@@ -87,6 +87,7 @@ function PlanCard({ plan }: { plan: MembershipPlanView }) {
                     <span className="text-sm text-muted-foreground">{option.label}</span>
                     <span className="font-display text-xl font-bold text-primary tabular-nums">{option.price}</span>
                   </div>
+                  {option.renewal ? <p className="text-sm text-muted-foreground">{option.renewal}. Puedes cancelarla cuando quieras desde tu cuenta.</p> : null}
                   <MembershipPurchaseButton priceId={option.priceId} method={option.method} label={`${plan.title}, ${period.label}`} />
                 </li>
               ))}

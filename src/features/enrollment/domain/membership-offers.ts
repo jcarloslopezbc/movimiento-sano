@@ -7,6 +7,7 @@ import {
   type MembershipPeriod,
   paymentTypeLabel,
   periodLabel,
+  renewalLabel,
 } from "@/features/membership/domain/membership";
 
 import { formatPrice } from "./storefront";
@@ -23,8 +24,9 @@ export type MembershipPlanOffer = {
   prices: MembershipPriceOffer[];
 };
 
-// A price she can pay now: `method` is the button it gets.
-export type MembershipOptionView = { priceId: string; method: "card" | "transfer"; label: string; price: string };
+// A price she can pay now: `method` is the button it gets (a subscription says how often it renews).
+export type MembershipMethod = "card" | "transfer" | "card_recurring";
+export type MembershipOptionView = { priceId: string; method: MembershipMethod; label: string; price: string; renewal?: string };
 export type MembershipPlanView = {
   id: string;
   title: string;
@@ -33,11 +35,10 @@ export type MembershipPlanView = {
   periods: { period: MembershipPeriod; label: string; options: MembershipOptionView[] }[];
 };
 
-const METHODS: readonly ("card" | "transfer")[] = ["card", "transfer"];
+const METHODS: readonly MembershipMethod[] = ["card", "transfer", "card_recurring"];
 
-// Prices grouped by period (monthly first), card before transfer. Auto-renewing card prices stay
-// hidden until subscriptions are sold (T6); transfer prices need transfers enabled. A plan with
-// nothing payable is left out.
+// Prices grouped by period (monthly first): card, transfer, then the auto-renewing subscription.
+// Transfer prices need transfers enabled. A plan with nothing payable is left out.
 export function presentMembershipPlans(plans: MembershipPlanOffer[], { transfersEnabled }: { transfersEnabled: boolean }): MembershipPlanView[] {
   const views: MembershipPlanView[] = [];
   for (const plan of plans) {
@@ -46,7 +47,13 @@ export function presentMembershipPlans(plans: MembershipPlanOffer[], { transfers
         if (method === "transfer" && !transfersEnabled) return [];
         return plan.prices
           .filter((price) => price.period === period && price.paymentType === method)
-          .map((price): MembershipOptionView => ({ priceId: price.id, method, label: paymentTypeLabel(method), price: formatPrice(price.priceMxn) }));
+          .map((price): MembershipOptionView => ({
+            priceId: price.id,
+            method,
+            label: paymentTypeLabel(method),
+            price: formatPrice(price.priceMxn),
+            ...(method === "card_recurring" ? { renewal: renewalLabel(period) } : {}),
+          }));
       });
       return options.length === 0 ? [] : [{ period, label: periodLabel(period), options }];
     });

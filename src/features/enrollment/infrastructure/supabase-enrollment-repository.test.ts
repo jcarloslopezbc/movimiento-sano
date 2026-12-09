@@ -97,6 +97,36 @@ describe("membership RPCs", () => {
   });
 });
 
+describe("subscription RPCs", () => {
+  const invoice = { invoiceId: "in_1", subscriptionId: "sub_1", customerId: "cus_1", userId: "u1", priceId: "p1", amountMxn: 249, periodEnd: "2027-01-09" };
+
+  it("records an invoice through record_subscription_invoice, final refusals as CheckoutRejectedError and the rest as failures", async () => {
+    const ok = fakeClient({});
+    await createSupabaseEnrollmentRepository(ok.supabase).recordSubscriptionInvoice(invoice);
+    expect(ok.rpc).toHaveBeenCalledWith("record_subscription_invoice", {
+      invoice: "in_1",
+      subscription: "sub_1",
+      customer: "cus_1",
+      buyer: "u1",
+      price: "p1",
+      amount: 249,
+      period_end: "2027-01-09",
+    });
+    const refused = fakeClient({}, { error: { code: "P0002", message: "not a subscription price" } });
+    await expect(createSupabaseEnrollmentRepository(refused.supabase).recordSubscriptionInvoice(invoice)).rejects.toThrow(/refused/);
+    const down = fakeClient({}, { error: { code: "08006", message: "connection" } });
+    await expect(createSupabaseEnrollmentRepository(down.supabase).recordSubscriptionInvoice(invoice)).rejects.toThrow(/Could not record the subscription invoice/);
+  });
+
+  it("sets auto-renew through set_subscription_auto_renew and fails when storage does", async () => {
+    const ok = fakeClient({});
+    await createSupabaseEnrollmentRepository(ok.supabase).setSubscriptionAutoRenew("sub_1", false);
+    expect(ok.rpc).toHaveBeenCalledWith("set_subscription_auto_renew", { subscription: "sub_1", renew: false });
+    const down = fakeClient({}, { error: { code: "08006", message: "connection" } });
+    await expect(createSupabaseEnrollmentRepository(down.supabase).setSubscriptionAutoRenew("sub_1", true)).rejects.toThrow(/auto-renew/);
+  });
+});
+
 describe("readStorefront", () => {
   const rows: Record<string, unknown> = {
     program_offers: [{ id: "o1", program_id: "pg1", title: "Dos meses", price_mxn: "1500.00", periods: 1, access_months: 3 }],

@@ -20,6 +20,13 @@ const PAYMENT_TYPE_LABELS: Record<MembershipPaymentType, string> = {
   card_recurring: "Tarjeta con renovación automática",
 };
 
+// How often an auto-renewing subscription charges, as the storefront says it.
+const RENEWAL_LABELS: Record<MembershipPeriod, string> = {
+  monthly: "Se renueva cada mes",
+  bimonthly: "Se renueva cada 2 meses",
+  annual: "Se renueva cada año",
+};
+
 export function periodMonths(period: MembershipPeriod): number {
   return PERIODS[period].months;
 }
@@ -30,6 +37,10 @@ export function periodLabel(period: MembershipPeriod): string {
 
 export function paymentTypeLabel(type: MembershipPaymentType): string {
   return PAYMENT_TYPE_LABELS[type];
+}
+
+export function renewalLabel(period: MembershipPeriod): string {
+  return RENEWAL_LABELS[period];
 }
 
 export function isMembershipPeriod(value: unknown): value is MembershipPeriod {

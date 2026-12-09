@@ -28,6 +28,8 @@ export function fakeEnrollmentRepository(overrides: Partial<EnrollmentRepository
     getMembershipPrice: vi.fn(async () => MEMBERSHIP_PRICE),
     recordMembershipCheckout: vi.fn(async () => {}),
     requestMembershipTransfer: vi.fn(async () => ({ reference: "MS-ABCD1234", amountMxn: MEMBERSHIP_PRICE.priceMxn, status: "pending" as const })),
+    recordSubscriptionInvoice: vi.fn(async () => {}),
+    setSubscriptionAutoRenew: vi.fn(async () => {}),
     ...overrides,
   };
 }
@@ -37,6 +39,8 @@ export function fakePaymentGateway(overrides: Partial<PaymentGateway> = {}): Pay
     createCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/session" })),
     createReviewCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/review" })),
     createMembershipCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/membership" })),
+    createMembershipSubscriptionSession: vi.fn(async () => ({ url: "https://checkout.example/subscription" })),
+    setSubscriptionAutoRenew: vi.fn(async () => {}),
     parseWebhook: vi.fn(() => ({ status: "event", event: { type: "ignored" } }) as const),
     ...overrides,
   };
