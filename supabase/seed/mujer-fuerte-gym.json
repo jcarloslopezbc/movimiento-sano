@@ -1,0 +1,908 @@
+{
+  "source": "Entrenamiento GYM 8 Semanas de entrenamiento NOVIEMBRE - DICIEMBRE.pdf",
+  "programSlug": "mujer-fuerte",
+  "routine": {
+    "title": "Gimnasio (8 semanas)",
+    "environment": "gym",
+    "level": "intermediate",
+    "coverWeeks": 8,
+    "progressionMd": "- **Semanas 1-2:** técnica y cargas moderadas (RPE 7-8).\n- **Semanas 3-4:** incremento de cargas (5-10 %) si la técnica es correcta (RPE 7.5-8).\n- **Semanas 5-6:** reducción de repeticiones e incremento de carga (RPE 8-9).\n- **Semanas 7-8:** mayor intensidad, cerca del fallo muscular en las últimas repeticiones (RPE 9-10).\n\nNotas finales:\n\n- Descanso entre series: 60-90 s en ejercicios compuestos y 45 s en aislados.\n- Tiempo bajo tensión: prioriza el control excéntrico en todos los movimientos (2-3 s de bajada).\n- Antes de entrenar: realiza calentamiento y movilidad.\n- Después de entrenar: estira de 5 a 10 minutos, con foco en la movilidad de cadera e isquiotibiales.\n- En los días de tren inferior puedes añadir una caminata de 20 a 30 minutos en la caminadora."
+  },
+  "exercises": [
+    "Puentes",
+    "Peso muerto rumano",
+    "Step-up",
+    "Abducción en polea",
+    "Remo unilateral",
+    "Press militar",
+    "Curl bayesiano unilateral",
+    "Curl martillo",
+    "Escaladores cruzados",
+    "Flexión + escalador",
+    "Sentadilla libre",
+    "Sentadilla búlgara con déficit",
+    "Extensión de piernas juntas",
+    "Aducción en máquina",
+    "Patada de glúteo en polea",
+    "Press militar alterno con mancuernas",
+    "Remo gorila",
+    "Elevaciones frontales",
+    "Elevaciones laterales",
+    "Crunch de abdomen en polea alta",
+    "Cardio: escaladora, caminadora o elíptica"
+  ],
+  "days": [
+    {
+      "weekFrom": 1,
+      "weekTo": 2,
+      "dayIndex": 1,
+      "title": "Tren inferior: glúteos e isquiotibiales",
+      "exercises": [
+        {
+          "exercise": "Puentes",
+          "setsScheme": "15×1 + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Primer set de 15 con un peso medio; en los siguientes 3 sets sube la carga hasta encontrar la que te permita mantenerte entre 8 y 10 repeticiones."
+        },
+        {
+          "exercise": "Peso muerto rumano",
+          "setsScheme": "15×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Con barra: 4 sets de 15 repeticiones controladas."
+        },
+        {
+          "exercise": "Step-up",
+          "setsScheme": "15×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "15 repeticiones con tu carga máxima."
+        },
+        {
+          "exercise": "Abducción en polea",
+          "setsScheme": "14×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "Acércate al fallo muscular."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 2,
+      "dayIndex": 2,
+      "title": "Tren superior y core",
+      "exercises": [
+        {
+          "exercise": "Remo unilateral",
+          "setsScheme": "15×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 7,
+          "goalTag": "strength",
+          "notesMd": "15 repeticiones controladas con carga media."
+        },
+        {
+          "exercise": "Press militar",
+          "setsScheme": "6-10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "3 sets: mantente entre 6 y 10 repeticiones."
+        },
+        {
+          "exercise": "Curl bayesiano unilateral",
+          "setsScheme": "10×3",
+          "restSeconds": 90,
+          "intensityType": "rpe",
+          "intensityValue": 7,
+          "goalTag": "hypertrophy",
+          "notesMd": "Enfócate primero en la técnica con carga baja."
+        },
+        {
+          "exercise": "Curl martillo",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de acercarte al fallo en el último set."
+        },
+        {
+          "exercise": "Escaladores cruzados",
+          "setsScheme": "30s×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "notesMd": "30 segundos por 3 sets."
+        },
+        {
+          "exercise": "Flexión + escalador",
+          "setsScheme": "30s×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "Mantente 30 segundos por lado en cada exhalación. Realiza contracción en cierre controlando tu línea alba: que tu ombligo no sobresalga. Puedes adaptar las flexiones a medias."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 2,
+      "dayIndex": 4,
+      "title": "Tren inferior: glúteos y cuádriceps",
+      "exercises": [
+        {
+          "exercise": "Sentadilla libre",
+          "setsScheme": "15×1 + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "notesMd": "Mejora tus cargas: mantente entre 6 y 10 repeticiones como máximo.",
+          "restSecondsMax": 300
+        },
+        {
+          "exercise": "Sentadilla búlgara con déficit",
+          "setsScheme": "10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Agrega un step para aumentar el rango de movimiento; hazla con mancuernas."
+        },
+        {
+          "exercise": "Extensión de piernas juntas",
+          "setsScheme": "10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "Mantén 2 segundos la contracción (TUT de 2 s)."
+        },
+        {
+          "exercise": "Aducción en máquina",
+          "setsScheme": "10-14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "tempo": "2-3-2-1",
+          "goalTag": "hypertrophy",
+          "notesMd": "Mantén 2 segundos en cada repetición (TUT de 2 s) y trata de subir repeticiones."
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de acercarte al fallo muscular."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 2,
+      "dayIndex": 5,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Press militar alterno con mancuernas",
+          "setsScheme": "20×4",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "4 sets de 20 repeticiones (10 de cada lado) alternando; en las semanas 1 y 2 usa una mancuerna media, no tan pesada."
+        },
+        {
+          "exercise": "Remo gorila",
+          "setsScheme": "10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "notesMd": "10 repeticiones (5 por lado) con mancuernas que te reten, pero domina primero la técnica."
+        },
+        {
+          "exercise": "Elevaciones frontales",
+          "setsScheme": "12×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "12 con control."
+        },
+        {
+          "exercise": "Elevaciones laterales",
+          "setsScheme": "12×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "12 con control."
+        },
+        {
+          "exercise": "Crunch de abdomen en polea alta",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Realiza contracción en cierre controlando tu línea alba: que tu ombligo no sobresalga. Observa el video de técnica."
+        },
+        {
+          "exercise": "Cardio: escaladora, caminadora o elíptica",
+          "setsScheme": "20min",
+          "notesMd": "20 minutos al final."
+        }
+      ]
+    },
+    {
+      "weekFrom": 3,
+      "weekTo": 4,
+      "dayIndex": 1,
+      "title": "Tren inferior: glúteos e isquiotibiales",
+      "exercises": [
+        {
+          "exercise": "Puentes",
+          "setsScheme": "15×1 + 12×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Primer set de 15 con un peso medio; en los siguientes 3 sets, con la carga máxima, sube de 10 a 12 repeticiones."
+        },
+        {
+          "exercise": "Peso muerto rumano",
+          "setsScheme": "12×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Sube un poco la carga y bajamos repeticiones."
+        },
+        {
+          "exercise": "Step-up",
+          "setsScheme": "6×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Mejora tu carga y trata de llegar a 6 repeticiones con la carga máxima."
+        },
+        {
+          "exercise": "Abducción en polea",
+          "setsScheme": "14×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "Acércate al fallo muscular."
+        }
+      ]
+    },
+    {
+      "weekFrom": 3,
+      "weekTo": 4,
+      "dayIndex": 2,
+      "title": "Tren superior y core",
+      "exercises": [
+        {
+          "exercise": "Remo unilateral",
+          "setsScheme": "10-12×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 7,
+          "goalTag": "strength",
+          "notesMd": "Sube carga y mantente entre 10 y 12 repeticiones."
+        },
+        {
+          "exercise": "Press militar",
+          "setsScheme": "6-10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "3 sets: mantente entre 6 y 10 repeticiones."
+        },
+        {
+          "exercise": "Curl bayesiano unilateral",
+          "setsScheme": "12-16×3",
+          "restSeconds": 90,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "hypertrophy",
+          "notesMd": "Sube repeticiones."
+        },
+        {
+          "exercise": "Curl martillo",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de acercarte al fallo en los últimos dos sets."
+        },
+        {
+          "exercise": "Escaladores cruzados",
+          "setsScheme": "40s×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "notesMd": "40 segundos por 3 sets."
+        },
+        {
+          "exercise": "Flexión + escalador",
+          "setsScheme": "40s×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "Mantente 40 segundos por lado en cada exhalación. Realiza contracción en cierre controlando tu línea alba: que tu ombligo no sobresalga. Puedes adaptar las flexiones a medias."
+        }
+      ]
+    },
+    {
+      "weekFrom": 3,
+      "weekTo": 4,
+      "dayIndex": 4,
+      "title": "Tren inferior: glúteos y cuádriceps",
+      "exercises": [
+        {
+          "exercise": "Sentadilla libre",
+          "setsScheme": "15×1 + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "notesMd": "Mejora tus cargas: mantente entre 6 y 10 repeticiones como máximo.",
+          "restSecondsMax": 300
+        },
+        {
+          "exercise": "Sentadilla búlgara con déficit",
+          "setsScheme": "10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Agrega un step para aumentar el rango de movimiento; hazla con mancuernas."
+        },
+        {
+          "exercise": "Extensión de piernas juntas",
+          "setsScheme": "10×1 + 10×1",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Dropset de 3 tiempos: 10 repeticiones con carga máxima + 5 segundos de isometría al final + bajas la carga y enseguida sacas 10 repeticiones."
+        },
+        {
+          "exercise": "Aducción en máquina",
+          "setsScheme": "10-14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "tempo": "2-3-2-1",
+          "goalTag": "hypertrophy",
+          "notesMd": "Mantén 2 segundos en cada repetición (TUT de 2 s) y trata de subir repeticiones."
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de acercarte al fallo muscular."
+        }
+      ]
+    },
+    {
+      "weekFrom": 3,
+      "weekTo": 4,
+      "dayIndex": 5,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Press militar alterno con mancuernas",
+          "setsScheme": "20×4",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Mejora tu carga externa."
+        },
+        {
+          "exercise": "Remo gorila",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "notesMd": "14 repeticiones (7 por lado) con mancuernas que te reten, pero domina primero la técnica."
+        },
+        {
+          "exercise": "Elevaciones frontales",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 con control."
+        },
+        {
+          "exercise": "Elevaciones laterales",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 con control."
+        },
+        {
+          "exercise": "Crunch de abdomen en polea alta",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Realiza contracción en cierre controlando tu línea alba: que tu ombligo no sobresalga. Observa el video de técnica."
+        },
+        {
+          "exercise": "Cardio: escaladora, caminadora o elíptica",
+          "setsScheme": "20min",
+          "notesMd": "20 minutos al final."
+        }
+      ]
+    },
+    {
+      "weekFrom": 5,
+      "weekTo": 6,
+      "dayIndex": 1,
+      "title": "Tren inferior: glúteos e isquiotibiales",
+      "exercises": [
+        {
+          "exercise": "Puentes",
+          "setsScheme": "15×1 + 15×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Primer set de 15 con un peso medio; en los siguientes 3 sets, con la carga máxima, sube de 12 a 15 repeticiones."
+        },
+        {
+          "exercise": "Peso muerto rumano",
+          "setsScheme": "10×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "Sube un poco la carga y bajamos repeticiones."
+        },
+        {
+          "exercise": "Step-up",
+          "setsScheme": "6-8×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Mejora tu carga y trata de llegar a 6 a 8 repeticiones con la carga máxima."
+        },
+        {
+          "exercise": "Abducción en polea",
+          "setsScheme": "14×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "Acércate al fallo muscular."
+        }
+      ]
+    },
+    {
+      "weekFrom": 5,
+      "weekTo": 6,
+      "dayIndex": 2,
+      "title": "Tren superior y core",
+      "exercises": [
+        {
+          "exercise": "Remo unilateral",
+          "setsScheme": "10-12×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 7,
+          "goalTag": "strength",
+          "notesMd": "Sube carga y mantente entre 10 y 12 repeticiones."
+        },
+        {
+          "exercise": "Press militar",
+          "setsScheme": "6-10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "3 sets: mantente entre 6 y 10 repeticiones."
+        },
+        {
+          "exercise": "Curl bayesiano unilateral",
+          "setsScheme": "12-18×3",
+          "restSeconds": 90,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "hypertrophy",
+          "notesMd": "Sube repeticiones."
+        },
+        {
+          "exercise": "Curl martillo",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de acercarte al fallo en los últimos dos sets."
+        },
+        {
+          "exercise": "Escaladores cruzados",
+          "setsScheme": "45s×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "notesMd": "45 segundos por 3 sets."
+        },
+        {
+          "exercise": "Flexión + escalador",
+          "setsScheme": "45s×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "Mantente 45 segundos por lado en cada exhalación. Realiza contracción en cierre controlando tu línea alba: que tu ombligo no sobresalga. Puedes adaptar las flexiones a medias."
+        }
+      ]
+    },
+    {
+      "weekFrom": 5,
+      "weekTo": 6,
+      "dayIndex": 4,
+      "title": "Tren inferior: glúteos y cuádriceps",
+      "exercises": [
+        {
+          "exercise": "Sentadilla libre",
+          "setsScheme": "15×1 + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "notesMd": "Mejora tus cargas: mantente entre 6 y 10 repeticiones como máximo.",
+          "restSecondsMax": 300
+        },
+        {
+          "exercise": "Sentadilla búlgara con déficit",
+          "setsScheme": "12×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Sube repeticiones."
+        },
+        {
+          "exercise": "Extensión de piernas juntas",
+          "setsScheme": "10×1 + 10×1",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Dropset de 3 tiempos: 10 repeticiones con carga máxima + 5 segundos de isometría al final + bajas la carga y enseguida sacas 10 repeticiones."
+        },
+        {
+          "exercise": "Aducción en máquina",
+          "setsScheme": "10-14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "tempo": "2-3-2-1",
+          "goalTag": "hypertrophy",
+          "notesMd": "Mantén 2 segundos en cada repetición (TUT de 2 s) y trata de subir repeticiones."
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de acercarte al fallo muscular."
+        }
+      ]
+    },
+    {
+      "weekFrom": 5,
+      "weekTo": 6,
+      "dayIndex": 5,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Press militar alterno con mancuernas",
+          "setsScheme": "20×4",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Mejora tu carga externa."
+        },
+        {
+          "exercise": "Remo gorila",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "notesMd": "16 repeticiones (8 por lado) con mancuernas que te reten, pero domina primero la técnica."
+        },
+        {
+          "exercise": "Elevaciones frontales",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 con control."
+        },
+        {
+          "exercise": "Elevaciones laterales",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "14 con control."
+        },
+        {
+          "exercise": "Crunch de abdomen en polea alta",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Realiza contracción en cierre controlando tu línea alba: que tu ombligo no sobresalga. Observa el video de técnica."
+        },
+        {
+          "exercise": "Cardio: escaladora, caminadora o elíptica",
+          "setsScheme": "20min",
+          "notesMd": "20 minutos al final."
+        }
+      ]
+    },
+    {
+      "weekFrom": 7,
+      "weekTo": 8,
+      "dayIndex": 1,
+      "title": "Tren inferior: glúteos e isquiotibiales",
+      "exercises": [
+        {
+          "exercise": "Puentes",
+          "setsScheme": "15×1 + 6-10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Primer set de 15 con un peso medio; en los siguientes 3 sets mejora tu carga y mantente entre 6 y 10 repeticiones."
+        },
+        {
+          "exercise": "Peso muerto rumano",
+          "setsScheme": "6-8×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "strength",
+          "notesMd": "Rétate en carga y mantente entre 6 y 8 repeticiones como máximo."
+        },
+        {
+          "exercise": "Step-up",
+          "setsScheme": "8-10×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "intensityValueMax": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Con la carga máxima mantente entre 8 y 10 repeticiones."
+        },
+        {
+          "exercise": "Abducción en polea",
+          "setsScheme": "14×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "hypertrophy",
+          "notesMd": "Acércate al fallo muscular."
+        }
+      ]
+    },
+    {
+      "weekFrom": 7,
+      "weekTo": 8,
+      "dayIndex": 2,
+      "title": "Tren superior y core",
+      "exercises": [
+        {
+          "exercise": "Remo unilateral",
+          "setsScheme": "6-10×4",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 7,
+          "goalTag": "strength",
+          "notesMd": "Mejora tu carga: mínimo 6 y máximo 10 repeticiones."
+        },
+        {
+          "exercise": "Press militar",
+          "setsScheme": "6-10×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "goalTag": "strength",
+          "notesMd": "3 sets: mantente entre 6 y 10 repeticiones."
+        },
+        {
+          "exercise": "Curl bayesiano unilateral",
+          "setsScheme": "10-14×3",
+          "restSeconds": 90,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Mejora tu carga y mantente entre 10 y 14 repeticiones."
+        },
+        {
+          "exercise": "Curl martillo",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de acercarte al fallo en todos los sets."
+        },
+        {
+          "exercise": "Escaladores cruzados",
+          "setsScheme": "1min×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 9,
+          "notesMd": "1 minuto por 3 sets."
+        },
+        {
+          "exercise": "Flexión + escalador",
+          "setsScheme": "1min×3",
+          "restSeconds": 30,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "notesMd": "Mantente 1 minuto por lado en cada exhalación. Realiza contracción en cierre controlando tu línea alba: que tu ombligo no sobresalga. Puedes adaptar las flexiones a medias."
+        }
+      ]
+    },
+    {
+      "weekFrom": 7,
+      "weekTo": 8,
+      "dayIndex": 4,
+      "title": "Tren inferior: glúteos y cuádriceps",
+      "exercises": [
+        {
+          "exercise": "Sentadilla libre",
+          "setsScheme": "15×1 + 10×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "notesMd": "Mejora tus cargas: mantente entre 6 y 10 repeticiones como máximo.",
+          "restSecondsMax": 300
+        },
+        {
+          "exercise": "Sentadilla búlgara con déficit",
+          "setsScheme": "10-14×3",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Sube repeticiones."
+        },
+        {
+          "exercise": "Extensión de piernas juntas",
+          "setsScheme": "10×1 + 10×1",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Dropset de 3 tiempos: 10 repeticiones con carga máxima + 5 segundos de isometría al final + bajas la carga y enseguida sacas 10 repeticiones."
+        },
+        {
+          "exercise": "Aducción en máquina",
+          "setsScheme": "máx×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "No cuentes repeticiones: en cada set ve por estímulo hasta que no puedas hacer ni una más."
+        },
+        {
+          "exercise": "Patada de glúteo en polea",
+          "setsScheme": "14×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Trata de acercarte al fallo muscular."
+        }
+      ]
+    },
+    {
+      "weekFrom": 7,
+      "weekTo": 8,
+      "dayIndex": 5,
+      "title": "Tren superior y cardio",
+      "exercises": [
+        {
+          "exercise": "Press militar alterno con mancuernas",
+          "setsScheme": "20×4",
+          "restSeconds": 120,
+          "intensityType": "rpe",
+          "intensityValue": 8,
+          "goalTag": "strength",
+          "notesMd": "Con la carga máxima, mejora tu técnica."
+        },
+        {
+          "exercise": "Remo gorila",
+          "setsScheme": "20×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "strength",
+          "notesMd": "20 repeticiones (10 por lado) con mancuernas que te reten, pero domina primero la técnica."
+        },
+        {
+          "exercise": "Elevaciones frontales",
+          "setsScheme": "14-16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Sube repeticiones."
+        },
+        {
+          "exercise": "Elevaciones laterales",
+          "setsScheme": "14-16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Sube repeticiones."
+        },
+        {
+          "exercise": "Crunch de abdomen en polea alta",
+          "setsScheme": "16×3",
+          "restSeconds": 60,
+          "intensityType": "rpe",
+          "intensityValue": 10,
+          "goalTag": "hypertrophy",
+          "notesMd": "Realiza contracción en cierre controlando tu línea alba: que tu ombligo no sobresalga. Observa el video de técnica."
+        },
+        {
+          "exercise": "Cardio: escaladora, caminadora o elíptica",
+          "setsScheme": "20min",
+          "notesMd": "20 minutos al final."
+        }
+      ]
+    }
+  ]
+}
