@@ -7,6 +7,9 @@ test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run coach pa
 
 const PASSWORD = "panel del equipo 2026";
 
+// Every test here seeds or resolves alerts, which moves the global badge: run them one at a time.
+test.describe.configure({ mode: "serial" });
+
 async function signInAsCoach(page: Page) {
   const email = uniqueEmail("panel-coach");
   await createUserWithPassword(email, PASSWORD);
@@ -52,6 +55,25 @@ function alertRow(page: Page, student: string, label: string) {
 async function badgeCount(page: Page): Promise<number> {
   const badge = page.getByRole("navigation", { name: "Menú del panel" }).getByLabel(/alertas sin resolver/);
   return Number((await badge.textContent()) ?? "0");
+}
+
+// The badge counts every unresolved alert (open or reviewed), and other tests add and resolve alerts
+// in parallel: compare it with the database at the same moment, never with an earlier reading.
+async function expectBadgeMatchesDatabase(page: Page) {
+  await expect
+    .poll(async () => {
+      await page.reload();
+      const stored = Number(runSqlForEmail(`select count(*) from public.alerts where status in ('open', 'acknowledged');`, ""));
+      return (await badgeCount(page)) === stored;
+    }, { timeout: 20_000 })
+    .toBe(true);
+}
+
+function painAlertStatus(student: string): string {
+  return runSqlForEmail(
+    `select a.status from public.alerts a join auth.users u on u.id = a.user_id where u.email = :'email' and a.kind = 'pain_reported';`,
+    student,
+  );
 }
 
 test("the sidebar links the admin sections and the dashboard shows its KPIs and recent students", async ({ page }) => {
@@ -100,10 +122,10 @@ test("the inbox filters by kind and status, marks an alert reviewed and resolves
   await page.getByRole("navigation", { name: "Filtrar alertas por tipo" }).getByRole("link", { name: "Todas" }).click();
 
   // "Marcar revisada": the alert stays unresolved (and in the badge) but shows as reviewed.
-  const before = await badgeCount(page);
   await pain.getByRole("button", { name: "Marcar revisada" }).click();
   await expect(pain.getByText("Revisada", { exact: true })).toBeVisible();
-  expect(await badgeCount(page)).toBe(before);
+  expect(painAlertStatus(student)).toBe("acknowledged");
+  await expectBadgeMatchesDatabase(page);
   await page.getByRole("navigation", { name: "Filtrar alertas por estado" }).getByRole("link", { name: "Revisadas" }).click();
   await expect(alertRow(page, student, "Dolor reportado")).toBeVisible();
   await expect(alertRow(page, student, "Fatiga")).toHaveCount(0);
@@ -119,7 +141,8 @@ test("the inbox filters by kind and status, marks an alert reviewed and resolves
   await form.getByLabel("Nota de resolución").fill("Hablé con ella: ajustamos el peso muerto.");
   await form.getByRole("button", { name: "Guardar resolución" }).click();
   await expect(alertRow(page, student, "Dolor reportado")).toHaveCount(0);
-  await expect.poll(() => badgeCount(page)).toBe(before - 1);
+  expect(painAlertStatus(student)).toBe("resolved");
+  await expectBadgeMatchesDatabase(page);
 
   // Resolved alerts keep who closed them and the note.
   await page.getByRole("navigation", { name: "Filtrar alertas por estado" }).getByRole("link", { name: "Resueltas" }).click();

@@ -14,9 +14,18 @@ const PASSWORD = "check-in de prueba 2026";
 // (day 1, day 2...). The student starts today (week 1 of block 1) and has an answered onboarding.
 // `completedDays` of them already have a completed session. A library item of the zone Ankle
 // ("Tobillo") with its own video is added for the suggested video.
-function seed(email: string, days: number, completedDays: number) {
+function seed(email: string, days: number, completedDays: number, { libraryItem = false } = {}) {
   const slug = uniqueEmail("ci").split("@")[0]!.toLowerCase();
   const libraryVideo = randomUUID();
+  // Only the test that checks the suggested video adds one: two tests moving their own item to the
+  // top of the shared library in parallel made each other's suggestion win.
+  const libraryItemSql = `
+     with lv as (insert into public.videos (provider, provider_id, title) values ('bunny', '${libraryVideo}', 'Tobillo ${slug}') returning id)
+     insert into public.library_items (video_id, category, body_zones, position)
+     select lv.id, 'hypopressive', array['tobillo'], 0 from lv;
+     -- New items go last in their category; put this one first so leftovers of other runs never win.
+     update public.library_items set position = (select min(position) - 1 from public.library_items where category = 'hypopressive')
+     where video_id = (select id from public.videos where provider_id = '${libraryVideo}');`;
   runSqlForEmail(
     `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published)
                 values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id),
@@ -25,13 +34,9 @@ function seed(email: string, days: number, completedDays: number) {
                 select id, 'home', 'basic', 'Casa básico ${slug}', 4 from p returning id),
           m as (insert into public.block_templates (block_id, workout_template_id, week_offset) select b.id, t.id, 0 from b, t),
           d as (insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
-                select t.id, 1, 4, n, 'Día ' || n from t, generate_series(1, ${days}) n returning id, day_index),
-          lv as (insert into public.videos (provider, provider_id, title) values ('bunny', '${libraryVideo}', 'Tobillo ${slug}') returning id)
-     insert into public.library_items (video_id, category, body_zones, position)
-     select lv.id, 'hypopressive', array['tobillo'], 0 from lv;
-     -- New items go last in their category; put this one first so leftovers of other runs never win.
-     update public.library_items set position = (select min(position) - 1 from public.library_items where category = 'hypopressive')
-     where video_id = (select id from public.videos where provider_id = '${libraryVideo}');
+                select t.id, 1, 4, n, 'Día ' || n from t, generate_series(1, ${days}) n returning id, day_index)
+     select count(*) from d;
+     ${libraryItem ? libraryItemSql : ""}
      insert into public.enrollments (user_id, program_id, status, starts_on, source)
      select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual'
        from auth.users u, public.programs p where u.email = :'email' and p.slug = '${slug}';
@@ -66,7 +71,7 @@ test("mid-week Today shows her workout and no check-in prompt", async ({ page })
 test("she completes the week, answers the check-in, sees the suggested video and edits it", async ({ page }) => {
   const email = uniqueEmail("ci-semana");
   await createUserWithPassword(email, PASSWORD);
-  const slug = seed(email, 2, 2);
+  const slug = seed(email, 2, 2, { libraryItem: true });
   await signInWithPassword(page, email, PASSWORD);
 
   // Every day is completed: Today asks for the check-in.
