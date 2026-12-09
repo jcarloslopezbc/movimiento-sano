@@ -191,8 +191,9 @@ begin
 end;
 $$;
 
--- S5: the caller starts (or continues) a program. Any active enrollment of that program is returned
--- as is (a purchase is never duplicated). Otherwise she needs a current membership whose plan
+-- S5: the caller starts (or continues) a program. An active membership enrollment of it, or an
+-- active purchase of the whole program, is returned as is (never duplicated); a partial purchase
+-- does not hide her membership. Otherwise she needs a current membership whose plan
 -- includes the published program (P0002): a lapsed membership enrollment of it resumes (its start
 -- moves by the days without membership), else a new enrollment starts today. It ends when her
 -- memberships including that program end.
@@ -217,6 +218,7 @@ begin
   select * into e from public.enrollments
   where user_id = buyer and program_id = program and status = 'active'
     and starts_on <= today and (ends_on is null or ends_on >= today)
+    and (membership_id is not null or block_from is null)
   order by starts_on desc
   limit 1;
   if found then

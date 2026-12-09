@@ -4,7 +4,7 @@
 -- and after a lapse the days without membership do not count. Per-program purchases are unchanged.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(35);
 
 -- Today in Mexico City, readable after switching to the student role.
 create temp table test_day as select public.access_today() as d;
@@ -193,6 +193,19 @@ delete from public.enrollments where user_id = '00000000-0000-0000-0000-0000000e
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000e2801", "role": "authenticated"}';
 select is((select id from public.start_membership_program('00000000-0000-0000-0000-0000000e28a2')), '00000000-0000-0000-0000-0000000e28f3'::uuid, 'a program she bought is continued, not duplicated');
+
+-- A partial purchase does not hide the membership: her plan opens the whole program.
+reset role;
+delete from public.enrollments where id = '00000000-0000-0000-0000-0000000e28f3';
+insert into public.enrollments (user_id, program_id, status, starts_on, ends_on, source, block_from, block_to)
+  values ('00000000-0000-0000-0000-0000000e2801', '00000000-0000-0000-0000-0000000e28a2', 'active', (select d from test_day), (select d from test_day) + 30, 'manual', 1, 1);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000e2801", "role": "authenticated"}';
+select is(
+  (select row(source::text, block_from, block_to)::text from public.start_membership_program('00000000-0000-0000-0000-0000000e28a2')),
+  row('membership', null::smallint, null::smallint)::text,
+  'a member with a partial purchase still gets the whole program through her membership'
+);
 
 -- Server-only functions are not callable by students.
 select throws_ok($$select public.grant_membership_payment(gen_random_uuid())$$, '42501', null, 'a student cannot grant a payment');
