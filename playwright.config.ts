@@ -60,6 +60,9 @@ export default defineConfig({
             BUNNY_REVIEW_LIBRARY_ID: "88888",
             BUNNY_REVIEW_API_KEY: "e2e-review-key",
             BUNNY_REVIEW_TUS_URL: `http://127.0.0.1:${BUNNY_MOCK_PORT}/tusupload`,
+            // Cloudflare Turnstile test keys: the widget always passes (odd/tasks/e16-turnstile.md S3).
+            TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+            TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
             // Scheduled-task routes (the review video retention e2e calls it with this secret).
             CRON_SECRET: "e2e-cron-secret",
             // The assistant talks to the stand-in with a dummy key, never to OpenRouter.

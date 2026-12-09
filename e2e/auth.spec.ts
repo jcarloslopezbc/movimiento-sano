@@ -881,3 +881,24 @@ test("sign-up from one address is limited to 5 per hour, other addresses are not
   await submit(uniqueEmail("limite-otra"));
   await expect(page.getByText(/te enviamos un correo con un enlace y un código/)).toBeVisible();
 });
+
+// Turnstile (odd/tasks/e16-turnstile.md S1): the e2e server runs with Cloudflare's always-pass test
+// keys, so every login above already goes through the widget. A request without its token is refused
+// before anything is emailed.
+test("sending a code waits for the bot check, and a request without its token is refused", async ({ page }) => {
+  await page.goto("/login");
+  const send = page.getByRole("button", { name: "Enviar código" });
+  await expect(page.locator('input[name="cf-turnstile-response"]')).toHaveCount(1);
+  await expect(send).toBeEnabled({ timeout: 15_000 });
+
+  await page.getByLabel("Correo electrónico").fill(uniqueEmail("sin-token"));
+  await page.locator('input[name="cf-turnstile-response"]').evaluate((input) => {
+    (input as HTMLInputElement).value = "";
+  });
+  await send.click();
+  await expect(page.getByText("No pudimos confirmar que eres una persona. Espera a que termine la verificación de seguridad e inténtalo de nuevo.")).toBeVisible();
+  // The widget starts over, and with a token the same request goes through.
+  await expect(send).toBeEnabled({ timeout: 15_000 });
+  await send.click();
+  await expect(page.getByLabel(/Código de \d dígitos/)).toBeVisible();
+});

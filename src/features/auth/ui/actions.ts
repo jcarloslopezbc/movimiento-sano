@@ -17,6 +17,7 @@ import {
   signInWithPassword,
   verifyLoginCode,
 } from "../application/login";
+import { checkHuman, needsHumanCheck } from "../application/human-check";
 import { AUTH_RESPONSE_MINIMUM_MS, withMinimumDuration } from "../application/minimum-duration";
 import { createRateLimiter } from "../application/rate-limiter";
 import { requestSignUpCode } from "../application/sign-up";
@@ -24,6 +25,7 @@ import { LOGIN_PATH } from "../domain/route-guard";
 import { safeNextPath } from "../domain/credentials";
 import { createSupabaseAccountRegistry } from "../infrastructure/supabase-account-registry";
 import { createSupabaseAuthGateway } from "../infrastructure/supabase-auth-gateway";
+import { createTurnstileVerifier, readTurnstileEnv } from "../infrastructure/cloudflare-turnstile";
 import {
   LOGIN_MESSAGES,
   type LoginState,
@@ -56,6 +58,29 @@ async function signUp(name: string, email: string) {
   }
 }
 
+// Turnstile token of the submitted form, checked before anything is emailed or a password is tried
+// (odd/tasks/e16-turnstile.md S1). Off while the keys are not configured.
+async function humanCheck(formData: FormData) {
+  const env = readTurnstileEnv();
+  const ip = clientIpFrom((await headers()).get("x-forwarded-for"));
+  return checkHuman(env ? createTurnstileVerifier(env.secretKey) : null, field(formData, "cf-turnstile-response"), ip);
+}
+
+// The step a refused request goes back to, with what she typed.
+function refusedState(intent: string, formData: FormData, error: string): LoginState {
+  const email = field(formData, "email");
+  switch (intent) {
+    case "sign-up":
+      return { step: "signup", name: field(formData, "name"), email, error };
+    case "resend":
+      return { step: "code", email, error };
+    case "password-sign-in":
+      return { step: "password", email, error };
+    default:
+      return { step: "email", email, error };
+  }
+}
+
 // One action for the two-step form: "send" emails the code, "verify" checks it.
 export async function loginAction(_previous: LoginState, formData: FormData): Promise<LoginState> {
   const intent = field(formData, "intent");
@@ -63,6 +88,13 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
 
   if (intent === "change-email" || intent === "use-code") return { step: "email", email };
   if (intent === "use-password") return { step: "password", email };
+
+  if (needsHumanCheck(intent)) {
+    const human = await humanCheck(formData);
+    if (human !== "ok") {
+      return refusedState(intent, formData, human === "failed" ? LOGIN_MESSAGES.humanCheck : LOGIN_MESSAGES.unavailable);
+    }
+  }
 
   if (intent === "password-sign-in") {
     const result = await withMinimumDuration(
