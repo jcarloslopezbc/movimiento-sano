@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { describe, expect, it, vi } from "vitest";
 
-import { isPermanentRefusal, transferRefusalReason } from "./supabase-enrollment-repository";
+import { createSupabaseEnrollmentRepository, isPermanentRefusal, transferRefusalReason } from "./supabase-enrollment-repository";
 
 describe("isPermanentRefusal", () => {
   it("treats data errors, constraint violations and an unknown offer as final", () => {
@@ -23,5 +24,116 @@ describe("transferRefusalReason", () => {
   it("leaves anything else as a storage failure", () => {
     expect(transferRefusalReason("40001")).toBeNull();
     expect(transferRefusalReason(undefined)).toBeNull();
+  });
+});
+
+// A client whose every table query ends in `maybeSingle` with the row set for that table.
+function fakeClient(rows: Record<string, unknown>, rpcResult: { data?: unknown; error?: { code: string; message: string } } = {}) {
+  const queried: string[] = [];
+  const client = {
+    from: (table: string) => {
+      queried.push(table);
+      const chain: Record<string, unknown> = {};
+      for (const method of ["select", "eq"]) chain[method] = () => chain;
+      chain.maybeSingle = async () => ({ data: rows[table] ?? null, error: null });
+      return chain;
+    },
+    rpc: vi.fn(async () => ({ data: null, error: null, ...rpcResult })),
+  };
+  return { supabase: client as unknown as SupabaseClient, queried, rpc: client.rpc };
+}
+
+describe("getTransfer", () => {
+  it("still finds her program transfer first, without looking at memberships", async () => {
+    const { supabase, queried } = fakeClient({ payments: { provider_session_id: "MS-AAAAAAAA", amount_mxn: "1500.00", status: "pending" } });
+    const transfer = await createSupabaseEnrollmentRepository(supabase).getTransfer("u1", "MS-AAAAAAAA");
+    expect(transfer).toEqual({ reference: "MS-AAAAAAAA", amountMxn: 1500, status: "pending" });
+    expect(queried).toEqual(["payments"]);
+  });
+
+  it("falls back to her membership transfer by reference, and is null when it is neither", async () => {
+    const found = fakeClient({ membership_payments: { provider_ref: "MS-BBBBBBBB", amount_mxn: "299.00", status: "pending" } });
+    expect(await createSupabaseEnrollmentRepository(found.supabase).getTransfer("u1", "MS-BBBBBBBB")).toEqual({ reference: "MS-BBBBBBBB", amountMxn: 299, status: "pending" });
+    expect(await createSupabaseEnrollmentRepository(fakeClient({}).supabase).getTransfer("u1", "MS-CCCCCCCC")).toBeNull();
+  });
+});
+
+describe("getCardPayment", () => {
+  it("reads a program payment as before, and a membership payment as a fallback", async () => {
+    const program = fakeClient({ payments: { status: "paid" } });
+    expect(await createSupabaseEnrollmentRepository(program.supabase).getCardPayment("u1", "cs_1")).toEqual({ status: "paid", kind: "program" });
+    expect(program.queried).toEqual(["payments"]);
+    const membership = fakeClient({ membership_payments: { status: "paid" } });
+    expect(await createSupabaseEnrollmentRepository(membership.supabase).getCardPayment("u1", "cs_2")).toEqual({ status: "paid", kind: "membership" });
+    expect(await createSupabaseEnrollmentRepository(fakeClient({}).supabase).getCardPayment("u1", "cs_3")).toBeNull();
+  });
+});
+
+describe("getMembershipPrice", () => {
+  it("is on sale only when both the price and its plan are active, and reads the amount as a number", async () => {
+    const row = { id: "p1", plan_id: "pl1", period: "annual", payment_type: "card", price_mxn: "3000.00", is_active: true, membership_plans: { title: "Completa", is_active: true } };
+    const repository = (r: unknown) => createSupabaseEnrollmentRepository(fakeClient({ membership_prices: r }).supabase);
+    expect(await repository(row).getMembershipPrice("p1")).toEqual({ id: "p1", planId: "pl1", planTitle: "Completa", period: "annual", paymentType: "card", priceMxn: 3000, isActive: true });
+    expect((await repository({ ...row, membership_plans: { title: "Completa", is_active: false } }).getMembershipPrice("p1"))?.isActive).toBe(false);
+    expect(await repository(null).getMembershipPrice("p1")).toBeNull();
+  });
+});
+
+describe("membership RPCs", () => {
+  it("records a checkout through record_membership_checkout, final refusals as CheckoutRejectedError", async () => {
+    const ok = fakeClient({});
+    await createSupabaseEnrollmentRepository(ok.supabase).recordMembershipCheckout({ sessionId: "cs_1", userId: "u1", priceId: "p1", amountMxn: 299.5, paid: true });
+    expect(ok.rpc).toHaveBeenCalledWith("record_membership_checkout", { session: "cs_1", buyer: "u1", price: "p1", amount: 299.5, paid: true });
+    const refused = fakeClient({}, { error: { code: "P0002", message: "not a card price" } });
+    await expect(createSupabaseEnrollmentRepository(refused.supabase).recordMembershipCheckout({ sessionId: "cs_1", userId: "u1", priceId: "p1", amountMxn: 1, paid: true })).rejects.toThrow(/refused/);
+  });
+
+  it("requests a transfer through request_membership_transfer and maps its refusals", async () => {
+    const ok = fakeClient({}, { data: { provider_ref: "MS-DDDDDDDD", amount_mxn: "299.00", status: "pending" } });
+    expect(await createSupabaseEnrollmentRepository(ok.supabase).requestMembershipTransfer("p1")).toEqual({ reference: "MS-DDDDDDDD", amountMxn: 299, status: "pending" });
+    expect(ok.rpc).toHaveBeenCalledWith("request_membership_transfer", { price: "p1" });
+    const off = fakeClient({}, { error: { code: "55000", message: "off" } });
+    await expect(createSupabaseEnrollmentRepository(off.supabase).requestMembershipTransfer("p1")).rejects.toMatchObject({ reason: "disabled" });
+  });
+});
+
+describe("readStorefront", () => {
+  const rows: Record<string, unknown> = {
+    program_offers: [{ id: "o1", program_id: "pg1", title: "Dos meses", price_mxn: "1500.00", periods: 1, access_months: 3 }],
+    programs: [],
+    payment_settings: { transfer_enabled: true, clabe: "012180001234567891", bank: "BBVA", recipient: "Movimiento Sano" },
+    membership_plans: [{ id: "pl1", title: "Completa", description: null }],
+    membership_prices: [{ id: "pr1", plan_id: "pl1", period: "monthly", payment_type: "card", price_mxn: "299.00" }],
+  };
+  const rpcs: Record<string, unknown> = {
+    storefront_programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1 }],
+    next_purchasable_block: 1,
+    program_block_count: 4,
+    program_outline: [],
+    // Published programs of plans on sale, named even without an offer or an enrollment.
+    membership_plan_programs_on_sale: [
+      { plan_id: "pl1", program_id: "pg1", title: "Core Sano" },
+      { plan_id: "pl1", program_id: "pg9", title: "Fuerza" },
+    ],
+  };
+  const supabase = {
+    from: (table: string) => {
+      const result = { data: rows[table] ?? null, error: null };
+      const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
+      for (const method of ["select", "eq", "order"]) chain[method] = () => chain;
+      return chain;
+    },
+    rpc: async (name: string) => ({ data: rpcs[name] ?? null, error: null }),
+  } as unknown as SupabaseClient;
+
+  it("keeps the programs and offers as before and adds the plans, naming every published program of each plan", async () => {
+    const storefront = await createSupabaseEnrollmentRepository(supabase).readStorefront();
+    expect(storefront.transfersEnabled).toBe(true);
+    expect(storefront.programs).toEqual([
+      { id: "pg1", title: "Core Sano", monthsPerPeriod: 1, nextBlock: 1, offers: [{ id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1, accessMonths: 3 }], blockCount: 4, outline: [] },
+    ]);
+    expect(storefront.plans).toEqual([
+      { id: "pl1", title: "Completa", description: null, programTitles: ["Core Sano", "Fuerza"], prices: [{ id: "pr1", period: "monthly", paymentType: "card", priceMxn: 299 }] },
+    ]);
   });
 });

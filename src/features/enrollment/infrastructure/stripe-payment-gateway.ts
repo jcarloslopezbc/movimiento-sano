@@ -2,6 +2,8 @@ import "server-only";
 
 import Stripe from "stripe";
 
+import { periodLabel } from "@/features/membership/domain/membership";
+
 import { CHECKOUT_CURRENCY, type CompletedCheckout, type PaymentEvent, REVIEW_PRODUCT_NAME, toCents } from "../domain/checkout";
 import type { PaymentGateway } from "../application/ports";
 
@@ -25,9 +27,11 @@ export function readStripeEnv(source: Record<string, string | undefined> = proce
 
 // Marks the sessions this app creates, so a session of another integration on the same Stripe
 // account is never granted.
-const CHECKOUT_SOURCE = "guia-anual";
+export const CHECKOUT_SOURCE = "guia-anual";
 // Marks the sessions that pay for a technique review instead of an offer.
 const REVIEW_KIND = "technique_review";
+// Marks the sessions that pay a prepaid membership price (odd/tasks/e18-membership.md S3).
+const MEMBERSHIP_KIND = "membership";
 
 function toPaymentEvent(session: Stripe.Checkout.Session): PaymentEvent | null {
   const userId = session.client_reference_id;
@@ -42,6 +46,10 @@ function toPaymentEvent(session: Stripe.Checkout.Session): PaymentEvent | null {
     paid: session.payment_status === "paid",
   };
   if (session.metadata?.kind === REVIEW_KIND) return { type: "review_checkout_completed", checkout: paid };
+  if (session.metadata?.kind === MEMBERSHIP_KIND) {
+    const priceId = session.metadata?.price_id;
+    return priceId ? { type: "membership_checkout_completed", checkout: { ...paid, priceId } } : null;
+  }
   const offerId = session.metadata?.offer_id;
   if (!offerId) return null;
   const checkout: CompletedCheckout = { ...paid, offerId };
@@ -81,6 +89,27 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
         client_reference_id: userId,
         metadata: { source: CHECKOUT_SOURCE, kind: REVIEW_KIND, user_id: userId, price_cents: String(cents) },
         line_items: [{ quantity: 1, price_data: { currency: CHECKOUT_CURRENCY, unit_amount: cents, product_data: { name: REVIEW_PRODUCT_NAME } } }],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      if (!session.url) throw new Error("Stripe returned a Checkout Session without a URL");
+      return { url: session.url };
+    },
+
+    async createMembershipCheckoutSession({ userId, price, successUrl, cancelUrl }) {
+      const cents = toCents(price.priceMxn);
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        // Cards only: transfers have their own flow (odd/tasks/e18-membership.md S3).
+        allowed_payment_method_types: ["card"],
+        client_reference_id: userId,
+        metadata: { source: CHECKOUT_SOURCE, kind: MEMBERSHIP_KIND, user_id: userId, price_id: price.id, price_cents: String(cents) },
+        line_items: [
+          {
+            quantity: 1,
+            price_data: { currency: CHECKOUT_CURRENCY, unit_amount: cents, product_data: { name: `${price.planTitle} · ${periodLabel(price.period)}` } },
+          },
+        ],
         success_url: successUrl,
         cancel_url: cancelUrl,
       });

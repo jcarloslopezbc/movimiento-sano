@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { CheckoutOffer } from "../domain/checkout";
+import { isMembershipPaymentType, isMembershipPeriod } from "@/features/membership/domain/membership";
+
+import type { CheckoutOffer, MembershipCheckoutPrice } from "../domain/checkout";
+import type { MembershipPlanOffer, MembershipPriceOffer } from "../domain/membership-offers";
 import { CheckoutRejectedError, type EnrollmentRepository, TransferRefusedError } from "../application/ports";
 import type { OutlineBlock, PaymentStatus, StorefrontOffer, StorefrontProgram, TransferPayment, TransferRefusal } from "../domain/storefront";
 
@@ -46,13 +49,14 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
     },
 
     async readStorefront() {
-      const [offersResult, programsResult, settings, onSale] = await Promise.all([
+      const [offersResult, programsResult, settings, onSale, plans] = await Promise.all([
         supabase.from("program_offers").select("id, program_id, title, price_mxn, periods, access_months").eq("is_active", true).order("price_mxn"),
         // Programs she is enrolled in (RLS), plus every published program on sale
         // (`storefront_programs`, readable before her first purchase).
         supabase.from("programs").select("id, title, months_per_period").order("title"),
         supabase.from("payment_settings").select("transfer_enabled, clabe, bank, recipient").maybeSingle(),
         supabase.rpc("storefront_programs"),
+        readMembershipPlans(supabase),
       ]);
       if (offersResult.error) throw new Error(`Could not read the offers: ${offersResult.error.message}`, { cause: offersResult.error });
       if (programsResult.error) throw new Error(`Could not read the programs: ${programsResult.error.message}`, { cause: programsResult.error });
@@ -87,7 +91,11 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
           };
         }),
       );
-      return { transfersEnabled: toTransferAccount(settings.data as SettingsRow | null) !== null, programs };
+      return {
+        transfersEnabled: toTransferAccount(settings.data as SettingsRow | null) !== null,
+        programs,
+        plans,
+      };
     },
 
     async requestTransfer(offerId) {
@@ -107,7 +115,18 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
         .eq("user_id", userId)
         .maybeSingle();
       if (error) throw new Error(`Could not read the transfer: ${error.message}`, { cause: error });
-      return data ? toTransfer(data as PaymentRow) : null;
+      if (data) return toTransfer(data as PaymentRow);
+
+      // Not a program payment: it may be her membership transfer (references never collide).
+      const membership = await supabase
+        .from("membership_payments")
+        .select("provider_ref, amount_mxn, status")
+        .eq("provider", "transfer")
+        .eq("provider_ref", reference)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (membership.error) throw new Error(`Could not read the membership transfer: ${membership.error.message}`, { cause: membership.error });
+      return membership.data ? toMembershipTransfer(membership.data as MembershipPaymentRow) : null;
     },
 
     async getTransferAccount() {
@@ -125,7 +144,55 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
         .eq("user_id", userId)
         .maybeSingle();
       if (error) throw new Error(`Could not read the payment: ${error.message}`, { cause: error });
-      return data ? { status: (data as { status: PaymentStatus }).status } : null;
+      if (data) return { status: (data as { status: PaymentStatus }).status, kind: "program" };
+
+      const membership = await supabase
+        .from("membership_payments")
+        .select("status")
+        .eq("provider", "stripe")
+        .eq("provider_ref", sessionId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (membership.error) throw new Error(`Could not read the membership payment: ${membership.error.message}`, { cause: membership.error });
+      return membership.data ? { status: (membership.data as { status: PaymentStatus }).status, kind: "membership" } : null;
+    },
+
+    async getMembershipPrice(priceId): Promise<MembershipCheckoutPrice | null> {
+      const { data, error } = await supabase
+        .from("membership_prices")
+        .select("id, plan_id, period, payment_type, price_mxn, is_active, membership_plans!inner(title, is_active)")
+        .eq("id", priceId)
+        .maybeSingle();
+      if (error) throw new Error(`Could not read the membership price: ${error.message}`, { cause: error });
+      if (!data) return null;
+      const row = data as unknown as MembershipPriceRow;
+      // The enums come from the database; an unknown value means the app is behind a migration.
+      if (!isMembershipPeriod(row.period) || !isMembershipPaymentType(row.payment_type)) {
+        throw new Error(`Membership price ${row.id} has an unknown period or payment type`);
+      }
+      return {
+        id: row.id,
+        planId: row.plan_id,
+        planTitle: row.membership_plans.title,
+        period: row.period,
+        paymentType: row.payment_type,
+        priceMxn: Number(row.price_mxn),
+        isActive: row.is_active && row.membership_plans.is_active,
+      };
+    },
+
+    async recordMembershipCheckout({ sessionId, userId, priceId, amountMxn, paid }) {
+      const { error } = await supabase.rpc("record_membership_checkout", { session: sessionId, buyer: userId, price: priceId, amount: amountMxn, paid });
+      if (error && isPermanentRefusal(error.code)) throw new CheckoutRejectedError(`${error.code} ${error.message}`, { cause: error });
+      if (error) throw new Error(`Could not record the membership checkout: ${error.message}`, { cause: error });
+    },
+
+    async requestMembershipTransfer(priceId) {
+      const { data, error } = await supabase.rpc("request_membership_transfer", { price: priceId });
+      const reason = transferRefusalReason(error?.code);
+      if (reason) throw new TransferRefusedError(reason);
+      if (error) throw new Error(`Could not request the membership transfer: ${error.message}`, { cause: error });
+      return toMembershipTransfer(data as MembershipPaymentRow);
     },
   };
 }
@@ -141,10 +208,53 @@ export function isPermanentRefusal(code: string | undefined): boolean {
 type ProgramRow = { id: string; title: string; months_per_period: number };
 type StorefrontOfferRow = { id: string; program_id: string; title: string; price_mxn: number | string; periods: number | null; access_months: number };
 type PaymentRow = { provider_session_id: string; amount_mxn: number | string; status: PaymentStatus };
+type MembershipPaymentRow = { provider_ref: string; amount_mxn: number | string; status: PaymentStatus };
+type MembershipPriceRow = {
+  id: string;
+  plan_id: string;
+  period: string;
+  payment_type: string;
+  price_mxn: number | string;
+  is_active: boolean;
+  membership_plans: { title: string; is_active: boolean };
+};
 type SettingsRow = { transfer_enabled: boolean; clabe: string | null; bank: string | null; recipient: string | null };
 
 function toTransfer(row: PaymentRow): TransferPayment {
   return { reference: row.provider_session_id, amountMxn: Number(row.amount_mxn), status: row.status };
+}
+
+function toMembershipTransfer(row: MembershipPaymentRow): TransferPayment {
+  return { reference: row.provider_ref, amountMxn: Number(row.amount_mxn), status: row.status };
+}
+
+// Plans on sale with their prices on sale, and the ids of the programs they include (student
+// client: RLS shows only plans on sale; the filters keep a staff member's view the same).
+async function readMembershipPlans(supabase: SupabaseClient): Promise<MembershipPlanOffer[]> {
+  const [plans, links, prices] = await Promise.all([
+    supabase.from("membership_plans").select("id, title, description").eq("is_active", true).order("position").order("title"),
+    // Titles of the published programs of plans on sale: she cannot read those programs herself.
+    supabase.rpc("membership_plan_programs_on_sale"),
+    supabase.from("membership_prices").select("id, plan_id, period, payment_type, price_mxn").eq("is_active", true).order("price_mxn"),
+  ]);
+  if (plans.error) throw new Error(`Could not read the membership plans: ${plans.error.message}`, { cause: plans.error });
+  if (links.error) throw new Error(`Could not read the plan programs: ${links.error.message}`, { cause: links.error });
+  if (prices.error) throw new Error(`Could not read the membership prices: ${prices.error.message}`, { cause: prices.error });
+
+  const pricesByPlan = new Map<string, MembershipPriceOffer[]>();
+  for (const row of prices.data as { id: string; plan_id: string; period: string; payment_type: string; price_mxn: number | string }[]) {
+    if (!isMembershipPeriod(row.period) || !isMembershipPaymentType(row.payment_type)) continue;
+    const list = pricesByPlan.get(row.plan_id) ?? [];
+    list.push({ id: row.id, period: row.period, paymentType: row.payment_type, priceMxn: Number(row.price_mxn) });
+    pricesByPlan.set(row.plan_id, list);
+  }
+  return (plans.data as { id: string; title: string; description: string | null }[]).map((plan) => ({
+    id: plan.id,
+    title: plan.title,
+    description: plan.description,
+    programTitles: (links.data as { plan_id: string; title: string }[]).filter((l) => l.plan_id === plan.id).map((l) => l.title),
+    prices: pricesByPlan.get(plan.id) ?? [],
+  }));
 }
 
 // Details count only when the administrator enabled transfers (the database already requires all

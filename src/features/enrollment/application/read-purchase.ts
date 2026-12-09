@@ -16,7 +16,7 @@ export async function readTransferInstructions(
   return { status: "found", transfer, account };
 }
 
-export type CardPaymentReading = { status: "recorded"; payment: PaymentStatus } | { status: "not_yet" };
+export type CardPaymentReading = { status: "recorded"; payment: PaymentStatus; kind: "program" | "membership" } | { status: "not_yet" };
 
 // Whether the webhook has recorded her card payment of this Checkout session yet.
 export async function readCardPayment(
@@ -25,5 +25,5 @@ export async function readCardPayment(
 ): Promise<CardPaymentReading> {
   if (!request.sessionId) return { status: "not_yet" };
   const payment = await deps.repository.getCardPayment(request.userId, request.sessionId);
-  return payment ? { status: "recorded", payment: payment.status } : { status: "not_yet" };
+  return payment ? { status: "recorded", payment: payment.status, kind: payment.kind } : { status: "not_yet" };
 }

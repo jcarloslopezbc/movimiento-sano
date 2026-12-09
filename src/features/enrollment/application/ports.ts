@@ -1,4 +1,4 @@
-import type { CheckoutOffer, PaymentEvent } from "../domain/checkout";
+import type { CheckoutOffer, MembershipCheckoutPrice, PaymentEvent } from "../domain/checkout";
 import type { PaymentStatus, Storefront, TransferAccount, TransferPayment, TransferRefusal } from "../domain/storefront";
 
 // What the enrollment use cases need from storage (Supabase in production).
@@ -20,8 +20,18 @@ export interface EnrollmentRepository {
   getTransfer(userId: string, reference: string): Promise<TransferPayment | null>;
   // The bank details, only while transfers are enabled and complete; null otherwise.
   getTransferAccount(): Promise<TransferAccount | null>;
-  // Her card payment of a Checkout session; null until the webhook records it.
-  getCardPayment(userId: string, sessionId: string): Promise<{ status: PaymentStatus } | null>;
+  // Her card payment of a Checkout session (a program or a membership); null until the webhook
+  // records it.
+  getCardPayment(userId: string, sessionId: string): Promise<{ status: PaymentStatus; kind: "program" | "membership" } | null>;
+  // A membership price whether or not it is on sale (check `isActive`); null when it does not
+  // exist or the caller may not see it.
+  getMembershipPrice(priceId: string): Promise<MembershipCheckoutPrice | null>;
+  // Records a prepaid membership Checkout Session and grants it when paid; safe to repeat for the
+  // same session. Throws `CheckoutRejectedError` when the database refuses it for good.
+  recordMembershipCheckout(checkout: { sessionId: string; userId: string; priceId: string; amountMxn: number; paid: boolean }): Promise<void>;
+  // Creates (or returns the one already pending for) her bank transfer of a membership price;
+  // throws `TransferRefusedError` when the database refuses it.
+  requestMembershipTransfer(priceId: string): Promise<TransferPayment>;
 }
 
 export class TransferRefusedError extends Error {
@@ -45,6 +55,13 @@ export type ReviewCheckoutSessionRequest = {
   cancelUrl: string;
 };
 
+export type MembershipCheckoutSessionRequest = {
+  userId: string;
+  price: MembershipCheckoutPrice;
+  successUrl: string;
+  cancelUrl: string;
+};
+
 export type WebhookParse = { status: "invalid_signature" } | { status: "event"; event: PaymentEvent };
 
 // The payment provider (Stripe, spec §2). Use cases never see its SDK.
@@ -53,6 +70,8 @@ export interface PaymentGateway {
   createCheckoutSession(request: CheckoutSessionRequest): Promise<{ url: string }>;
   // Starts a hosted card checkout for one technique review (odd/tasks/e15-technique-review.md S3).
   createReviewCheckoutSession(request: ReviewCheckoutSessionRequest): Promise<{ url: string }>;
+  // Starts a hosted card checkout for one prepaid membership price (odd/tasks/e18-membership.md S3).
+  createMembershipCheckoutSession(request: MembershipCheckoutSessionRequest): Promise<{ url: string }>;
   // Verifies the provider's signature over the raw body and reads the event.
   parseWebhook(rawBody: string, signature: string | null): WebhookParse;
 }

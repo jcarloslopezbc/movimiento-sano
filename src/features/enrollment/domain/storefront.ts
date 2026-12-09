@@ -1,6 +1,8 @@
 // What the student screens show about offers, transfers and block status. Pure, no I/O.
 // UI copy is neutral Spanish; identifiers stay in English.
 
+import type { MembershipPlanOffer } from "./membership-offers";
+
 export type StorefrontOffer = {
   id: string;
   title: string;
@@ -26,7 +28,7 @@ export type StorefrontProgram = {
   outline: OutlineBlock[];
 };
 
-export type Storefront = { transfersEnabled: boolean; programs: StorefrontProgram[] };
+export type Storefront = { transfersEnabled: boolean; programs: StorefrontProgram[]; plans: MembershipPlanOffer[] };
 
 export type TransferAccount = { clabe: string; bank: string; recipient: string };
 

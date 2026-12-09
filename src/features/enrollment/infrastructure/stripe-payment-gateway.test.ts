@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 
-import { OFFER } from "../application/fake-gateway.test-support";
+import { MEMBERSHIP_PRICE, OFFER } from "../application/fake-gateway.test-support";
 
 vi.mock("server-only", () => ({}));
 const { createStripePaymentGateway, readStripeEnv } = await import("./stripe-payment-gateway");
@@ -63,5 +63,32 @@ describe("readStripeEnv", () => {
       appUrl: "https://app.example",
     });
     expect(readStripeEnv({ STRIPE_SECRET_KEY: "sk_test_x" })).toMatchObject({ webhookSecret: null, appUrl: null });
+  });
+});
+
+describe("createMembershipCheckoutSession", () => {
+  it("creates a one-time card payment in MXN priced in centavos from the stored price, tagged as a membership", async () => {
+    const create = vi.fn(async () => ({ url: "https://checkout.stripe.com/c/pay/cs_2" }));
+    const stripe = { checkout: { sessions: { create } } } as unknown as Stripe;
+    const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, stripe);
+
+    const session = await gateway.createMembershipCheckoutSession({ userId: "user-1", price: MEMBERSHIP_PRICE, successUrl: "https://app.example/ok", cancelUrl: "https://app.example/no" });
+
+    expect(session).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_2" });
+    expect(create).toHaveBeenCalledWith({
+      mode: "payment",
+      allowed_payment_method_types: ["card"],
+      client_reference_id: "user-1",
+      metadata: { source: "guia-anual", kind: "membership", user_id: "user-1", price_id: MEMBERSHIP_PRICE.id, price_cents: "29950" },
+      line_items: [{ quantity: 1, price_data: { currency: "mxn", unit_amount: 29950, product_data: { name: "Membresía Completa · Mensual" } } }],
+      success_url: "https://app.example/ok",
+      cancel_url: "https://app.example/no",
+    });
+  });
+
+  it("throws when Stripe returns no checkout URL", async () => {
+    const stripe = { checkout: { sessions: { create: vi.fn(async () => ({ url: null })) } } } as unknown as Stripe;
+    const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, stripe);
+    await expect(gateway.createMembershipCheckoutSession({ userId: "u", price: MEMBERSHIP_PRICE, successUrl: "a", cancelUrl: "b" })).rejects.toThrow(/without a URL/);
   });
 });

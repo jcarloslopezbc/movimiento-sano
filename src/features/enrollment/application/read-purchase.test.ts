@@ -31,12 +31,17 @@ describe("readTransferInstructions", () => {
 
 describe("readCardPayment", () => {
   it("finds her payment of a Checkout session, or says it is not recorded yet", async () => {
-    const repository = fakeEnrollmentRepository({ getCardPayment: vi.fn(async () => ({ status: "paid" as const })) });
-    expect(await readCardPayment({ repository }, { userId: "u1", sessionId: "cs_1" })).toEqual({ status: "recorded", payment: "paid" });
+    const repository = fakeEnrollmentRepository({ getCardPayment: vi.fn(async () => ({ status: "paid" as const, kind: "program" as const })) });
+    expect(await readCardPayment({ repository }, { userId: "u1", sessionId: "cs_1" })).toEqual({ status: "recorded", payment: "paid", kind: "program" });
     expect(repository.getCardPayment).toHaveBeenCalledWith("u1", "cs_1");
 
     const empty = fakeEnrollmentRepository({ getCardPayment: vi.fn(async () => null) });
     expect(await readCardPayment({ repository: empty }, { userId: "u1", sessionId: "cs_1" })).toEqual({ status: "not_yet" });
     expect(await readCardPayment({ repository: empty }, { userId: "u1", sessionId: undefined })).toEqual({ status: "not_yet" });
+  });
+
+  it("tells a membership payment from a program payment, so the page can word it", async () => {
+    const repository = fakeEnrollmentRepository({ getCardPayment: vi.fn(async () => ({ status: "paid" as const, kind: "membership" as const })) });
+    expect(await readCardPayment({ repository }, { userId: "u1", sessionId: "cs_2" })).toEqual({ status: "recorded", payment: "paid", kind: "membership" });
   });
 });
