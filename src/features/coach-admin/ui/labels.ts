@@ -71,4 +71,4 @@ export const ENROLLMENT_STATUS_LABELS = {
   refunded: "Reembolsada",
 } as const;
 
-export const ENROLLMENT_SOURCE_LABELS = { stripe: "Tarjeta", transfer: "Transferencia", manual: "Manual" } as const;
+export const ENROLLMENT_SOURCE_LABELS = { stripe: "Tarjeta", transfer: "Transferencia", manual: "Manual", membership: "Membresía" } as const;
