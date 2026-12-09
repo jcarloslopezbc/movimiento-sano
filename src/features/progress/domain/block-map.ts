@@ -1,4 +1,4 @@
-// The map of the 12 blocks (odd/tasks/e8-progress.md S4): which ones she has finished, which one
+// The map of the program's blocks (odd/tasks/e8-progress.md S4): which ones she has finished, which one
 // she is in, which ones she bought and are not open yet, and which ones she has not bought.
 // The unlock date comes from the same drip as `currentPosition` (and the database's
 // `block_unlocked`), so the map and the Today screen cannot disagree.
@@ -8,7 +8,6 @@ import { currentPosition, type EnrollmentClock } from "@/features/workout-sessio
 import { addDays, daysBetween } from "./dates";
 
 const DAYS_PER_BLOCK = 28;
-const LAST_BLOCK = 12;
 
 // The day a block opens: `startsOn + 28 x (position - first - unlockOffset)` days, never before `startsOn`.
 export function unlockDate(clock: EnrollmentClock, position: number): string {
@@ -35,7 +34,8 @@ export type BlockMapInput = {
 export function blockMap({ clock, today, blocks, done, prescribed }: BlockMapInput): BlockMapEntry[] {
   const current = currentPosition(clock, today);
   const first = clock.blockFrom ?? 1;
-  const last = Math.min(clock.blockTo ?? LAST_BLOCK, LAST_BLOCK);
+  const lastBlock = clock.blockCount ?? Number.POSITIVE_INFINITY;
+  const last = Math.min(clock.blockTo ?? lastBlock, lastBlock);
   return [...blocks]
     .sort((a, b) => a.position - b.position)
     .map(({ position, title }): BlockMapEntry => {

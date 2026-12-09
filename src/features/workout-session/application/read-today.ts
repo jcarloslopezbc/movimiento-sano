@@ -76,6 +76,7 @@ export async function readToday(
       suggestion: rule
         ? suggestProgression({
             block: { position: position.blockPosition, ...rule },
+            blockCount: enrollment.blockCount,
             weekInBlock: position.weekInBlock,
             setsScheme: exercise.setsScheme,
             history: history[exercise.exerciseId] ?? [],

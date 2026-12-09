@@ -14,6 +14,7 @@ function input(over: Partial<ProgressionInput> & { rule?: ProgressionRule; posit
   const { rule = "load_priority", position = 7, ...rest } = over;
   return {
     block: { position, rpeMin: 7, rpeMax: 9, rirTarget: 2, progressionRule: rule, fatigueGate: null },
+    blockCount: 12,
     weekInBlock: 1,
     setsScheme: REPS_8_12,
     history: [{ sets: [set(12), set(12), set(12)] }],
@@ -211,6 +212,12 @@ describe("deload", () => {
     for (const week of [1, 2, 3, 4]) {
       expect(suggestProgression(input({ rule: "deload", position: 11, weekInBlock: week }))?.action).toBe("hold");
     }
+  });
+  it("the last block of a shorter program suggests reducing the volume in the reason", () => {
+    const out = suggestProgression(input({ rule: "deload", position: 2, blockCount: 2 }));
+    expect(out?.reason).toContain("Bloque 2");
+    expect(out?.reason).toContain("reduce el volumen");
+    expect(suggestProgression(input({ rule: "deload", position: 12, blockCount: 14 }))?.reason).not.toContain("reduce el volumen");
   });
   it("block 12 suggests reducing the volume in the reason", () => {
     const out = suggestProgression(input({ rule: "deload", position: 12 }));

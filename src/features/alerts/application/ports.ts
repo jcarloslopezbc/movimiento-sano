@@ -24,6 +24,8 @@ export type ActiveStudent = {
   unlockOffset: number;
   blockFrom: number | null;
   blockTo: number | null;
+  // Blocks the program has: a whole-program enrollment (null range) and the drip stop at its last block.
+  blockCount: number;
 };
 
 export interface DashboardSource {

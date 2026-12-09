@@ -4,7 +4,7 @@ import { currentPosition, type EnrollmentClock } from "@/features/workout-sessio
 
 import { type BlockMapInput, blockMap, unlockDate } from "./block-map";
 
-const WHOLE: EnrollmentClock = { startsOn: "2026-12-01", unlockOffset: 0, blockFrom: null, blockTo: null };
+const WHOLE: EnrollmentClock = { startsOn: "2026-12-01", unlockOffset: 0, blockFrom: null, blockTo: null, blockCount: 12 };
 
 describe("unlockDate", () => {
   it.each([
@@ -89,5 +89,13 @@ describe("blockMap", () => {
     expect(map[0]).toMatchObject({ status: "locked", unlocksOn: "2026-12-01", daysUntilUnlock: 6 });
     expect(map[1]).toMatchObject({ status: "locked", unlocksOn: "2026-12-29", daysUntilUnlock: 34 });
     expect(map[2]).toMatchObject({ status: "not_purchased" });
+  });
+
+  it("treats an open-ended enrollment as the whole program of its real block count", () => {
+    const two = TITLES.slice(0, 2);
+    const map = blockMap(input({ clock: { ...WHOLE, blockCount: 2 }, blocks: two, today: "2026-12-01" }));
+    expect(map.map((entry) => entry.status)).toEqual(["current", "locked"]);
+    const late = blockMap(input({ clock: { ...WHOLE, blockCount: 2 }, blocks: two, today: "2028-01-01" }));
+    expect(late.map((entry) => entry.status)).toEqual(["completed", "current"]);
   });
 });

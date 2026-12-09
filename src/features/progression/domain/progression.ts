@@ -11,7 +11,7 @@ export type SuggestionUnit = "reps" | "seconds" | "kg" | "sets";
 export type Suggestion = { action: ProgressionAction; amount?: number; unit?: SuggestionUnit; reason: string };
 
 export type BlockRule = {
-  position: number; // 1-12
+  position: number; // 1..the program's block count
   rpeMin: number | null;
   rpeMax: number | null;
   rirTarget: number | null;
@@ -25,6 +25,7 @@ export type ExerciseSession = { sets: LoggedSet[] };
 
 export type ProgressionInput = {
   block: BlockRule;
+  blockCount: number; // blocks of the program: its last one is the deload week
   weekInBlock: number; // 1-4
   setsScheme: SetGroup[];
   history: ExerciseSession[]; // completed sessions of this exercise, most recent first (last 2 are used)
@@ -36,6 +37,7 @@ const TIME_STEP_SECONDS = 5;
 // What the last session says about the prescription, computed once and shared by every rule.
 type Context = {
   block: BlockRule;
+  blockCount: number;
   week: number;
   repBased: boolean;
   allAtTop: boolean;
@@ -71,6 +73,7 @@ function buildContext(input: ProgressionInput): Context | null {
   const rpes = last.sets.flatMap((set) => (set.rpe === null ? [] : [set.rpe]));
   return {
     block: input.block,
+    blockCount: input.blockCount,
     week: input.weekInBlock,
     repBased,
     allAtTop,
@@ -140,9 +143,9 @@ function volumePriority(ctx: Context): Suggestion {
   return ctx.allAtTop ? addSet(why) : addReps(ctx, 2, why);
 }
 
-// Deload never increases. Block 12 keeps the action as `hold` and asks, in the reason, to cut volume.
+// Deload never increases. The program's last block keeps the action as `hold` and asks, in the reason, to cut volume.
 function deload(ctx: Context): Suggestion {
-  if (ctx.block.position === 12) {
+  if (ctx.block.position === ctx.blockCount) {
     return hold(`${prefix(ctx)} semana de descarga: mantén la carga y reduce el volumen (una serie menos por ejercicio).`);
   }
   return hold(`${prefix(ctx)} bloque de descarga: mantén carga y volumen, no progreses.`);

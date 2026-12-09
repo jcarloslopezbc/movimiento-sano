@@ -34,8 +34,6 @@ export type TransferPayment = { reference: string; amountMxn: number; status: Pa
 
 export type TransferRefusal = "unauthenticated" | "disabled" | "not_on_sale" | "nothing_to_buy";
 
-const LAST_BLOCK = 12;
-
 export function formatPrice(priceMxn: number): string {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(priceMxn);
 }
@@ -44,13 +42,16 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+// `blockCount`: how many blocks the program has (its outline, which lists every block).
+export type OfferContext = { monthsPerPeriod: number | null; nextBlock: number | null; blockCount: number };
+
 export type OfferView = { price: string; includes: string | null; access: string };
 
 // What an offer gives her: the block range counted from her next block (the same rule as
-// `grant_payment`: periods x months per period blocks, never past block 12).
+// `grant_payment`: periods x months per period blocks, never past the program's last block).
 export function presentOffer(
   offer: StorefrontOffer,
-  context: { monthsPerPeriod: number | null; nextBlock: number | null },
+  context: OfferContext,
 ): OfferView {
   return {
     price: formatPrice(offer.priceMxn),
@@ -59,10 +60,10 @@ export function presentOffer(
   };
 }
 
-function includesLabel(offer: StorefrontOffer, { monthsPerPeriod, nextBlock }: { monthsPerPeriod: number | null; nextBlock: number | null }): string | null {
+function includesLabel(offer: StorefrontOffer, { monthsPerPeriod, nextBlock, blockCount }: OfferContext): string | null {
   if (nextBlock === null) return null;
   if (offer.periods !== null && monthsPerPeriod === null) return plural(offer.periods, "periodo", "periodos") + " del programa";
-  const last = offer.periods === null ? LAST_BLOCK : Math.min(nextBlock + offer.periods * monthsPerPeriod! - 1, LAST_BLOCK);
+  const last = offer.periods === null ? blockCount : Math.min(nextBlock + offer.periods * monthsPerPeriod! - 1, blockCount);
   const count = last - nextBlock + 1;
   return count === 1 ? `1 bloque (el ${nextBlock})` : `${count} bloques (del ${nextBlock} al ${last})`;
 }

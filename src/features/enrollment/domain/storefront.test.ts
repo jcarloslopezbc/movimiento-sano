@@ -14,32 +14,42 @@ describe("presentOffer", () => {
   const base = { id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1 as number | null, accessMonths: 6 };
 
   it("counts the blocks of the periods from her next block", () => {
-    const view = presentOffer({ ...base, periods: 2 }, { monthsPerPeriod: 2, nextBlock: 3 });
+    const view = presentOffer({ ...base, periods: 2 }, { monthsPerPeriod: 2, nextBlock: 3, blockCount: 12 });
     expect(view).toEqual({ price: "$1,500.00", includes: "4 bloques (del 3 al 6)", access: "Acceso por 6 meses" });
   });
 
   it("stops at block 12 when the periods run past the end of the program", () => {
-    expect(presentOffer({ ...base, periods: 3 }, { monthsPerPeriod: 2, nextBlock: 9 }).includes).toBe("4 bloques (del 9 al 12)");
+    expect(presentOffer({ ...base, periods: 3 }, { monthsPerPeriod: 2, nextBlock: 9, blockCount: 12 }).includes).toBe("4 bloques (del 9 al 12)");
   });
 
   it("sells every remaining block when the offer has no periods", () => {
-    expect(presentOffer({ ...base, periods: null }, { monthsPerPeriod: 2, nextBlock: 1 }).includes).toBe("12 bloques (del 1 al 12)");
-    expect(presentOffer({ ...base, periods: null }, { monthsPerPeriod: null, nextBlock: 5 }).includes).toBe("8 bloques (del 5 al 12)");
+    expect(presentOffer({ ...base, periods: null }, { monthsPerPeriod: 2, nextBlock: 1, blockCount: 12 }).includes).toBe("12 bloques (del 1 al 12)");
+    expect(presentOffer({ ...base, periods: null }, { monthsPerPeriod: null, nextBlock: 5, blockCount: 12 }).includes).toBe("8 bloques (del 5 al 12)");
+  });
+
+  it("counts the full offer to the program's real last block, not to 12", () => {
+    expect(presentOffer({ ...base, periods: null }, { monthsPerPeriod: 2, nextBlock: 1, blockCount: 2 }).includes).toBe("2 bloques (del 1 al 2)");
+    expect(presentOffer({ ...base, periods: null }, { monthsPerPeriod: 2, nextBlock: 1, blockCount: 14 }).includes).toBe("14 bloques (del 1 al 14)");
+  });
+
+  it("clamps a period offer to the program's real last block", () => {
+    expect(presentOffer({ ...base, periods: 3 }, { monthsPerPeriod: 2, nextBlock: 1, blockCount: 2 }).includes).toBe("2 bloques (del 1 al 2)");
+    expect(presentOffer({ ...base, periods: 1 }, { monthsPerPeriod: 1, nextBlock: 2, blockCount: 2 }).includes).toBe("1 bloque (el 2)");
   });
 
   it("speaks of one block and one month in the singular", () => {
-    const view = presentOffer({ ...base, periods: 1, accessMonths: 1 }, { monthsPerPeriod: 1, nextBlock: 12 });
+    const view = presentOffer({ ...base, periods: 1, accessMonths: 1 }, { monthsPerPeriod: 1, nextBlock: 12, blockCount: 12 });
     expect(view.includes).toBe("1 bloque (el 12)");
     expect(view.access).toBe("Acceso por 1 mes");
   });
 
   it("names the periods when the months per period are unknown", () => {
-    expect(presentOffer({ ...base, periods: 2 }, { monthsPerPeriod: null, nextBlock: 1 }).includes).toBe("2 periodos del programa");
-    expect(presentOffer({ ...base, periods: 1 }, { monthsPerPeriod: null, nextBlock: 1 }).includes).toBe("1 periodo del programa");
+    expect(presentOffer({ ...base, periods: 2 }, { monthsPerPeriod: null, nextBlock: 1, blockCount: 12 }).includes).toBe("2 periodos del programa");
+    expect(presentOffer({ ...base, periods: 1 }, { monthsPerPeriod: null, nextBlock: 1, blockCount: 12 }).includes).toBe("1 periodo del programa");
   });
 
   it("has nothing included when nothing is left to buy", () => {
-    expect(presentOffer(base, { monthsPerPeriod: 2, nextBlock: null }).includes).toBeNull();
+    expect(presentOffer(base, { monthsPerPeriod: 2, nextBlock: null, blockCount: 12 }).includes).toBeNull();
   });
 });
 

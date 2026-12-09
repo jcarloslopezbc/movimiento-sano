@@ -131,7 +131,7 @@ export async function moveBlockAction(
   seenOrder: string[],
 ): Promise<FormState> {
   const repository = await staffContentRepository();
-  const validOrder = Array.isArray(seenOrder) && seenOrder.length <= 12 && seenOrder.every(isUuid);
+  const validOrder = Array.isArray(seenOrder) && seenOrder.every(isUuid);
   if (!isUuid(programId) || !isUuid(blockId) || !Number.isInteger(toIndex) || !validOrder) return GONE;
   const result = await moveBlock(repository, programId, blockId, toIndex, seenOrder);
   if (result.status !== "moved") return { status: "error", message: MOVE_MESSAGES[result.status] };

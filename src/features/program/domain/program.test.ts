@@ -71,7 +71,6 @@ describe("parseBlockInput", () => {
 
   it.each([
     ["position", { position: "0" }, "out_of_range"],
-    ["position", { position: "13" }, "out_of_range"],
     ["title", { title: "" }, "required"],
     ["rpeMin", { rpeMin: "0.5" }, "out_of_range"],
     ["rpeMax", { rpeMax: "10.5" }, "out_of_range"],
@@ -87,6 +86,10 @@ describe("parseBlockInput", () => {
     expect(parseBlockInput({ ...valid, ...patch })).toEqual({ ok: false, errors: { [field]: problem } });
   });
 
+  it("has no ceiling on the block position", () => {
+    expect(parseBlockInput({ ...valid, position: "14" })).toMatchObject({ ok: true, value: { position: 14 } });
+  });
+
   it("accepts the RPE and RIR bounds the database accepts", () => {
     expect(parseBlockInput({ ...valid, rpeMin: "1", rpeMax: "10.0", rirTarget: "0" }).ok).toBe(true);
     expect(parseBlockInput({ ...valid, rpeMin: "6.55" })).toEqual({ ok: false, errors: { rpeMin: "invalid" } });
@@ -94,7 +97,7 @@ describe("parseBlockInput", () => {
   });
 
   it("reports every invalid field at once", () => {
-    const parsed = parseBlockInput({ position: "20", title: "", progressionRule: "x" });
+    const parsed = parseBlockInput({ position: "0", title: "", progressionRule: "x" });
     expect(parsed).toEqual({
       ok: false,
       errors: { position: "out_of_range", title: "required", progressionRule: "invalid" },

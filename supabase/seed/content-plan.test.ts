@@ -49,6 +49,10 @@ describe("parseSeedData", () => {
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, fatigueGate: 11 }] })).toThrow();
   });
 
+  it("has no ceiling on the block position", () => {
+    expect(() => parseSeedData({ ...data, blocks: [{ ...block, position: 14 }] })).not.toThrow();
+  });
+
   it("refuses content the tables would refuse or that would seed twice", () => {
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, progressionRule: "fast" }] })).toThrow();
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, rpeMin: 11 }] })).toThrow();

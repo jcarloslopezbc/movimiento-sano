@@ -44,7 +44,7 @@ const RECENT_LIMIT = 8;
 // screens use the same `currentPosition`, so the coach and the student see the same block and week.
 async function studentFigures(progress: Dependencies["progress"], student: ActiveStudent, today: string) {
   const position = currentPosition(
-    { startsOn: student.startsOn, unlockOffset: student.unlockOffset, blockFrom: student.blockFrom, blockTo: student.blockTo },
+    { startsOn: student.startsOn, unlockOffset: student.unlockOffset, blockFrom: student.blockFrom, blockTo: student.blockTo, blockCount: student.blockCount },
     today,
   );
   const profile = await progress.profile(student.userId);

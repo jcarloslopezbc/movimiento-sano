@@ -14,6 +14,7 @@ const ENROLLMENT: ActiveEnrollment = {
   unlockOffset: 0,
   blockFrom: null,
   blockTo: 3,
+  blockCount: 12,
 };
 const BLOCKS = Array.from({ length: 12 }, (_, index) => ({ position: index + 1, title: `Bloque ${index + 1}` }));
 const DAYS = [

@@ -9,7 +9,7 @@ import type { EnrollmentClock } from "./today";
 
 export type Video = { provider: "bunny" | "youtube" | "loom"; providerId: string; libraryId: string | null; title: string };
 
-export type ActiveEnrollment = EnrollmentClock & { id: string; programId: string; programTitle: string };
+export type ActiveEnrollment = EnrollmentClock & { id: string; programId: string; programTitle: string; blockCount: number };
 export type Environment = "gym" | "home";
 export type Profile = { environment: Environment; level: "basic" | "intermediate" | "advanced" };
 export type Routine = { templateId: string; title: string; weekOffset: number };

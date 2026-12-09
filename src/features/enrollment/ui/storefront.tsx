@@ -40,7 +40,7 @@ function ProgramCard({ program, transfersEnabled }: { program: StorefrontProgram
           <p className="text-sm text-muted-foreground">Tu próxima compra empieza en el bloque {program.nextBlock}.</p>
           <ul aria-label={`Ofertas de ${heading}`} className="flex flex-col gap-3">
             {program.offers.map((offer) => {
-              const view = presentOffer(offer, { monthsPerPeriod: program.monthsPerPeriod, nextBlock: program.nextBlock });
+              const view = presentOffer(offer, { monthsPerPeriod: program.monthsPerPeriod, nextBlock: program.nextBlock, blockCount: program.outline.length });
               return (
                 <li key={offer.id}>
                   <Card className="gap-4 p-4">

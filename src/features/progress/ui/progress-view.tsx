@@ -191,7 +191,7 @@ export function ProgressView({ progress }: { progress: ProgressPage }) {
       <Tabs defaultValue="summary">
         <TabsList>
           <TabsTab value="summary">Resumen y marcas</TabsTab>
-          <TabsTab value="blocks">Mapa de bloques (12)</TabsTab>
+          <TabsTab value="blocks">Mapa de bloques ({progress.blocks.length})</TabsTab>
         </TabsList>
         <TabsPanel value="summary">
           <Kpis progress={progress} />

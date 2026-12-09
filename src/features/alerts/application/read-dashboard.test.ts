@@ -18,6 +18,7 @@ function student(id: string, overrides: Partial<ActiveStudent> = {}): ActiveStud
     unlockOffset: 0,
     blockFrom: null,
     blockTo: null,
+    blockCount: 12,
     ...overrides,
   };
 }
@@ -104,6 +105,12 @@ describe("readCoachDashboard", () => {
     const result = await readCoachDashboard({ source: source(many), progress: progress({}), alerts: alerts([]) }, TODAY);
     expect(result.recent).toHaveLength(8);
     expect(result.kpis.activeStudents).toBe(11);
+  });
+
+  it("never places a student past the last block of her program", async () => {
+    const longAgo = student("a", { startsOn: "2026-08-01", blockCount: 2 }); // drip would be block 5
+    const result = await readCoachDashboard({ source: source([longAgo]), progress: progress({}), alerts: alerts([]) }, TODAY);
+    expect(result.recent[0]).toMatchObject({ blockPosition: 2, week: 4 });
   });
 
   it("has no adherence for a student whose block has not started, and none to average with nobody", async () => {

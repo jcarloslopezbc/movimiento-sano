@@ -7,7 +7,7 @@ describe("fieldErrorMessage", () => {
     ["title", "required", "Este campo es obligatorio."],
     ["slug", "invalid", "Usa minúsculas, números y guiones (por ejemplo guia-anual)."],
     ["durationWeeks", "out_of_range", "Debe ser al menos 1."],
-    ["blockPosition", "out_of_range", "Elige un número del 1 al 12."],
+    ["blockPosition", "out_of_range", "Elige un número de 1 en adelante."],
     ["weekPosition", "out_of_range", "Elige un número del 1 al 4."],
     ["rpeMin", "invalid", "Usa un número con máximo un decimal (por ejemplo 6.5)."],
     ["rpeMin", "out_of_range", "Debe estar entre 1 y 10."],
@@ -35,7 +35,7 @@ describe("toFormState", () => {
     ).toEqual({
       status: "error",
       message: "Revisa los campos marcados.",
-      fieldErrors: { title: "Este campo es obligatorio.", position: "Elige un número del 1 al 12." },
+      fieldErrors: { title: "Este campo es obligatorio.", position: "Elige un número de 1 en adelante." },
       values,
     });
   });
