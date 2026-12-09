@@ -20,7 +20,9 @@ export type StorefrontProgram = {
   // First block she can still buy; null when nothing is left.
   nextBlock: number | null;
   offers: StorefrontOffer[];
-  // Her blocks, only for programs she is enrolled in.
+  // Blocks the program has (`program_block_count`), known before her first purchase too.
+  blockCount: number;
+  // Her blocks, only for programs she is enrolled in: empty before her first purchase.
   outline: OutlineBlock[];
 };
 
@@ -43,7 +45,7 @@ function plural(count: number, one: string, many: string): string {
 }
 
 // `blockCount`: how many blocks the program has (its outline, which lists every block).
-export type OfferContext = { monthsPerPeriod: number | null; nextBlock: number | null; blockCount: number };
+export type OfferContext = Pick<StorefrontProgram, "monthsPerPeriod" | "nextBlock" | "blockCount">;
 
 export type OfferView = { price: string; includes: string | null; access: string };
 

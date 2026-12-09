@@ -11,6 +11,11 @@ describe("formatPrice", () => {
 });
 
 describe("presentOffer", () => {
+  it("counts the program's blocks before her first purchase, when her outline is still empty", () => {
+    const firstTime = { id: "p", title: "Mujer Fuerte", monthsPerPeriod: 1, nextBlock: 1, offers: [], blockCount: 2, outline: [] };
+    expect(presentOffer({ ...base, periods: null }, firstTime).includes).toBe("2 bloques (del 1 al 2)");
+  });
+
   const base = { id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1 as number | null, accessMonths: 6 };
 
   it("counts the blocks of the periods from her next block", () => {

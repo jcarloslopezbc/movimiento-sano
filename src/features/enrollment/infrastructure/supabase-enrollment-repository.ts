@@ -71,8 +71,9 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       const programs = await Promise.all(
         programIds.map(async (id): Promise<StorefrontProgram> => {
           const program = known.get(id);
-          const [nextBlock, outline] = await Promise.all([
+          const [nextBlock, blockCount, outline] = await Promise.all([
             nextPurchasableBlock(id),
+            readBlockCount(supabase, id),
             program ? readOutline(supabase, id) : Promise.resolve([]),
           ]);
           return {
@@ -81,6 +82,7 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
             monthsPerPeriod: program?.months_per_period ?? null,
             nextBlock,
             offers: offersByProgram.get(id) ?? [],
+            blockCount,
             outline,
           };
         }),
@@ -150,6 +152,13 @@ function toTransfer(row: PaymentRow): TransferPayment {
 function toTransferAccount(row: SettingsRow | null) {
   if (!row?.transfer_enabled || !row.clabe || !row.bank || !row.recipient) return null;
   return { clabe: row.clabe, bank: row.bank, recipient: row.recipient };
+}
+
+// Not from the outline: `program_outline` lists blocks only once she is enrolled.
+async function readBlockCount(supabase: SupabaseClient, programId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("program_block_count", { program: programId });
+  if (error) throw new Error(`Could not count the blocks of a program: ${error.message}`, { cause: error });
+  return data as number;
 }
 
 async function readOutline(supabase: SupabaseClient, programId: string): Promise<OutlineBlock[]> {
