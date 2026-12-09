@@ -902,3 +902,12 @@ test("sending a code waits for the bot check, and a request without its token is
   await send.click();
   await expect(page.getByLabel(/Código de \d dígitos/)).toBeVisible();
 });
+
+test("if the bot check cannot load, the form says what to do instead of staying silent", async ({ page }) => {
+  await page.route("https://challenges.cloudflare.com/**", (route) => route.abort());
+  await page.goto("/login");
+  await expect(
+    page.getByText("No pudimos cargar la verificación de seguridad. Revisa tu conexión o desactiva el bloqueador de contenido y recarga la página."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enviar código" })).toBeDisabled();
+});

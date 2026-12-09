@@ -31,6 +31,7 @@ import {
   type LoginState,
   PASSWORD_MESSAGES,
   type PasswordFormState,
+  refusedState,
 } from "./login-state";
 
 async function gateway() {
@@ -66,21 +67,6 @@ async function humanCheck(formData: FormData) {
   return checkHuman(env ? createTurnstileVerifier(env.secretKey) : null, field(formData, "cf-turnstile-response"), ip);
 }
 
-// The step a refused request goes back to, with what she typed.
-function refusedState(intent: string, formData: FormData, error: string): LoginState {
-  const email = field(formData, "email");
-  switch (intent) {
-    case "sign-up":
-      return { step: "signup", name: field(formData, "name"), email, error };
-    case "resend":
-      return { step: "code", email, error };
-    case "password-sign-in":
-      return { step: "password", email, error };
-    default:
-      return { step: "email", email, error };
-  }
-}
-
 // One action for the two-step form: "send" emails the code, "verify" checks it.
 export async function loginAction(_previous: LoginState, formData: FormData): Promise<LoginState> {
   const intent = field(formData, "intent");
@@ -92,7 +78,8 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
   if (needsHumanCheck(intent)) {
     const human = await humanCheck(formData);
     if (human !== "ok") {
-      return refusedState(intent, formData, human === "failed" ? LOGIN_MESSAGES.humanCheck : LOGIN_MESSAGES.unavailable);
+      const typed = { email, name: field(formData, "name") };
+      return refusedState(intent, typed, human === "failed" ? LOGIN_MESSAGES.humanCheck : LOGIN_MESSAGES.unavailable);
     }
   }
 

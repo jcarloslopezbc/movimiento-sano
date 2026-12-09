@@ -45,3 +45,18 @@ export const PASSWORD_MESSAGES = {
   invalidCode: "El código no es correcto o ya venció. Revisa tu correo o pide otro.",
   rateLimited: "Pediste varios códigos seguidos. Espera un minuto y vuelve a intentarlo.",
 } as const;
+
+// The step a request refused by the bot check goes back to, with what she typed
+// (odd/tasks/e16-turnstile.md S1).
+export function refusedState(intent: string, typed: { email: string; name: string }, error: string): LoginState {
+  switch (intent) {
+    case "sign-up":
+      return { step: "signup", name: typed.name, email: typed.email, error };
+    case "resend":
+      return { step: "code", email: typed.email, error };
+    case "password-sign-in":
+      return { step: "password", email: typed.email, error };
+    default:
+      return { step: "email", email: typed.email, error };
+  }
+}

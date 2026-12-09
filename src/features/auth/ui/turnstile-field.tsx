@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Cloudflare Turnstile widget (odd/tasks/e16-turnstile.md S1), rendered explicitly
 // (https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/). It adds the
@@ -28,11 +28,14 @@ function loadTurnstile(): Promise<Turnstile> {
     const script = document.createElement("script");
     script.src = SCRIPT_URL;
     script.async = true;
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile did not load")));
-    script.onerror = () => {
+    // A failed load is forgotten, so the next widget (another step, or a retry) tries again.
+    const fail = () => {
       loading = null;
+      script.remove();
       reject(new Error("Turnstile did not load"));
     };
+    script.onload = () => (window.turnstile ? resolve(window.turnstile) : fail());
+    script.onerror = fail;
     document.head.appendChild(script);
   });
   return loading;
@@ -41,6 +44,7 @@ function loadTurnstile(): Promise<Turnstile> {
 // `onReadyChange` must be stable (a state setter): a new function would render a new widget.
 export function TurnstileField({ siteKey, onReadyChange }: { siteKey: string; onReadyChange: (ready: boolean) => void }) {
   const container = useRef<HTMLDivElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     const element = container.current;
@@ -71,7 +75,9 @@ export function TurnstileField({ siteKey, onReadyChange }: { siteKey: string; on
           "error-callback": () => onReadyChange(false),
         });
       },
-      () => console.error("Turnstile could not load"),
+      () => {
+        if (!cancelled) setUnavailable(true);
+      },
     );
     form?.addEventListener("submit", restart);
     return () => {
@@ -81,5 +87,14 @@ export function TurnstileField({ siteKey, onReadyChange }: { siteKey: string; on
     };
   }, [siteKey, onReadyChange]);
 
-  return <div ref={container} className="min-h-[65px]" />;
+  return (
+    <>
+      <div ref={container} className="min-h-[65px]" />
+      {unavailable ? (
+        <p role="alert" className="text-sm font-semibold text-destructive">
+          No pudimos cargar la verificación de seguridad. Revisa tu conexión o desactiva el bloqueador de contenido y recarga la página.
+        </p>
+      ) : null}
+    </>
+  );
 }
