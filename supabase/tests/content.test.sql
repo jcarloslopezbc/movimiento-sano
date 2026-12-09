@@ -63,8 +63,8 @@ select has_table('public', t, 'table ' || t || ' exists') from unnest(array[
 
 -- S1: ranges from the spec are enforced.
 select throws_ok(
-  $$insert into public.blocks (program_id, position, title) values ('00000000-0000-0000-0000-00000000a001', 13, 'x')$$,
-  '23514', null, 'block position is 1-12');
+  $$insert into public.blocks (program_id, position, title) values ('00000000-0000-0000-0000-00000000a001', 0, 'x')$$,
+  '23514', null, 'block position starts at 1');
 select throws_ok(
   $$insert into public.weeks (block_id, position) values ('00000000-0000-0000-0000-00000000b001', 5)$$,
   '23514', null, 'week position is 1-4');
@@ -88,13 +88,13 @@ select is(
   (select updated_at from public.programs where id = '00000000-0000-0000-0000-00000000a001'),
   now(), 'updated_at is set on every update');
 
--- S3: current block from the start date (§5.2), capped at 12, shifted by the coach override.
+-- S3: current block from the start date (§5.2), shifted by the coach override.
 select is(public.enrollment_current_block(current_date - 30, 0, current_date), 2, 'day 30 is block 2');
 select is(public.enrollment_current_block(current_date - 27, 0, current_date), 1, 'day 27 is still block 1');
 select is(public.enrollment_current_block(current_date - 28, 0, current_date), 2, 'day 28 starts block 2');
-select is(public.enrollment_current_block(current_date - 1000, 0, current_date), 12, 'the current block is capped at 12');
+select is(public.enrollment_current_block(current_date - 1000, 0, current_date), 36, 'the current block is not capped at 12 (callers bound it by the program''s blocks)');
 select is(public.enrollment_current_block(current_date - 30, 1, current_date), 3, 'unlock_offset moves the current block');
-select is(public.enrollment_current_block(current_date, 11, current_date), 12, 'the override is capped at 12 too');
+select is(public.enrollment_current_block(current_date, 11, current_date), 12, 'the override adds to the current block');
 select is(public.enrollment_current_block(current_date + 1, 0, current_date), 0, 'an enrollment starting tomorrow has no block yet');
 select is(public.enrollment_current_block(current_date + 365, 0, current_date), 0, 'an enrollment starting next year has no block yet');
 

@@ -27,6 +27,9 @@ test("a coach saves the transfer details, sees a pending transfer and marks it r
     `with p as (
        insert into public.programs (slug, title, kind, duration_weeks, is_published)
        values ('pay-e2e-' || lower('${reference}'), 'Programa pagos e2e', 'annual_guide', 48, true) returning id
+     ), b as (
+       -- A program with no blocks has nothing to sell: marking the transfer received would leave it to refund.
+       insert into public.blocks (program_id, position, title) select id, g, 'Bloque ' || g from p, generate_series(1, 12) g
      ), o as (
        insert into public.program_offers (program_id, title, periods, price_mxn, access_months, is_active)
        select id, 'Bimestre', 1, 990, 6, true from p returning id, program_id
