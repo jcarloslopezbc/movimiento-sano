@@ -9,7 +9,7 @@ export function createStudentReviewReader(supabase: SupabaseClient): StudentRevi
     async listOwn(userId) {
       const { data, error } = await supabase
         .from("technique_reviews")
-        .select("id, status, paid_at, exercise, submitted_at, due_at, answer, answered_at")
+        .select("id, status, paid_at, exercise, submitted_at, due_at, answer, answered_at, video_provider_id, video_library_id, video_deleted_at")
         .eq("user_id", userId)
         .order("paid_at", { ascending: false });
       if (error) throw new Error(`Could not read the reviews (${error.code})`);
@@ -22,6 +22,10 @@ export function createStudentReviewReader(supabase: SupabaseClient): StudentRevi
         dueAt: row.due_at,
         answer: row.answer,
         answeredAt: row.answered_at,
+        video:
+          row.video_provider_id && row.video_library_id && !row.video_deleted_at
+            ? { id: row.video_provider_id, libraryId: row.video_library_id }
+            : null,
       }));
     },
   };
