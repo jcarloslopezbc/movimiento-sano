@@ -16,8 +16,8 @@ Non-goals: refunds or credits for missed deadlines, review packs, transfer/OXXO 
 
 ## Tasks
 
-- [ ] T1 S1-S2 data model (`technique_review_settings`, `technique_reviews`, RLS, grants) + admin price page — route: inline. Risk: items 1-2 (migration, RLS).
-- [ ] T2 S1, S3 review checkout + webhook dispatch by kind + student "Revisión de técnica" page with credits — route: inline. Risk: item 2 (payments trust boundary).
+- [x] T1 S1-S2 data model (`technique_review_settings`, `technique_reviews`, RLS, grants) + admin price page — route: inline. Risk: items 1-2 (migration, RLS). Commit 4b9591d (RED: pgTAP plan 24 ran 0 on missing tables, vitest modules missing; GREEN: pgTAP 568 PASS, vitest 1003, eslint, build, Playwright technique-review + support-settings 5/5). Independent verifier batched with T2 (same trust boundary).
+- [x] T2 S1, S3 review checkout + webhook dispatch by kind + student "Revisión de técnica" page with credits — route: inline. Risk: item 2 (payments trust boundary). Commit: see Log L9 (RED: gateway/webhook 3 failing + start-review-checkout missing; GREEN: vitest 1015, eslint, tsc, build, Playwright technique-review/purchase/today 7/7). Assumption: offered to every signed-in student; entry link on the /app home while on sale or once she has a review.
 - [ ] T3 S4 upload: create video in the review library, signed TUS permission, browser upload, mark submitted after server-side check — route: inline. Risk: items 2, 5 (credentials, new dependency).
 - [ ] T4 S4-S6, S8 coach inbox + signed playback + text answer + deadline/"en proceso" + answer email — route: inline. Risk: item 2 (staff-only access).
 - [ ] T5 S7 retention job (cron route + CRON_SECRET, deletes Bunny videos 30 days after the answer) + operations doc — route: inline. Risk: item 1 (irreversible delete).

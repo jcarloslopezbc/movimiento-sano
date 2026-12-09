@@ -38,12 +38,21 @@ export type CheckoutSessionRequest = {
   cancelUrl: string;
 };
 
+export type ReviewCheckoutSessionRequest = {
+  userId: string;
+  priceMxn: number;
+  successUrl: string;
+  cancelUrl: string;
+};
+
 export type WebhookParse = { status: "invalid_signature" } | { status: "event"; event: PaymentEvent };
 
 // The payment provider (Stripe, spec §2). Use cases never see its SDK.
 export interface PaymentGateway {
   // Starts a hosted card checkout; throws when the provider is unavailable.
   createCheckoutSession(request: CheckoutSessionRequest): Promise<{ url: string }>;
+  // Starts a hosted card checkout for one technique review (odd/tasks/e15-technique-review.md S3).
+  createReviewCheckoutSession(request: ReviewCheckoutSessionRequest): Promise<{ url: string }>;
   // Verifies the provider's signature over the raw body and reads the event.
   parseWebhook(rawBody: string, signature: string | null): WebhookParse;
 }
@@ -61,4 +70,10 @@ export class CheckoutRejectedError extends Error {
 // correo"). Throws when the email could not be sent.
 export interface TransferMailer {
   sendTransferInstructions(instructions: { to: string; reference: string; amountMxn: number; account: TransferAccount }): Promise<void>;
+}
+
+// Records a paid technique review (odd/tasks/e15-technique-review.md S1). Safe to repeat for the
+// same session; throws when storage fails so the webhook answers 5xx and the provider retries.
+export interface ReviewPaymentRecorder {
+  recordReviewPayment(payment: { sessionId: string; userId: string; amountCents: number }): Promise<void>;
 }

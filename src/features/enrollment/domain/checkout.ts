@@ -13,6 +13,9 @@ export type CheckoutOffer = {
 
 export const CHECKOUT_CURRENCY = "mxn";
 
+// Product name on the Stripe page and receipt for one technique review.
+export const REVIEW_PRODUCT_NAME = "Revisión de técnica";
+
 // Stripe takes the smallest unit (centavos); prices are numeric(10, 2), so this is exact.
 export function toCents(priceMxn: number): number {
   return Math.round(priceMxn * 100);
@@ -31,12 +34,18 @@ export type CompletedCheckout = {
   paid: boolean;
 };
 
-export type PaymentEvent = { type: "checkout_completed"; checkout: CompletedCheckout } | { type: "ignored" };
+// A completed Checkout Session that paid for one technique review (odd/tasks/e15-technique-review.md S1, S3).
+export type CompletedReviewCheckout = Omit<CompletedCheckout, "offerId">;
+
+export type PaymentEvent =
+  | { type: "checkout_completed"; checkout: CompletedCheckout }
+  | { type: "review_checkout_completed"; checkout: CompletedReviewCheckout }
+  | { type: "ignored" };
 
 // The paid amount must be the price the server quoted when it created the session, in MXN
 // (R1-001): a staff price change while the student is on the Stripe page does not refuse a correct
 // payment, and Stripe's report is never trusted on its own.
-export function paidTheQuotedPrice(checkout: CompletedCheckout): boolean {
+export function paidTheQuotedPrice(checkout: Pick<CompletedCheckout, "currency" | "quotedCents" | "amountCents">): boolean {
   return (
     checkout.currency.toLowerCase() === CHECKOUT_CURRENCY && checkout.quotedCents >= 0 && checkout.amountCents === checkout.quotedCents
   );

@@ -8,6 +8,8 @@ import { loadWelcome } from "@/features/welcome/ui/welcome-data";
 import { WelcomeLink } from "@/features/welcome/ui/welcome-view";
 import { HabitWeekCard } from "@/features/habits/ui/habit-week";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
+import { loadReviewLink } from "@/features/technique-review/ui/student-reviews-data";
+import { ReviewLink } from "@/features/technique-review/ui/student-reviews-view";
 import { loadToday } from "@/features/workout-session/ui/today-data";
 import { TodayView } from "@/features/workout-session/ui/today-view";
 
@@ -41,6 +43,13 @@ async function Habits() {
   return week ? <HabitWeekCard week={week} /> : null;
 }
 
+// Paid technique reviews, while on sale or once she has one (odd/tasks/e15-technique-review.md S1).
+async function Reviews() {
+  await connection();
+  await requireOnboarded();
+  return (await loadReviewLink()) ? <ReviewLink /> : null;
+}
+
 export default function AppHome(props: PageProps<"/app">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10">
@@ -55,6 +64,9 @@ export default function AppHome(props: PageProps<"/app">) {
       </Suspense>
       <Suspense>
         <Habits />
+      </Suspense>
+      <Suspense>
+        <Reviews />
       </Suspense>
     </main>
   );

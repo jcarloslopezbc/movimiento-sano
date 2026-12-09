@@ -49,3 +49,35 @@ test("a student opening /admin/revisiones is sent back to the app", async ({ pag
   await page.goto("/admin/revisiones");
   await expect(page).toHaveURL("/app");
 });
+
+test("a student sees the review offer, and a paid review waits for her video", async ({ page }) => {
+  const email = uniqueEmail("revision-compra");
+  await createUserWithPassword(email, PASSWORD);
+  try {
+    runSqlForEmail(`update public.technique_review_settings set price_mxn = 350, is_active = true;`, email);
+    await signInWithPassword(page, email, PASSWORD);
+    await expect(page).toHaveURL("/app");
+    await page.getByRole("link", { name: /Revisión de técnica/ }).click();
+    await expect(page).toHaveURL("/app/revisiones");
+    await expect(page.getByRole("heading", { level: 1, name: "Revisión de técnica" })).toBeVisible();
+    await expect(page.getByText("$350.00 por revisión")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pagar revisión con tarjeta" })).toBeVisible();
+    await expect(page.getByText("Aún no tienes revisiones.")).toBeVisible();
+
+    // The Stripe webhook records the payment (unit-tested); here the database call it makes.
+    runSqlForEmail(
+      `select public.record_technique_review_payment('cs_e2e_' || gen_random_uuid(), (select id from auth.users where email = :'email'), 35000);`,
+      email,
+    );
+    await page.goto("/app/revisiones?pago=exito");
+    await expect(page.getByRole("status")).toContainText("Recibimos tu pago.");
+    await expect(page.getByText("Falta tu video")).toBeVisible();
+
+    runSqlForEmail(`update public.technique_review_settings set is_active = false;`, email);
+    await page.reload();
+    await expect(page.getByText("Por ahora las revisiones no están a la venta.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pagar revisión con tarjeta" })).toHaveCount(0);
+  } finally {
+    resetSettings();
+  }
+});
