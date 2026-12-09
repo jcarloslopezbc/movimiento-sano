@@ -17,7 +17,7 @@ export default function PurchasePage() {
         <Storefront />
       </Suspense>
       <Link href="/app" className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-secondary-foreground underline-offset-4 hover:underline">
-        Volver a tu Guía Anual
+        Volver al inicio
       </Link>
     </main>
   );
