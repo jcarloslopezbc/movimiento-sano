@@ -16,13 +16,13 @@
 // and those modules are imported after it is registered.
 
 import { readFileSync } from "node:fs";
-import * as nodeModule from "node:module";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContentRepository } from "../../src/features/program/application/ports.ts";
 import { createBunnyVideoLibrary, readBunnyEnv } from "../../src/features/program/infrastructure/bunny-video-library.ts";
 import { blockRow, checkTarget, libraryItemRow, missing, parseSeedData, type SeedData, weekRow } from "./content-plan.ts";
+import { registerTsResolve } from "./ts-resolve.ts";
 
 function fail(message: string): never {
   console.error(message);
@@ -130,29 +130,6 @@ async function seedLibrary(db: SupabaseClient, seed: SeedData): Promise<number> 
   );
   for (const line of skipped) console.log(`  Skipped ${line}`);
   return skipped.length;
-}
-
-type Resolve = (specifier: string, context: unknown) => unknown;
-type RegisterHooks = (hooks: { resolve(specifier: string, context: unknown, nextResolve: Resolve): unknown }) => void;
-
-// Lets this script import the CMS modules (see the header). `registerHooks` needs Node 22.15+ and is
-// newer than the installed @types/node; on an older Node it returns false and only the routine is
-// skipped, so the program and the library still seed.
-function registerTsResolve(): boolean {
-  const { registerHooks } = nodeModule as unknown as { registerHooks?: RegisterHooks };
-  if (typeof registerHooks !== "function") return false;
-  registerHooks({
-    resolve(specifier, context, nextResolve) {
-      try {
-        return nextResolve(specifier, context);
-      } catch (error) {
-        const missingFile = (error as { code?: string }).code === "ERR_MODULE_NOT_FOUND";
-        if (missingFile && specifier.startsWith(".") && !/\.\w+$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
-        throw error;
-      }
-    },
-  });
-  return true;
 }
 
 // The base gym routine of the program, built through the CMS repository. A routine with the same
