@@ -51,6 +51,13 @@ describe("prepareReviewUpload", () => {
     }
   });
 
+  it("never replaces a video of a review that is not hers", async () => {
+    const deps = fakes(null, { videoState: vi.fn(async () => "failed" as const) });
+    expect(await prepareReviewUpload(deps, { userId: "u1", reviewId: "r1", now: NOW })).toEqual({ status: "not_found" });
+    expect(deps.repository.replaceVideo).not.toHaveBeenCalled();
+    expect(deps.videos.createVideo).not.toHaveBeenCalled();
+  });
+
   it("keeps an attached video that is still waiting for its bytes", async () => {
     const deps = fakes({ ...WAITING, videoId: "v0" }, { videoState: vi.fn(async () => "pending" as const) });
     await prepareReviewUpload(deps, { userId: "u1", reviewId: "r1", now: NOW });

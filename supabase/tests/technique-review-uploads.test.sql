@@ -2,7 +2,7 @@
 -- attaches one video and submits the review through service-only functions.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000e351', 'ana@upload.test');
 select public.record_technique_review_payment('cs_up_1', '00000000-0000-0000-0000-00000000e351', 35000);
@@ -64,6 +64,17 @@ select throws_ok(
 select throws_ok(
   $$select public.submit_technique_review((select id from review), 'x', null, now(), now())$$,
   '42501', null, 'a student cannot submit without the server'
+);
+
+select throws_ok(
+  $$select public.replace_technique_review_video((select id from review), 'v-1', 'v-9', '888')$$,
+  '42501', null, 'a student cannot replace a review video'
+);
+reset role;
+set local role anon;
+select throws_ok(
+  $$select public.replace_technique_review_video(gen_random_uuid(), 'a', 'b', '888')$$,
+  '42501', null, 'anonymous visitors cannot replace a review video'
 );
 
 select * from finish();
