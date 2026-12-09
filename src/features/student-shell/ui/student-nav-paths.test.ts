@@ -19,12 +19,15 @@ describe("student bottom nav", () => {
     expect(currentTab("/app/biblioteca")).toBe("/app/biblioteca");
     expect(currentTab("/app/cuenta")).toBe("/app/cuenta");
     expect(currentTab("/app/compra")).toBeNull();
+    expect(currentTab("/app/programas")).toBeNull();
   });
 
   it("is hidden during onboarding and the purchase flow", () => {
     expect(showsStudentNav("/app")).toBe(true);
     expect(showsStudentNav("/app/check-in")).toBe(true);
     expect(showsStudentNav("/app/cuenta")).toBe(true);
+    // "Mis programas" is a normal screen of the app, not a focused flow.
+    expect(showsStudentNav("/app/programas")).toBe(true);
     expect(showsStudentNav("/app/onboarding")).toBe(false);
     expect(showsStudentNav("/app/compra")).toBe(false);
     expect(showsStudentNav("/app/compra/transferencia/ABC123")).toBe(false);

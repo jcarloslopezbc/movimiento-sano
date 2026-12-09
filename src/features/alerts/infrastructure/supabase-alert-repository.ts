@@ -104,25 +104,23 @@ type EnrollmentRow = {
   block_from: number | null;
   block_to: number | null;
   program: { title: string } | null;
+  created_at: string;
 };
 
 const ENROLLMENT_LIMIT = 1000;
 
-// Blocks of each program, through `program_block_count` (the same count the SQL grant and drip use).
+// Blocks of each program in one call (`program_block_counts`, the same count the SQL grant and drip
+// use): one call per program exhausts connections when students follow hundreds of programs.
 async function readBlockCounts(supabase: SupabaseClient, programIds: string[]): Promise<Map<string, number>> {
-  const counts = await Promise.all(
-    programIds.map(async (program) => {
-      const { data, error } = await supabase.rpc("program_block_count", { program });
-      if (error) fail("count the blocks of a program", error);
-      return [program, data as number] as const;
-    }),
-  );
-  return new Map(counts);
+  if (programIds.length === 0) return new Map();
+  const { data, error } = await supabase.rpc("program_block_counts", { programs: programIds });
+  if (error) fail("count the blocks of the programs", error);
+  return new Map((data as { program_id: string; block_count: number }[]).map((row) => [row.program_id, row.block_count]));
 }
 
 // Same rule as `generate_alerts()` for who counts as active: status active, started, not ended, program
-// published. A student with several enrollments counts once, by the latest started (the rule of the
-// Today and Progress screens).
+// published. A student with several enrollments counts once, by the one she chose, else the latest
+// started (the rule of the Today and Progress screens).
 export function createSupabaseDashboardSource(
   supabase: SupabaseClient,
   collaborators: { emails: Emails; pendingTransfers: DashboardSource["pendingTransfers"] },
@@ -131,11 +129,13 @@ export function createSupabaseDashboardSource(
     async activeStudents(today) {
       const { data, error } = await supabase
         .from("enrollments")
-        .select("id, user_id, program_id, starts_on, unlock_offset, block_from, block_to, program:programs!inner(title)")
+        .select("id, user_id, program_id, starts_on, unlock_offset, block_from, block_to, created_at, program:programs!inner(title)")
         .eq("status", "active")
         .eq("program.is_published", true)
         .lte("starts_on", today)
         .or(`ends_on.is.null,ends_on.gte.${today}`)
+        // The program she chose to continue, else the latest started.
+        .order("selected_at", { ascending: false, nullsFirst: false })
         .order("starts_on", { ascending: false })
         // Same start day: the newest enrollment first, so "recent" is stable.
         .order("created_at", { ascending: false })
@@ -160,7 +160,10 @@ export function createSupabaseDashboardSource(
           blockCount: blockCounts.get(row.program_id) ?? 0,
         });
       }
-      return students;
+      // The query picks each student's program (chosen first); the list itself stays most recently
+      // started first, newest enrollment first on the same day, as the dashboard shows it.
+      const started = new Map(rows.map((row) => [row.id, `${row.starts_on}|${row.created_at}`]));
+      return students.sort((a, b) => started.get(b.enrollmentId)!.localeCompare(started.get(a.enrollmentId)!));
     },
 
     pendingTransfers: collaborators.pendingTransfers,

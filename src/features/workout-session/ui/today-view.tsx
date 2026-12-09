@@ -37,6 +37,15 @@ function Message({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+// A member starts or continues the programs of her membership here.
+function ProgramsLink() {
+  return (
+    <Link href="/app/programas" className="font-semibold text-secondary-foreground underline-offset-4 hover:underline">
+      Mis programas
+    </Link>
+  );
+}
+
 const DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export function TodayView({ today }: { today: TodayPage }) {
@@ -48,12 +57,16 @@ export function TodayView({ today }: { today: TodayPage }) {
           <Link href="/app/compra" className={buttonVariants({ size: "lg" })}>
             Comprar un programa
           </Link>
+          <Link href="/app/programas" className={buttonVariants({ size: "lg", variant: "secondary" })}>
+            Mis programas
+          </Link>
         </Message>
       );
     case "not_started":
       return (
         <Message title={today.programTitle}>
           <p className="text-muted-foreground">Tu programa empieza el {DATE.format(new Date(`${today.startsOn}T00:00:00Z`))}.</p>
+          <ProgramsLink />
         </Message>
       );
     case "no_onboarding":
@@ -71,6 +84,7 @@ export function TodayView({ today }: { today: TodayPage }) {
             {today.programTitle}, bloque {today.blockPosition}
             {today.blockTitle ? `: ${today.blockTitle}` : ""}. En cuanto tu coach la publique la verás aquí.
           </p>
+          <ProgramsLink />
         </Message>
       );
     case "ready":
@@ -104,6 +118,10 @@ function Workout({ today }: { today: Ready }) {
             <h1 className="text-[1.75rem]">{today.day.title}</h1>
             <p className="text-sm text-muted-foreground">
               {today.blockTitle} · {today.routineTitle}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {today.programTitle} ·{" "}
+              <ProgramsLink />
             </p>
             <SessionProgressBar />
           </header>

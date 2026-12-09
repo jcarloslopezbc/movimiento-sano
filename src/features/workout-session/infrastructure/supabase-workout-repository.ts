@@ -47,6 +47,8 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         .eq("status", "active")
         .lte("starts_on", today)
         .or(`ends_on.is.null,ends_on.gte.${today}`)
+        // The program she chose to continue, else the latest started.
+        .order("selected_at", { ascending: false, nullsFirst: false })
         .order("starts_on", { ascending: false })
         .limit(1)
         .maybeSingle();
