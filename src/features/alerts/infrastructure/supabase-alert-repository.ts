@@ -108,6 +108,18 @@ type EnrollmentRow = {
 
 const ENROLLMENT_LIMIT = 1000;
 
+// Blocks of each program, through `program_block_count` (the same count the SQL grant and drip use).
+async function readBlockCounts(supabase: SupabaseClient, programIds: string[]): Promise<Map<string, number>> {
+  const counts = await Promise.all(
+    programIds.map(async (program) => {
+      const { data, error } = await supabase.rpc("program_block_count", { program });
+      if (error) fail("count the blocks of a program", error);
+      return [program, data as number] as const;
+    }),
+  );
+  return new Map(counts);
+}
+
 // Same rule as `generate_alerts()` for who counts as active: status active, started, not ended, program
 // published. A student with several enrollments counts once, by the latest started (the rule of the
 // Today and Progress screens).
@@ -129,9 +141,11 @@ export function createSupabaseDashboardSource(
         .order("created_at", { ascending: false })
         .limit(ENROLLMENT_LIMIT);
       if (error) fail("list the active enrollments", error);
+      const rows = (data as unknown as EnrollmentRow[]).filter((row) => row.program);
+      const blockCounts = await readBlockCounts(supabase, [...new Set(rows.map((row) => row.program_id))]);
       const seen = new Set<string>();
       const students: ActiveStudent[] = [];
-      for (const row of data as unknown as EnrollmentRow[]) {
+      for (const row of rows) {
         if (seen.has(row.user_id) || !row.program) continue;
         seen.add(row.user_id);
         students.push({
@@ -143,6 +157,7 @@ export function createSupabaseDashboardSource(
           unlockOffset: row.unlock_offset,
           blockFrom: row.block_from,
           blockTo: row.block_to,
+          blockCount: blockCounts.get(row.program_id) ?? 0,
         });
       }
       return students;

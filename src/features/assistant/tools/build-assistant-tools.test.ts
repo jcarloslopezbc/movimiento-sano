@@ -345,7 +345,7 @@ describe("read tools", () => {
     const { deps, tool } = setup();
     expect(await tool("get_pending_transfers_summary").run({}, context)).toEqual({ status: "ok", data: { count: 2, totalMxn: 1500 } });
     vi.mocked(deps.dashboard.activeStudents).mockResolvedValue([
-      { userId: "u1", enrollmentId: "e1", programId: PROGRAM_ID, programTitle: "Guía anual", startsOn: "2026-01-01", unlockOffset: 0, blockFrom: null, blockTo: null },
+      { userId: "u1", enrollmentId: "e1", programId: PROGRAM_ID, programTitle: "Guía anual", startsOn: "2026-01-01", unlockOffset: 0, blockFrom: null, blockTo: null, blockCount: 12 },
     ]);
     const outcome = await tool("get_active_students_summary").run({}, context);
     expect(outcome).toEqual({ status: "ok", data: { total: 1, byProgram: [{ programTitle: "Guía anual", students: 1 }] } });

@@ -22,6 +22,14 @@ type SetRow = {
   day_exercise: { exercise: { id: string; name: string } };
 };
 
+// Blocks of the program. A student only reads the blocks she has unlocked (RLS), so the count comes
+// from the `program_block_count` function, never from counting `blocks` rows.
+async function blockCountOf(supabase: SupabaseClient, programId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("program_block_count", { program: programId });
+  if (error) fail("the program block count", error);
+  return Number(data ?? 0);
+}
+
 export function createSupabaseProgressRepository(supabase: SupabaseClient): ProgressRepository {
   return {
     // Same rule as the Today screen: the latest started among her active enrollments.
@@ -39,6 +47,7 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
       if (error) fail("the enrollment", error);
       const program = data?.program as { title: string } | null | undefined;
       if (!data || !program) return null;
+      const blockCount = await blockCountOf(supabase, data.program_id);
       return {
         id: data.id,
         programId: data.program_id,
@@ -47,6 +56,7 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
         unlockOffset: data.unlock_offset,
         blockFrom: data.block_from,
         blockTo: data.block_to,
+        blockCount,
       };
     },
 

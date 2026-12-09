@@ -30,7 +30,7 @@ const PROGRAM: Props = {
   monthsPerPeriod: int("Months (blocks) per sale period, 1-12"),
 };
 const BLOCK: Props = {
-  position: int("Position of the block in the program, 1-12"),
+  position: int("Position of the block in the program, 1 or more"),
   title: str("Block title"),
   quote: str("Motivational quote (optional)"),
   goalMd: str("Goal in Markdown (optional)"),

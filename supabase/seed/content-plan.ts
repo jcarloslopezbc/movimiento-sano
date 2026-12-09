@@ -25,7 +25,7 @@ const rpe = z.number().min(1).max(10).nullable();
 const weekSchema = z.object({ position: z.number().int().min(1).max(4), focusMd: z.string().min(1).nullable() });
 
 const blockSchema = z.object({
-  position: z.number().int().min(1).max(12),
+  position: z.number().int().min(1),
   title: z.string().min(1),
   quote: z.string().min(1).nullable(),
   goalMd: z.string().min(1).nullable(),

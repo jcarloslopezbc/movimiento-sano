@@ -31,8 +31,12 @@ describe("parseManualGrant", () => {
     expect(result).toMatchObject({ ok: false, errors: { email: expect.any(String), programId: expect.any(String) } });
   });
 
-  it("rejects ranges outside 1 to 12 or reversed, and missing ends", () => {
-    const ranges: [string, string][] = [["0", "3"], ["1", "13"], ["5", "4"], ["", "4"], ["2", ""], ["a", "3"]];
+  it("accepts blocks past 12: the program has no ceiling", () => {
+    expect(parseManualGrant({ ...BASE, scope: "range", blockFrom: "13", blockTo: "14" }, TODAY)).toMatchObject({ ok: true, value: { blockFrom: 13, blockTo: 14 } });
+  });
+
+  it("rejects ranges below block 1 or reversed, and missing ends", () => {
+    const ranges: [string, string][] = [["0", "3"], ["1", "0"], ["5", "4"], ["", "4"], ["2", ""], ["a", "3"]];
     for (const [blockFrom, blockTo] of ranges) {
       expect(parseManualGrant({ ...BASE, scope: "range", blockFrom, blockTo }, TODAY)).toMatchObject({ ok: false });
     }

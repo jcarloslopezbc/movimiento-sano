@@ -12,6 +12,7 @@ const ENROLLMENT: ActiveEnrollment = {
   unlockOffset: 0,
   blockFrom: null,
   blockTo: null,
+  blockCount: 12,
 };
 const SESSION = { id: "s-1", clientId: "c-session" };
 

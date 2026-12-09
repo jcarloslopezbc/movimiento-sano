@@ -7,7 +7,7 @@ describe("fieldErrorMessage", () => {
     ["title", "required", "Este campo es obligatorio."],
     ["slug", "invalid", "Usa minúsculas, números y guiones (por ejemplo guia-anual)."],
     ["durationWeeks", "out_of_range", "Debe ser al menos 1."],
-    ["blockPosition", "out_of_range", "Elige un número del 1 al 12."],
+    ["blockPosition", "out_of_range", "Elige un número de 1 en adelante."],
     ["weekPosition", "out_of_range", "Elige un número del 1 al 4."],
     ["rpeMin", "invalid", "Usa un número con máximo un decimal (por ejemplo 6.5)."],
     ["rpeMin", "out_of_range", "Debe estar entre 1 y 10."],
@@ -18,7 +18,7 @@ describe("fieldErrorMessage", () => {
     ["fatigueGate", "invalid", "Usa un número entero."],
     ["kind", "invalid", "Elige una opción de la lista."],
     ["monthsPerPeriod", "out_of_range", "Elige de 1 a 12 meses."],
-    ["periods", "out_of_range", "Elige menos periodos de los que tiene el año, o déjalo vacío para todo el programa."],
+    ["periods", "out_of_range", "Elige menos periodos de los que tiene el programa, o déjalo vacío para todo el programa."],
     ["priceMxn", "invalid", "Usa un precio en pesos con máximo dos decimales (por ejemplo 990 o 990.50)."],
     ["accessMonths", "out_of_range", "Debe estar entre 1 y 60 meses."],
   ] as const)("explains %s %s", (field, problem, message) => {
@@ -35,7 +35,7 @@ describe("toFormState", () => {
     ).toEqual({
       status: "error",
       message: "Revisa los campos marcados.",
-      fieldErrors: { title: "Este campo es obligatorio.", position: "Elige un número del 1 al 12." },
+      fieldErrors: { title: "Este campo es obligatorio.", position: "Elige un número de 1 en adelante." },
       values,
     });
   });

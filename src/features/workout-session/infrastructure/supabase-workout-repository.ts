@@ -29,6 +29,14 @@ function fail(what: string, error: { message: string }): never {
   throw new Error(`Could not read ${what}: ${error.message}`, { cause: error });
 }
 
+// Blocks of the program. A student only reads the blocks she has unlocked (RLS), so the count comes
+// from the `program_block_count` function, never from counting `blocks` rows.
+async function blockCountOf(supabase: SupabaseClient, programId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("program_block_count", { program: programId });
+  if (error) fail("the program block count", error);
+  return Number(data ?? 0);
+}
+
 export function createSupabaseWorkoutRepository(supabase: SupabaseClient): WorkoutRepository {
   return {
     async activeEnrollment(userId, today) {
@@ -45,6 +53,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       if (error) fail("the enrollment", error);
       const program = data?.program as { title: string } | null | undefined;
       if (!data || !program) return null;
+      const blockCount = await blockCountOf(supabase, data.program_id);
       return {
         id: data.id,
         programId: data.program_id,
@@ -53,6 +62,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         unlockOffset: data.unlock_offset,
         blockFrom: data.block_from,
         blockTo: data.block_to,
+        blockCount,
       };
     },
 

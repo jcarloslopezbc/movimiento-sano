@@ -69,8 +69,8 @@ export function parseManualGrant(input: ManualGrantInput, today: string): { ok: 
   if (input.scope === "range") {
     blockFrom = parseInteger(input.blockFrom.trim());
     blockTo = parseInteger(input.blockTo.trim());
-    if (blockFrom === null || blockFrom < 1 || blockFrom > 12) errors.blockFrom = "Elige un bloque del 1 al 12.";
-    if (blockTo === null || blockTo < 1 || blockTo > 12) errors.blockTo = "Elige un bloque del 1 al 12.";
+    if (blockFrom === null || blockFrom < 1) errors.blockFrom = "Elige un bloque de 1 en adelante.";
+    if (blockTo === null || blockTo < 1) errors.blockTo = "Elige un bloque de 1 en adelante.";
     else if (blockFrom !== null && blockTo < blockFrom && !errors.blockFrom) errors.blockTo = "No puede ser antes del bloque inicial.";
   } else if (input.scope !== "whole") {
     errors.scope = "Elige el programa completo o un rango de bloques.";

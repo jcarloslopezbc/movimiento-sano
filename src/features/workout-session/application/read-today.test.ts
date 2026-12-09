@@ -12,6 +12,7 @@ const ENROLLMENT: ActiveEnrollment = {
   unlockOffset: 0,
   blockFrom: null,
   blockTo: null,
+  blockCount: 12,
 };
 const DAYS: DaySummary[] = [
   { id: "d-1", dayIndex: 1, title: "Pierna", video: null },

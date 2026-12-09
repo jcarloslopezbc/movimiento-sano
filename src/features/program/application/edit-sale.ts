@@ -23,7 +23,9 @@ export async function saveOffer(
     return { status: "unavailable" };
   }
   if (!program) return { status: "not_found" };
-  if (input.value.periods !== null && input.value.periods >= periodCount(program.monthsPerPeriod)) {
+  // A program without blocks yet has no year to measure against: the offer is not blocked.
+  const blockCount = program.blocks.length;
+  if (input.value.periods !== null && blockCount > 0 && input.value.periods >= periodCount(program.monthsPerPeriod, blockCount)) {
     return { status: "invalid", errors: { periods: "out_of_range" } };
   }
   return saved(await repository.saveOffer(programId, input.value, id), "periods_taken");

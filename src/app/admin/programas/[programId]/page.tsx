@@ -9,7 +9,6 @@ import { BlockForm, BlockList, DeleteProgramButton, ProgramForm } from "@/featur
 import { TemplateForm } from "@/features/coach-admin/ui/routine-forms";
 import { OfferForm, OfferList } from "@/features/coach-admin/ui/sale-forms";
 import { isUuid, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
-import { BLOCKS_PER_PROGRAM } from "@/features/program/domain/program";
 import { loadProgramWelcome } from "@/features/welcome/ui/welcome-admin-data";
 import { WelcomeEditor } from "@/features/welcome/ui/welcome-admin-forms";
 import { periodCount } from "@/features/program/domain/sale";
@@ -26,9 +25,10 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
   if (!program) notFound();
   const [templates, offers, welcome] = await Promise.all([repository.listTemplates(program.id), repository.listOffers(program.id), loadProgramWelcome(program.id)]);
   const usedPositions = new Set(program.blocks.map((block) => block.position));
-  const nextPosition = Array.from({ length: BLOCKS_PER_PROGRAM }, (_, index) => index + 1).find(
-    (position) => !usedPositions.has(position),
-  );
+  // No ceiling: the next block is the first free position, which can be past the last one.
+  let nextPosition = 1;
+  while (usedPositions.has(nextPosition)) nextPosition++;
+  const blockCount = program.blocks.length;
   return (
     <>
       <h1 className="text-3xl">{program.title}</h1>
@@ -54,15 +54,15 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
           Venta
         </h2>
         <p className="text-sm text-muted-foreground">
-          {program.monthsPerPeriod} {program.monthsPerPeriod === 1 ? "mes" : "meses"} por periodo: {periodCount(program.monthsPerPeriod)} periodos en el año.
+          {program.monthsPerPeriod} {program.monthsPerPeriod === 1 ? "mes" : "meses"} por periodo: {periodCount(program.monthsPerPeriod, blockCount)} periodos en el programa.
           Las compras van en orden, desde el periodo 1.
         </p>
-        <OfferList programId={program.id} monthsPerPeriod={program.monthsPerPeriod} offers={offers} />
+        <OfferList programId={program.id} monthsPerPeriod={program.monthsPerPeriod} blockCount={blockCount} offers={offers} />
         <Card>
           <CardContent className="flex flex-col gap-4">
             <h3 className="text-lg">Nueva oferta</h3>
             {/* Keyed by the offer count so the form starts empty again after an offer is added. */}
-            <OfferForm key={offers.length} programId={program.id} monthsPerPeriod={program.monthsPerPeriod} />
+            <OfferForm key={offers.length} programId={program.id} monthsPerPeriod={program.monthsPerPeriod} blockCount={blockCount} />
           </CardContent>
         </Card>
       </section>
@@ -73,12 +73,8 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
       <Card>
         <CardContent className="flex flex-col gap-4">
           <h2 className="text-xl">Nuevo bloque</h2>
-          {nextPosition ? (
-            // Keyed so the form remounts with the new default after a block is added elsewhere.
-            <BlockForm key={nextPosition} programId={program.id} nextPosition={nextPosition} />
-          ) : (
-            <p className="text-muted-foreground">El programa ya tiene sus {BLOCKS_PER_PROGRAM} bloques.</p>
-          )}
+          {/* Keyed so the form remounts with the new default after a block is added elsewhere. */}
+          <BlockForm key={nextPosition} programId={program.id} nextPosition={nextPosition} />
         </CardContent>
       </Card>
       <section className="flex flex-col gap-3">

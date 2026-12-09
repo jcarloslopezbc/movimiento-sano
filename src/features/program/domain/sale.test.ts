@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { parseOfferInput, periodCount, periodOfBlock, periodsOfBlocks } from "./sale";
 
 describe("periods", () => {
-  it("splits the 12 blocks into periods of N months, the last one shorter when N does not divide 12", () => {
-    expect(periodCount(2)).toBe(6);
-    expect(periodCount(3)).toBe(4);
-    expect(periodCount(5)).toBe(3);
-    expect(periodCount(12)).toBe(1);
+  it("splits the real block count into periods of N months, the last one shorter when N does not divide it", () => {
+    expect(periodCount(2, 12)).toBe(6);
+    expect(periodCount(3, 12)).toBe(4);
+    expect(periodCount(5, 12)).toBe(3);
+    expect(periodCount(12, 12)).toBe(1);
+    expect(periodCount(2, 14)).toBe(7);
+    expect(periodCount(2, 2)).toBe(1);
     expect([1, 2, 3, 4, 11, 12].map((block) => periodOfBlock(block, 2))).toEqual([1, 1, 2, 2, 6, 6]);
     expect(periodOfBlock(11, 5)).toBe(3);
   });
@@ -42,7 +44,7 @@ describe("parseOfferInput", () => {
     });
     expect(parseOfferInput({ title: "X", periods: "13", priceMxn: "100000000", accessMonths: "1" })).toEqual({
       ok: false,
-      errors: { periods: "out_of_range", priceMxn: "out_of_range" },
+      errors: { priceMxn: "out_of_range" },
     });
   });
 });

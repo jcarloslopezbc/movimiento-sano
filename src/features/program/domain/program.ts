@@ -36,7 +36,8 @@ export const PROGRESSION_RULES = [
 ] as const;
 export type ProgressionRule = (typeof PROGRESSION_RULES)[number];
 
-export const BLOCKS_PER_PROGRAM = 12;
+// A month-long period is 1 to 12 months; a program has no ceiling on its blocks.
+export const MAX_MONTHS_PER_PERIOD = 12;
 export const DEFAULT_MONTHS_PER_PERIOD = 2;
 export const WEEKS_PER_BLOCK = 4;
 
@@ -84,7 +85,7 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
     kind: oneOf(PROGRAM_KINDS, raw.kind),
     durationWeeks: integer(raw.durationWeeks, 1, MAX_INTEGER),
     isPublished: { value: checked(raw.isPublished) },
-    monthsPerPeriod: integer(raw.monthsPerPeriod, 1, BLOCKS_PER_PROGRAM),
+    monthsPerPeriod: integer(raw.monthsPerPeriod, 1, MAX_MONTHS_PER_PERIOD),
   });
 }
 
@@ -96,7 +97,7 @@ export function parseBlockInput(raw: Raw<BlockInput>): Validated<BlockInput> {
     rpeMax = { problem: "out_of_range" };
   }
   return collect<BlockInput>({
-    position: integer(raw.position, 1, BLOCKS_PER_PROGRAM),
+    position: integer(raw.position, 1, MAX_INTEGER),
     title: requiredText(raw.title),
     quote: optionalText(raw.quote),
     goalMd: optionalText(raw.goalMd),

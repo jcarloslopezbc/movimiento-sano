@@ -32,7 +32,7 @@ export function ManualGrantForm({ programs }: { programs: { id: string; title: s
         <SelectField name="programId" label="Programa" state={state} options={programs.map((program) => ({ value: program.id, label: program.title }))} />
         <SelectField name="scope" label="Alcance" state={state} defaultValue="whole" options={SCOPE_OPTIONS} emptyLabel="Elige…" />
         <div />
-        <TextField name="blockFrom" label="Bloque inicial" state={state} inputMode="numeric" hint="Solo para un rango, del 1 al 12." />
+        <TextField name="blockFrom" label="Bloque inicial" state={state} inputMode="numeric" hint="Solo para un rango, de 1 en adelante." />
         <TextField name="blockTo" label="Bloque final" state={state} inputMode="numeric" />
         <TextField name="startsOn" label="Inicio (AAAA-MM-DD)" state={state} hint="Vacío = hoy." />
         <TextField name="endsOn" label="Fin (AAAA-MM-DD)" state={state} hint="Vacío = sin fin." />
