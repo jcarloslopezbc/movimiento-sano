@@ -20,7 +20,7 @@ Design (to keep every existing guard unchanged): a member starting a program cre
 
 ## Tasks
 
-- [ ] T1 S1, S2, S5 DB schema: plans, plan programs, prices, memberships, membership payments, enrollment `membership_id` + source; RLS; pgTAP — route: inline. Risk: items 1, 2 (migration, RLS).
+- [x] T1 S1, S2, S5 DB schema: plans, plan programs, prices, memberships, membership payments, enrollment `membership_id` + source; RLS; pgTAP — route: inline. Risk: items 1, 2 (migration, RLS). Commit 2e1aa16.
 - [ ] T2 S3, S5, S6 DB functions: grant a prepaid payment (card/transfer), request/confirm/reject a membership transfer, start a program of the plan, extend on renewal with the resume shift; pgTAP — route: inline. Risk: items 1, 2.
 - [ ] T3 S1, S2, S9 Admin plans, programs and prices — route: inline (or writer if parallel with T4).
 - [ ] T4 S3, S8 Storefront plans + prepaid card and transfer checkout + webhook branch — route: inline (or writer if parallel with T3). Risk: item 3 (webhook contract).
@@ -35,3 +35,5 @@ Design (to keep every existing guard unchanged): a member starting a program cre
 - L3 (2026-12-09, user): progress of each included program: "Desde que lo empieza".
 - L4 (2026-12-09, user): "Varios planes"; after a lapse and renewal: "Retoma donde iba".
 - L5 (2026-12-09): map (explorer): payments only `stripe|transfer`, `payments.program_id` NOT NULL, one-time Checkout with inline `price_data`, no Stripe customer stored, webhook handles only `checkout.session.completed` (idempotent by `provider_session_id`); E15 technique review = precedent of a non-program purchase in its own table. Access guards and TS repositories all read `enrollments` (active = status active, started, not ended, published; latest started wins). Drip = 28-day blocks from `starts_on` + `unlock_offset`.
+- L6 (2026-12-09, user): "sí, arranca con la entrega 1". T1 inline: migration `20261209130000_memberships.sql` (enums membership_period / membership_payment_type, `membership_period_months`, tables membership_plans, membership_plan_programs, membership_prices, memberships, membership_payments, `enrollments.membership_id`, enrollment source `membership`, RLS: staff manage plans/prices, students read active ones and only their own memberships/payments, server writes). RED: `memberships.test.sql` died on missing `membership_plans`; GREEN 32/32; `supabase test db` 28 files / 650, only habits #14 (known). Admin label "Membresía" for the new source; tsc, eslint, vitest coach-admin 61. Independent verifier launched (items 1, 2).
+- L7 (2026-12-09): independent verifier T1: PASS, no blockers (RLS: anon has no grants; students read only active plans/prices and own memberships/payments; no writes; helper leaks nothing). Notes for T2: write `amount_mxn` from the quoted price; set `membership_payments.membership_id` on grant; extend-or-create one active membership per user+plan under a row lock; no Stripe customer for prepaid card (add only if needed).
