@@ -11,6 +11,7 @@ import { Label } from "@/shared/ui/primitives/label";
 import type { UploadPermission } from "../application/ports";
 import { MAX_VIDEO_BYTES } from "../domain/submission";
 import { prepareReviewUploadAction, submitReviewAction } from "./review-upload-actions";
+import { uploadFingerprint } from "./upload-fingerprint";
 
 // Bunny may need a moment to register the finished upload.
 const SUBMIT_ATTEMPTS = 10;
@@ -28,6 +29,9 @@ function upload(file: File, permission: UploadPermission, onProgress: (percent: 
         LibraryId: permission.libraryId,
       },
       metadata: { filetype: file.type, title: permission.videoId },
+      // Resume only this video's own upload, and forget it once finished.
+      fingerprint: async (target) => uploadFingerprint(target, permission.videoId),
+      removeFingerprintOnSuccess: true,
       onProgress: (sent, total) => onProgress(total > 0 ? Math.round((sent / total) * 100) : 0),
       onError: reject,
       onSuccess: () => resolve(),
