@@ -1,9 +1,11 @@
 // Lets the seed scripts import the CMS modules, which import each other without the ".ts" extension
-// (the bundler resolves them): a resolve hook adds it. Register it before importing those modules.
+// and through the "@/" alias (the bundler resolves both): a resolve hook maps the alias and adds it. Register it before importing those modules.
 
 import * as nodeModule from "node:module";
 
-type Resolve = (specifier: string, context: unknown) => unknown;
+const SRC_URL = new URL("../../src/", import.meta.url);
+
+type Resolve =(specifier: string, context: unknown) => unknown;
 type RegisterHooks = (hooks: { resolve(specifier: string, context: unknown, nextResolve: Resolve): unknown }) => void;
 
 // `registerHooks` needs Node 22.15+ and is newer than the installed @types/node: on an older Node it
@@ -13,11 +15,14 @@ export function registerTsResolve(): boolean {
   if (typeof registerHooks !== "function") return false;
   registerHooks({
     resolve(specifier, context, nextResolve) {
+      // The "@/*" path alias of tsconfig points at src.
+      const target = specifier.startsWith("@/") ? new URL(specifier.slice(2), SRC_URL).href : specifier;
       try {
-        return nextResolve(specifier, context);
+        return nextResolve(target, context);
       } catch (error) {
         const missingFile = (error as { code?: string }).code === "ERR_MODULE_NOT_FOUND";
-        if (missingFile && specifier.startsWith(".") && !/\.\w+$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
+        const isPath = target.startsWith(".") || target.startsWith("file:");
+        if (missingFile && isPath && !/\.\w+$/.test(target)) return nextResolve(`${target}.ts`, context);
         throw error;
       }
     },
