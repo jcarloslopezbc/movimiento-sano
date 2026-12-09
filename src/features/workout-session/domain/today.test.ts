@@ -5,6 +5,10 @@ import { accessToday, currentPosition, nextDayIndex, routineWeek } from "./today
 const WHOLE = { startsOn: "2026-12-01", unlockOffset: 0, blockFrom: null, blockTo: null, blockCount: 12 };
 
 describe("currentPosition", () => {
+  it("still starts block 1 on a program with no blocks yet, so onboarding and \"Tu rutina se está preparando\" show", () => {
+    expect(currentPosition({ startsOn: "2026-12-01", unlockOffset: 0, blockFrom: null, blockTo: null, blockCount: 0 }, "2026-12-01")).toEqual({ blockPosition: 1, weekInBlock: 1 });
+  });
+
   it("is nothing before the enrollment starts", () => {
     expect(currentPosition(WHOLE, "2026-11-30")).toBeNull();
   });

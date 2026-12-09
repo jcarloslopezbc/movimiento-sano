@@ -25,7 +25,9 @@ function daysBetween(from: string, to: string): number {
 
 // `today` is the date in Mexico City (the database's `access_today()`), YYYY-MM-DD.
 export function currentPosition(enrollment: EnrollmentClock, today: string): Position | null {
-  const lastBlock = enrollment.blockCount ?? Number.POSITIVE_INFINITY;
+  // A program with no blocks yet has no last block: she still reaches block 1, so the onboarding and
+  // "Tu rutina se está preparando" show instead of "not started".
+  const lastBlock = enrollment.blockCount || Number.POSITIVE_INFINITY;
   const days = daysBetween(enrollment.startsOn, today);
   if (days < 0) return null;
   const rawDrip = Math.floor(days / DAYS_PER_BLOCK) + 1 + enrollment.unlockOffset;

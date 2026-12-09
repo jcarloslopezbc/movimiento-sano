@@ -667,8 +667,10 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await signInAsCoach(page);
   const slug = uniqueEmail("venta").split("@")[0]!.toLowerCase();
   await createProgram(page, "Programa a la venta", slug);
+  // Periods are counted from the program's real blocks: 6 blocks are 3 periods of 2 months.
+  for (const title of ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"]) await createBlock(page, title);
   const sale = page.getByRole("region", { name: "Venta" });
-  await expect(sale).toContainText("2 meses por periodo: 6 periodos en el año.");
+  await expect(sale).toContainText("2 meses por periodo: 3 periodos en el programa.");
   await expect(sale).toContainText("Este programa todavía no tiene ofertas.");
 
   // Field problems come back together; a second offer of the same size is refused.
@@ -678,15 +680,15 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await offer.getByLabel("Precio (MXN)").fill("-5");
   await offer.getByLabel("Acceso (meses desde la compra)").fill("6");
   await offer.getByRole("button", { name: "Agregar oferta" }).click();
-  await expect(offer).toContainText("Elige menos periodos de los que tiene el año, o déjalo vacío para todo el programa.");
+  await expect(offer).toContainText("Elige menos periodos de los que tiene el programa, o déjalo vacío para todo el programa.");
   await expect(offer).toContainText("Usa un precio en pesos con máximo dos decimales");
-  // The whole year is the empty field: an offer of 6 periods (all of them) is refused.
-  await offer.getByLabel("Periodos que incluye").fill("6");
+  // The whole program is the empty field: an offer of 3 periods (all of them) is refused.
+  await offer.getByLabel("Periodos que incluye").fill("3");
   await offer.getByLabel("Precio (MXN)").fill("990");
   await offer.getByRole("button", { name: "Agregar oferta" }).click();
   // Wait for this answer (the price is valid now), then check the periods are still refused.
   await expect(offer).not.toContainText("Usa un precio en pesos");
-  await expect(offer).toContainText("Elige menos periodos de los que tiene el año");
+  await expect(offer).toContainText("Elige menos periodos de los que tiene el programa");
   await offer.getByLabel("Periodos que incluye").fill("1");
   await offer.getByRole("button", { name: "Agregar oferta" }).click();
   const offers = sale.getByRole("list", { name: "Ofertas" }).getByRole("listitem");
@@ -700,7 +702,7 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await year.getByLabel("Acceso (meses desde la compra)").fill("15");
   await year.getByRole("button", { name: "Agregar oferta" }).click();
   await expect(offers).toHaveCount(2);
-  await expect(offers.nth(1)).toContainText("Año: Todo el programa (6 periodos)");
+  await expect(offers.nth(1)).toContainText("Año: Todo el programa (3 periodos)");
 
   const again = sale.getByRole("form", { name: "Nueva oferta" });
   await again.getByLabel("Nombre").fill("Otro bimestre");
@@ -724,8 +726,8 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await data.getByRole("button", { name: "Guardar programa" }).click();
   await expect(data).toContainText("Guardado.");
   await page.reload();
-  await expect(sale).toContainText("3 meses por periodo: 4 periodos en el año.");
-  await expect(offers.nth(1)).toContainText("Año: Todo el programa (4 periodos)");
+  await expect(sale).toContainText("3 meses por periodo: 2 periodos en el programa.");
+  await expect(offers.nth(1)).toContainText("Año: Todo el programa (2 periodos)");
   await data.getByLabel("Título").fill("Programa a la venta 2");
   await data.getByRole("button", { name: "Guardar programa" }).click();
   await expect(data).toContainText("Guardado.");
@@ -738,10 +740,6 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await expect(offers).toHaveCount(1);
 
   // A routine shows the period its blocks fall in.
-  await createBlock(page, "Uno");
-  await createBlock(page, "Dos");
-  await createBlock(page, "Tres");
-  await createBlock(page, "Cuatro");
   const routine = page.getByRole("form", { name: "Nueva rutina" });
   await routine.getByLabel("Título").fill("Bimestre 2");
   await routine.getByLabel("Entorno").selectOption({ label: "Gimnasio" });

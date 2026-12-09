@@ -24,7 +24,7 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   kind: { invalid: CHOOSE },
   category: { invalid: CHOOSE },
   monthsPerPeriod: { invalid: WHOLE_NUMBER, out_of_range: "Elige de 1 a 12 meses." },
-  periods: { invalid: WHOLE_NUMBER, out_of_range: "Elige menos periodos de los que tiene el año, o déjalo vacío para todo el programa." },
+  periods: { invalid: WHOLE_NUMBER, out_of_range: "Elige menos periodos de los que tiene el programa, o déjalo vacío para todo el programa." },
   priceMxn: {
     invalid: "Usa un precio en pesos con máximo dos decimales (por ejemplo 990 o 990.50).",
     out_of_range: "El precio es demasiado alto.",
