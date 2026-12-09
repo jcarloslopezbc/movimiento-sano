@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { formatReviewDate, reviewBadge } from "../domain/review";
 import { ReviewBuyButton } from "./review-buy-button";
+import { ReviewUploadForm } from "./review-upload-form";
 import type { StudentReviewsPage } from "./student-reviews-data";
 
 // /app/revisiones (odd/tasks/e15-technique-review.md S1-S3): buy a review and follow her reviews.
@@ -46,12 +47,15 @@ export function StudentReviewsView({ page, justPaid }: { page: StudentReviewsPag
               {reviews.map((review) => {
                 const badge = reviewBadge(review);
                 return (
-                  <li key={review.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <p className="font-display font-bold">{review.exercise ?? "Revisión de técnica"}</p>
-                      <p className="text-sm text-muted-foreground">Pagada el {formatReviewDate(review.paidAt)}</p>
+                  <li key={review.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <p className="font-display font-bold">{review.exercise ?? "Revisión de técnica"}</p>
+                        <p className="text-sm text-muted-foreground">Pagada el {formatReviewDate(review.paidAt)}</p>
+                      </div>
+                      <Badge variant={badge.tone}>{badge.label}</Badge>
                     </div>
-                    <Badge variant={badge.tone}>{badge.label}</Badge>
+                    {review.status === "awaiting_upload" ? <ReviewUploadForm reviewId={review.id} /> : null}
                   </li>
                 );
               })}

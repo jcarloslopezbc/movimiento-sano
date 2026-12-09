@@ -46,7 +46,7 @@ export default defineConfig({
               process.env.SUPABASE_PUBLISHABLE_KEY ?? "e2e-placeholder-key",
             // Auth e2e also run the IP-forwarding path (local Supabase ignores the header).
             ...(process.env.SUPABASE_SECRET_KEY
-              ? { SUPABASE_AUTH_SECRET_KEY: process.env.SUPABASE_SECRET_KEY }
+              ? { SUPABASE_AUTH_SECRET_KEY: process.env.SUPABASE_SECRET_KEY, SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY }
               : {}),
             // The picker talks to the stand-in, never to the real library.
             BUNNY_STREAM_API_URL: `http://127.0.0.1:${BUNNY_MOCK_PORT}`,
@@ -56,6 +56,10 @@ export default defineConfig({
             BUNNY_STREAM_LIBRARY_ID: "79941",
             // Library covers point here; the library e2e answers these requests itself.
             BUNNY_STREAM_CDN_HOSTNAME: "vz-e2e.b-cdn.net",
+            // Technique reviews upload to the stand-in's private library (odd/tasks/e15-technique-review.md).
+            BUNNY_REVIEW_LIBRARY_ID: "88888",
+            BUNNY_REVIEW_API_KEY: "e2e-review-key",
+            BUNNY_REVIEW_TUS_URL: `http://127.0.0.1:${BUNNY_MOCK_PORT}/tusupload`,
             // The assistant talks to the stand-in with a dummy key, never to OpenRouter.
             OPENROUTER_BASE_URL: `http://127.0.0.1:${OPENROUTER_MOCK_PORT}`,
             OPENROUTER_API_KEY: "e2e-openrouter-key",

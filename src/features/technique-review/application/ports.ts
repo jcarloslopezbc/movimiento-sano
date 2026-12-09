@@ -20,3 +20,28 @@ export interface ReviewCheckoutGateway {
 export interface StudentReviewReader {
   listOwn(userId: string): Promise<StudentReview[]>;
 }
+
+// Signed, short-lived permission for the browser to upload one video straight to the private
+// review library (Bunny TUS).
+export type UploadPermission = { endpoint: string; libraryId: string; videoId: string; expiresAt: number; signature: string };
+
+export type ReviewVideoState = "missing" | "pending" | "uploaded" | "failed";
+
+// The private review library (Bunny Stream, S4). Throws when the provider is unavailable.
+export interface ReviewVideoStore {
+  createVideo(title: string): Promise<{ videoId: string; libraryId: string }>;
+  uploadPermission(videoId: string, now: Date): UploadPermission;
+  videoState(videoId: string): Promise<ReviewVideoState>;
+}
+
+export type OwnReview = { id: string; status: "awaiting_upload" | "submitted" | "answered"; videoId: string | null };
+
+// Upload steps of her review. `getOwn` reads through her session (RLS); the writes run on the
+// server's service client and apply only in the expected state. Throws when storage fails.
+export interface ReviewUploadRepository {
+  getOwn(userId: string, reviewId: string): Promise<OwnReview | null>;
+  // Sets the video once, while the review waits for it; false when it already has one.
+  attachVideo(reviewId: string, video: { videoId: string; libraryId: string }): Promise<boolean>;
+  // Moves a waiting review with a video to submitted; false when it was not waiting.
+  submit(reviewId: string, submission: { exercise: string; note: string | null; submittedAt: Date; dueAt: Date }): Promise<boolean>;
+}
