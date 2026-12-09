@@ -13,6 +13,9 @@ update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-00
 insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
   ('00000000-0000-0000-0000-00000000a701', 'transfer-test', 'Transferencia', 'annual_guide', 48, true),
   ('00000000-0000-0000-0000-00000000a702', 'transfer-draft', 'Borrador', 'annual_guide', 48, false);
+-- The program has its 12 blocks: grants and unlocks read the program's real block count.
+insert into public.blocks (program_id, position, title)
+select '00000000-0000-0000-0000-00000000a701', n, 'Bloque ' || n from generate_series(1, 12) as n;
 insert into public.program_offers (id, program_id, title, periods, price_mxn, access_months, is_active) values
   ('00000000-0000-0000-0000-00000000e701', '00000000-0000-0000-0000-00000000a701', 'Bimestre', 1, 990, 6, true),
   ('00000000-0000-0000-0000-00000000e702', '00000000-0000-0000-0000-00000000a701', 'Inactiva', 2, 1790, 6, false),

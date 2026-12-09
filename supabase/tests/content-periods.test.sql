@@ -76,8 +76,8 @@ select throws_ok($$insert into public.enrollments (user_id, program_id, status, 
   values ('00000000-0000-0000-0000-000000000504', '00000000-0000-0000-0000-00000000a501', 'active', current_date, 'manual', 5, 4)$$,
   '23514', null, 'a block range cannot end before it starts');
 select throws_ok($$insert into public.enrollments (user_id, program_id, status, starts_on, source, block_from, block_to)
-  values ('00000000-0000-0000-0000-000000000504', '00000000-0000-0000-0000-00000000a501', 'active', current_date, 'manual', 11, 13)$$,
-  '23514', null, 'a block range stays within 12 blocks');
+  values ('00000000-0000-0000-0000-000000000504', '00000000-0000-0000-0000-00000000a501', 'active', current_date, 'manual', 0, 1)$$,
+  '23514', null, 'a block range starts at block 1');
 
 -- 501 bought the second bimester (blocks 3-4) 30 days ago: the drip counts from her start.
 -- 502 bought the first semester (blocks 1-6) today. 503 bought the whole year 30 days ago.

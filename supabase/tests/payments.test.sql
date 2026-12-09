@@ -17,6 +17,9 @@ insert into auth.users (id, email) values
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000006c0';
 insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
   ('00000000-0000-0000-0000-00000000a601', 'payments-test', 'Pagos', 'annual_guide', 48, true);
+-- The program has its 12 blocks: grants and unlocks read the program's real block count.
+insert into public.blocks (program_id, position, title)
+select '00000000-0000-0000-0000-00000000a601', n, 'Bloque ' || n from generate_series(1, 12) as n;
 insert into public.program_offers (id, program_id, title, periods, price_mxn, access_months) values
   ('00000000-0000-0000-0000-00000000e601', '00000000-0000-0000-0000-00000000a601', 'Bimestre', 1, 990, 6),
   ('00000000-0000-0000-0000-00000000e602', '00000000-0000-0000-0000-00000000a601', 'Semestre', 3, 2490, 9),
@@ -182,21 +185,21 @@ set local role anon;
 select throws_ok($$select count(*) from public.payments$$, '42501', null, 'anonymous visitors read no payments');
 reset role;
 
--- S7 (A3): an offer never sells more blocks than the program has.
-select throws_ok(
+-- S7 (A3, E17): an offer may name more blocks than the program has; the grant stops at its last block.
+select lives_ok(
   $$insert into public.program_offers (program_id, title, periods, price_mxn, access_months)
     values ('00000000-0000-0000-0000-00000000a601', 'Siete', 7, 1, 1)$$,
-  '23514', null, 'an offer of 7 bimesters (14 blocks) is refused');
+  'an offer of 7 bimesters (14 blocks) is accepted: the grant stops at the last block');
 select lives_ok(
   $$insert into public.program_offers (program_id, title, periods, price_mxn, access_months)
     values ('00000000-0000-0000-0000-00000000a601', 'Seis', 6, 1, 1)$$,
   'an offer of 6 bimesters (12 blocks) is accepted');
-select throws_ok(
-  $$update public.program_offers set periods = 7 where id = '00000000-0000-0000-0000-00000000e602'$$,
-  '23514', null, 'an existing offer cannot grow past 12 blocks');
-select throws_ok(
+select lives_ok(
+  $$update public.program_offers set periods = 8 where id = '00000000-0000-0000-0000-00000000e602'$$,
+  'an existing offer can grow past 12 blocks');
+select lives_ok(
   $$update public.programs set months_per_period = 3 where id = '00000000-0000-0000-0000-00000000a601'$$,
-  '23514', null, 'months per period cannot grow past what an offer can sell');
+  'months per period can grow: the grant stops at the last block');
 select lives_ok(
   $$update public.programs set months_per_period = 1 where id = '00000000-0000-0000-0000-00000000a601'$$,
   'a change that keeps every offer within the program is accepted');
