@@ -3,11 +3,13 @@ import { connection } from "next/server";
 import { signOutAction } from "@/features/auth/ui/actions";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { loadSupportContact } from "@/features/support/ui/support-data";
+import { accessToday } from "@/features/workout-session/domain/today";
 import { SignOutButton } from "@/features/workout-session/ui/sign-out-button";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { supportActions } from "../domain/support-card";
 import { readAccount } from "../infrastructure/supabase-account-reader";
+import { MembershipsCard } from "./memberships-card";
 import { PaymentsCard } from "./payments-card";
 import { PrivacyCard } from "./privacy-card";
 import { ProfileCard } from "./profile-card";
@@ -31,6 +33,7 @@ export async function AccountScreen() {
       <ProfileCard displayName={account.displayName} email={email} timezone={account.timezone} answers={account.answers} />
       <SecurityCard />
       <ProgramsCard />
+      <MembershipsCard memberships={account.memberships} today={accessToday()} />
       <PaymentsCard payments={account.payments} />
       {actions ? <SupportCard actions={actions} /> : null}
       <PrivacyCard />

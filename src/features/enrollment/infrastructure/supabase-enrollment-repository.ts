@@ -72,14 +72,16 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       }
 
       const programIds = [...new Set([...offersByProgram.keys(), ...known.keys()])];
+      // One call each for every program (one call per program exhausts connections with hundreds on
+      // sale); her outline only for the programs she is enrolled in, the only ones it lists blocks for.
+      const enrolled = new Set((programsResult.data as ProgramRow[]).map((p) => p.id));
+      const [nextBlocks, blockCounts] = await Promise.all([readNextBlocks(supabase, programIds), readBlockCounts(supabase, programIds)]);
       const programs = await Promise.all(
         programIds.map(async (id): Promise<StorefrontProgram> => {
           const program = known.get(id);
-          const [nextBlock, blockCount, outline] = await Promise.all([
-            nextPurchasableBlock(id),
-            readBlockCount(supabase, id),
-            program ? readOutline(supabase, id) : Promise.resolve([]),
-          ]);
+          const nextBlock = nextBlocks.get(id) ?? null;
+          const blockCount = blockCounts.get(id) ?? 0;
+          const outline = enrolled.has(id) ? await readOutline(supabase, id) : [];
           return {
             id,
             title: program?.title ?? null,
@@ -194,6 +196,25 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       if (error) throw new Error(`Could not request the membership transfer: ${error.message}`, { cause: error });
       return toMembershipTransfer(data as MembershipPaymentRow);
     },
+
+    async recordSubscriptionInvoice({ invoiceId, subscriptionId, customerId, userId, priceId, amountMxn, periodEnd }) {
+      const { error } = await supabase.rpc("record_subscription_invoice", {
+        invoice: invoiceId,
+        subscription: subscriptionId,
+        customer: customerId,
+        buyer: userId,
+        price: priceId,
+        amount: amountMxn,
+        period_end: periodEnd,
+      });
+      if (error && isPermanentRefusal(error.code)) throw new CheckoutRejectedError(`${error.code} ${error.message}`, { cause: error });
+      if (error) throw new Error(`Could not record the subscription invoice: ${error.message}`, { cause: error });
+    },
+
+    async setSubscriptionAutoRenew(subscriptionId, autoRenew) {
+      const { error } = await supabase.rpc("set_subscription_auto_renew", { subscription: subscriptionId, renew: autoRenew });
+      if (error) throw new Error(`Could not set the subscription auto-renew: ${error.message}`, { cause: error });
+    },
   };
 }
 
@@ -265,10 +286,19 @@ function toTransferAccount(row: SettingsRow | null) {
 }
 
 // Not from the outline: `program_outline` lists blocks only once she is enrolled.
-async function readBlockCount(supabase: SupabaseClient, programId: string): Promise<number> {
-  const { data, error } = await supabase.rpc("program_block_count", { program: programId });
-  if (error) throw new Error(`Could not count the blocks of a program: ${error.message}`, { cause: error });
-  return data as number;
+async function readBlockCounts(supabase: SupabaseClient, programIds: string[]): Promise<Map<string, number>> {
+  if (programIds.length === 0) return new Map();
+  const { data, error } = await supabase.rpc("program_block_counts", { programs: programIds });
+  if (error) throw new Error(`Could not count the blocks of the programs: ${error.message}`, { cause: error });
+  return new Map((data as { program_id: string; block_count: number }[]).map((row) => [row.program_id, row.block_count]));
+}
+
+// The first block she can still buy of each program; null when nothing is left.
+async function readNextBlocks(supabase: SupabaseClient, programIds: string[]): Promise<Map<string, number | null>> {
+  if (programIds.length === 0) return new Map();
+  const { data, error } = await supabase.rpc("next_purchasable_blocks", { programs: programIds });
+  if (error) throw new Error(`Could not read the next blocks to buy: ${error.message}`, { cause: error });
+  return new Map((data as { program_id: string; next_block: number | null }[]).map((row) => [row.program_id, row.next_block]));
 }
 
 async function readOutline(supabase: SupabaseClient, programId: string): Promise<OutlineBlock[]> {

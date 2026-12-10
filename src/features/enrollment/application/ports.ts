@@ -32,6 +32,19 @@ export interface EnrollmentRepository {
   // Creates (or returns the one already pending for) her bank transfer of a membership price;
   // throws `TransferRefusedError` when the database refuses it.
   requestMembershipTransfer(priceId: string): Promise<TransferPayment>;
+  // Records one paid invoice of a membership subscription (service role); safe to repeat for the
+  // same invoice. Throws `CheckoutRejectedError` when the database refuses it for good.
+  recordSubscriptionInvoice(invoice: {
+    invoiceId: string;
+    subscriptionId: string;
+    customerId: string | null;
+    userId: string;
+    priceId: string;
+    amountMxn: number;
+    periodEnd: string;
+  }): Promise<void>;
+  // Marks whether a subscription renews (service role); an unknown subscription is ignored.
+  setSubscriptionAutoRenew(subscriptionId: string, autoRenew: boolean): Promise<void>;
 }
 
 export class TransferRefusedError extends Error {
@@ -62,6 +75,8 @@ export type MembershipCheckoutSessionRequest = {
   cancelUrl: string;
 };
 
+export type MembershipSubscriptionSessionRequest = MembershipCheckoutSessionRequest;
+
 export type WebhookParse = { status: "invalid_signature" } | { status: "event"; event: PaymentEvent };
 
 // The payment provider (Stripe, spec §2). Use cases never see its SDK.
@@ -72,6 +87,11 @@ export interface PaymentGateway {
   createReviewCheckoutSession(request: ReviewCheckoutSessionRequest): Promise<{ url: string }>;
   // Starts a hosted card checkout for one prepaid membership price (odd/tasks/e18-membership.md S3).
   createMembershipCheckoutSession(request: MembershipCheckoutSessionRequest): Promise<{ url: string }>;
+  // Starts a hosted card checkout that subscribes her to one auto-renewing membership price
+  // (odd/tasks/e18-membership.md S4).
+  createMembershipSubscriptionSession(request: MembershipSubscriptionSessionRequest): Promise<{ url: string }>;
+  // Turns the renewal of a subscription off (it ends when the paid period does) or back on.
+  setSubscriptionAutoRenew(subscriptionId: string, autoRenew: boolean): Promise<void>;
   // Verifies the provider's signature over the raw body and reads the event.
   parseWebhook(rawBody: string, signature: string | null): WebhookParse;
 }

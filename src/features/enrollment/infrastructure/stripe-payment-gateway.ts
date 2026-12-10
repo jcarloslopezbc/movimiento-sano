@@ -2,7 +2,7 @@ import "server-only";
 
 import Stripe from "stripe";
 
-import { periodLabel } from "@/features/membership/domain/membership";
+import { periodLabel, periodMonths } from "@/features/membership/domain/membership";
 
 import { CHECKOUT_CURRENCY, type CompletedCheckout, type PaymentEvent, REVIEW_PRODUCT_NAME, toCents } from "../domain/checkout";
 import type { PaymentGateway } from "../application/ports";
@@ -32,8 +32,64 @@ export const CHECKOUT_SOURCE = "guia-anual";
 const REVIEW_KIND = "technique_review";
 // Marks the sessions that pay a prepaid membership price (odd/tasks/e18-membership.md S3).
 const MEMBERSHIP_KIND = "membership";
+// Marks the checkouts and subscriptions of an auto-renewing membership (S4). Its metadata is on
+// the session, on the subscription and (as a snapshot) on each invoice.
+const SUBSCRIPTION_KIND = "membership_subscription";
+// Dates are the student's: access ends on a day of the Mexico City calendar (like `access_today`).
+const ACCESS_TIME_ZONE = "America/Mexico_City";
+
+// Stripe's `period.end` is the instant the next period starts, and the renewal is charged soon after
+// it. Access lasts through that day (not the day before), so a member never loses it for the hours
+// between the end of a period and the invoice of the next. YYYY-MM-DD in Mexico City.
+function lastAccessDay(periodEndSeconds: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ACCESS_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(periodEndSeconds * 1000));
+}
+
+function idOf(value: string | { id: string } | null | undefined): string | null {
+  return typeof value === "string" ? value : (value?.id ?? null);
+}
+
+// Our subscription metadata (source, kind, buyer, price, quote); null for any other subscription of
+// the Stripe account.
+function ownSubscriptionMetadata(metadata: Stripe.Metadata | null | undefined) {
+  if (metadata?.source !== CHECKOUT_SOURCE || metadata.kind !== SUBSCRIPTION_KIND) return null;
+  const { user_id: userId, price_id: priceId, price_cents: quote } = metadata;
+  if (!userId || !priceId || !/^\d+$/.test(quote ?? "")) return null;
+  return { userId, priceId, quotedCents: Number(quote) };
+}
+
+function toInvoiceEvent(invoice: Stripe.Invoice): PaymentEvent | null {
+  const details = invoice.parent?.subscription_details;
+  const own = ownSubscriptionMetadata(details?.metadata);
+  const subscriptionId = idOf(details?.subscription);
+  const periodEnd = Math.max(0, ...invoice.lines.data.map((line) => line.period.end));
+  if (!own || !subscriptionId || periodEnd === 0) return null;
+  return {
+    type: "subscription_invoice_paid",
+    invoice: {
+      invoiceId: invoice.id,
+      subscriptionId,
+      customerId: idOf(invoice.customer),
+      ...own,
+      amountCents: invoice.amount_paid,
+      currency: invoice.currency,
+      periodEnd: lastAccessDay(periodEnd),
+    },
+  };
+}
+
+// Stripe gave up on these: they never renew again whatever `cancel_at_period_end` says.
+const DEAD_SUBSCRIPTION_STATUSES: readonly string[] = ["canceled", "unpaid", "incomplete_expired"];
+
+function toAutoRenewEvent(subscription: Stripe.Subscription, deleted: boolean): PaymentEvent | null {
+  if (!ownSubscriptionMetadata(subscription.metadata)) return null;
+  const autoRenew = !deleted && !subscription.cancel_at_period_end && !DEAD_SUBSCRIPTION_STATUSES.includes(subscription.status);
+  return { type: "subscription_auto_renew", subscriptionId: subscription.id, autoRenew };
+}
 
 function toPaymentEvent(session: Stripe.Checkout.Session): PaymentEvent | null {
+  // A subscription Checkout grants nothing: its paid invoice does (`invoice.paid`).
+  if (session.mode === "subscription") return { type: "ignored" };
   const userId = session.client_reference_id;
   // The buyer comes from the session this app created; without it it is not ours to grant.
   if (!userId || session.metadata?.user_id !== userId || session.metadata?.source !== CHECKOUT_SOURCE) return null;
@@ -117,6 +173,39 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
       return { url: session.url };
     },
 
+    async createMembershipSubscriptionSession({ userId, price, successUrl, cancelUrl }) {
+      const cents = toCents(price.priceMxn);
+      const metadata = { source: CHECKOUT_SOURCE, kind: SUBSCRIPTION_KIND, user_id: userId, price_id: price.id, price_cents: String(cents) };
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        allowed_payment_method_types: ["card"],
+        client_reference_id: userId,
+        metadata,
+        // The invoices of the subscription carry this metadata (their `parent`), which is how the
+        // webhook knows the buyer, the price and the quote.
+        subscription_data: { metadata },
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: CHECKOUT_CURRENCY,
+              unit_amount: cents,
+              recurring: price.period === "annual" ? { interval: "year", interval_count: 1 } : { interval: "month", interval_count: periodMonths(price.period) },
+              product_data: { name: `${price.planTitle} · ${periodLabel(price.period)}` },
+            },
+          },
+        ],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      if (!session.url) throw new Error("Stripe returned a Checkout Session without a URL");
+      return { url: session.url };
+    },
+
+    async setSubscriptionAutoRenew(subscriptionId, autoRenew) {
+      await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: !autoRenew });
+    },
+
     parseWebhook(rawBody, signature) {
       if (!env.webhookSecret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
       if (!signature) return { status: "invalid_signature" };
@@ -128,6 +217,9 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
         return { status: "invalid_signature" };
       }
 
+      if (event.type === "invoice.paid") return { status: "event", event: toInvoiceEvent(event.data.object) ?? { type: "ignored" } };
+      if (event.type === "customer.subscription.updated") return { status: "event", event: toAutoRenewEvent(event.data.object, false) ?? { type: "ignored" } };
+      if (event.type === "customer.subscription.deleted") return { status: "event", event: toAutoRenewEvent(event.data.object, true) ?? { type: "ignored" } };
       if (event.type !== "checkout.session.completed") return { status: "event", event: { type: "ignored" } };
       const parsed = toPaymentEvent(event.data.object);
       if (!parsed) {

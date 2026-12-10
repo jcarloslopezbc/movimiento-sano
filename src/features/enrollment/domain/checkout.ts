@@ -54,8 +54,27 @@ export type MembershipCheckoutPrice = {
   isActive: boolean;
 };
 
+// A paid invoice of an auto-renewing membership subscription (odd/tasks/e18-membership.md S4), as the
+// webhook reports it. Buyer, price and quote come from the subscription metadata this app set.
+export type PaidSubscriptionInvoice = {
+  invoiceId: string;
+  subscriptionId: string;
+  customerId: string | null;
+  userId: string;
+  priceId: string;
+  amountCents: number;
+  // The price in centavos quoted when the subscription was created (its metadata).
+  quotedCents: number;
+  currency: string;
+  // Last day of access (YYYY-MM-DD, Mexico City): the day the paid period ends and the next invoice is due.
+  periodEnd: string;
+};
+
 export type PaymentEvent =
   | { type: "checkout_completed"; checkout: CompletedCheckout }
+  | { type: "subscription_invoice_paid"; invoice: PaidSubscriptionInvoice }
+  // The subscription renews (true) or stops renewing (false); access lasts until the paid period ends.
+  | { type: "subscription_auto_renew"; subscriptionId: string; autoRenew: boolean }
   | { type: "membership_checkout_completed"; checkout: CompletedMembershipCheckout }
   | { type: "review_checkout_completed"; checkout: CompletedReviewCheckout }
   | { type: "ignored" };
