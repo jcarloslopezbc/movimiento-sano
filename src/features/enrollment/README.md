@@ -9,6 +9,8 @@ Buying an offer of a program (`odd/tasks/e3-payments.md`, spec §5.1): a signed-
 
 Webhook answers: 400 bad or missing signature; 500 when this side failed (Stripe retries); 200 otherwise. A paid session whose amount, currency, buyer or offer does not check out grants nothing, is logged for a staff refund and still gets 200 (a retry would not change the answer). Idempotency lives in the database (`record_checkout`, keyed by the session id).
 
+Memberships (`odd/tasks/e18-membership.md`, spec §5.1b, `docs/operations/memberships.md`) use the same gateway and webhook: plans and prices in the storefront (`domain/membership-offers.ts`), prepaid card Checkout tagged `kind=membership` (`startMembershipCheckout`, `record_membership_checkout`), membership transfers (`requestMembershipTransfer`), and subscriptions tagged `kind=membership_subscription` (`startMembershipSubscription`; webhook `invoice.paid` → `record_subscription_invoice`, `customer.subscription.updated` / `deleted` → `set_subscription_auto_renew`). The storefront reads next blocks and block counts of every program in one call each (`next_purchasable_blocks`, `program_block_counts`).
+
 Environment (server-only, see `.env.example`): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `APP_URL`, `SUPABASE_SECRET_KEY` (webhook only). Locally: `stripe listen --forward-to localhost:3000/api/stripe/webhook` prints the `whsec_...` to use.
 
 ## Student screens (T4)
