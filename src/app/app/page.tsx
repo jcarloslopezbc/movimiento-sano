@@ -7,6 +7,8 @@ import { loadHabitWeek } from "@/features/habits/ui/habit-data";
 import { loadWelcome } from "@/features/welcome/ui/welcome-data";
 import { WelcomeLink } from "@/features/welcome/ui/welcome-view";
 import { HabitWeekCard } from "@/features/habits/ui/habit-week";
+import { loadMembershipPrograms } from "@/features/membership/ui/my-programs-data";
+import { StartProgramView } from "@/features/membership/ui/start-program-view";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { loadReviewLink } from "@/features/technique-review/ui/student-reviews-data";
 import { ReviewLink } from "@/features/technique-review/ui/student-reviews-view";
@@ -24,7 +26,17 @@ async function Today({ searchParams }: PageProps<"/app">) {
   await connection();
   await requireOnboarded();
   const { dia, modo } = await searchParams;
-  return <TodayView today={await loadToday(dia, modo)} />;
+  const today = await loadToday(dia, modo);
+  // A member who has not started a program starts one of her membership here (odd/tasks/e18-membership.md S8).
+  // If her memberships cannot be read, Today falls back to its usual no-program state instead of failing.
+  if (today.status === "no_enrollment") {
+    const programs = await loadMembershipPrograms().catch((error: unknown) => {
+      console.error("Could not read her membership programs for Today", error);
+      return [];
+    });
+    if (programs.length > 0) return <StartProgramView programs={programs} />;
+  }
+  return <TodayView today={today} />;
 }
 
 // The program welcome, above the workout (odd/tasks/e14-wix-parity.md S2).

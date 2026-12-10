@@ -41,16 +41,24 @@ test("a member starts a program of her plan, lands on Today with it and then con
   await signInWithPassword(page, email, PASSWORD);
   await expect(page).toHaveURL("/app");
 
-  // She has no enrollment yet: Today points to "Mis programas".
-  await page.getByRole("link", { name: "Mis programas" }).click();
-  await expect(page).toHaveURL(/\/app\/programas$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Mis programas" })).toBeVisible();
   const card = (title: string) => page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title }) });
+
+  // She has no enrollment yet: Today offers the programs of her membership instead of selling one.
+  await expect(page.getByRole("heading", { level: 1, name: "Empieza tu programa" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Comprar un programa" })).toHaveCount(0);
   await expect(card(alfa)).toContainText(`Plan ${slug}`);
   await expect(card(alfa).getByRole("button", { name: /Empezar/ })).toBeVisible();
   await expect(card(beta).getByRole("button", { name: /Empezar/ })).toBeVisible();
 
-  // Start one: Today shows it, and "Mis programas" now offers to continue it.
+  // "Mis programas" lists the same programs.
+  await page.getByRole("link", { name: "Mis programas" }).click();
+  await expect(page).toHaveURL(/\/app\/programas$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Mis programas" })).toBeVisible();
+  await expect(card(alfa).getByRole("button", { name: /Empezar/ })).toBeVisible();
+  await expect(card(beta).getByRole("button", { name: /Empezar/ })).toBeVisible();
+
+  // Start one from Today: Today shows it, and "Mis programas" now offers to continue it.
+  await page.goto("/app");
   await card(alfa).getByRole("button", { name: /Empezar/ }).click();
   await expect(page).toHaveURL("/app");
   await expect(page.getByText(`${alfa}, bloque 1`, { exact: false })).toBeVisible();
@@ -68,11 +76,16 @@ test("a member starts a program of her plan, lands on Today with it and then con
   await expect(page.getByText(`${alfa}, bloque 1`, { exact: false })).toBeVisible();
 });
 
-test("without a current membership, Mis programas points to the memberships", async ({ page }) => {
+test("without a current membership, Today offers a purchase and Mis programas points to the memberships", async ({ page }) => {
   const email = uniqueEmail("sinmembresia");
   await createUserWithPassword(email, PASSWORD);
   await signInWithPassword(page, email, PASSWORD);
   await expect(page).toHaveURL("/app");
+
+  // Without a membership, Today keeps offering a purchase.
+  await expect(page.getByRole("heading", { level: 1, name: "Aún no tienes un programa" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Empieza tu programa" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Comprar un programa" })).toHaveAttribute("href", "/app/compra");
 
   await page.goto("/app/programas");
   await expect(page.getByRole("heading", { name: "Aún no tienes una membresía vigente" })).toBeVisible();
