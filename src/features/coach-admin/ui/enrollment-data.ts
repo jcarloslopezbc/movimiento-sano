@@ -17,7 +17,7 @@ export type EnrollmentRow = {
   status: EnrollmentStatus;
   startsOn: string;
   endsOn: string | null;
-  source: "stripe" | "manual" | "transfer";
+  source: "stripe" | "manual" | "transfer" | "membership";
   unlockOffset: number;
 };
 
