@@ -148,8 +148,8 @@ test("a student switches today's day between the follow-along video and the mach
 
   const versions = page.getByRole("navigation", { name: "Versión del entrenamiento" });
   await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
-  await expect(versions.getByRole("link", { name: "Casa o funcional" })).toHaveAttribute("aria-current", "page");
-  await versions.getByRole("link", { name: "Gimnasio con máquinas" }).click();
+  await expect(versions.getByRole("link", { name: "Rutina Casa" })).toHaveAttribute("aria-current", "page");
+  await versions.getByRole("link", { name: "Rutina Gimnasio" }).click();
   await expect(page).toHaveURL("/app?dia=1&modo=maquinas");
   await expect(page.getByRole("heading", { level: 1, name: "Pierna con máquinas" })).toBeVisible();
   const exercises = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem");

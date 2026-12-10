@@ -214,7 +214,7 @@ function Workout({ today }: { today: Ready }) {
 
 // odd/tasks/e14-wix-parity.md S1: the same day as the follow-along video (home or the gym's
 // functional area) or with machines; shown only when the day has both versions.
-const VERSION_LABELS: Record<Ready["environment"], string> = { home: "Casa o funcional", gym: "Gimnasio con máquinas" };
+const VERSION_LABELS: Record<Ready["environment"], string> = { home: "Rutina Casa", gym: "Rutina Gimnasio" };
 
 function VersionSwitch({ today }: { today: Ready }) {
   if (today.versions.length < 2) return null;
