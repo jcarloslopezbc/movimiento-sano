@@ -1,6 +1,7 @@
 export const ADMIN_NAV: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/admin", label: "Inicio / Alertas" },
   { href: "/admin/programas", label: "Programas" },
+  { href: "/admin/membresias", label: "Membresías" },
   { href: "/admin/ejercicios", label: "Ejercicios" },
   { href: "/admin/biblioteca", label: "Biblioteca" },
   { href: "/admin/inscripciones", label: "Inscripciones" },
