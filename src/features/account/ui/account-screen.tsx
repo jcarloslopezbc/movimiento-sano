@@ -11,6 +11,7 @@ import { readAccount } from "../infrastructure/supabase-account-reader";
 import { PaymentsCard } from "./payments-card";
 import { PrivacyCard } from "./privacy-card";
 import { ProfileCard } from "./profile-card";
+import { ProgramsCard } from "./programs-card";
 import { SecurityCard } from "./security-card";
 import { SupportCard } from "./support-card";
 
@@ -29,6 +30,7 @@ export async function AccountScreen() {
     <>
       <ProfileCard displayName={account.displayName} email={email} timezone={account.timezone} answers={account.answers} />
       <SecurityCard />
+      <ProgramsCard />
       <PaymentsCard payments={account.payments} />
       {actions ? <SupportCard actions={actions} /> : null}
       <PrivacyCard />

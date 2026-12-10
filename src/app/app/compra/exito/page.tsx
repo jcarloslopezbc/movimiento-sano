@@ -31,8 +31,8 @@ async function PaymentStatus({ searchParams }: { searchParams: PageProps<"/app/c
     return (
       <>
         <p className="text-muted-foreground">{membership ? "Recibimos tu pago y tu membresía ya está activa." : "Recibimos tu pago y tu acceso ya está activo."}</p>
-        <Link href={membership ? "/app" : "/app/compra"} className={buttonVariants({ size: "lg" })}>
-          {membership ? "Ir al inicio" : "Ver mis bloques"}
+        <Link href={membership ? "/app/programas" : "/app/compra"} className={buttonVariants({ size: "lg" })}>
+          {membership ? "Elegir mis programas" : "Ver mis bloques"}
         </Link>
       </>
     );

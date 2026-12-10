@@ -32,7 +32,7 @@ async function blockCountOf(supabase: SupabaseClient, programId: string): Promis
 
 export function createSupabaseProgressRepository(supabase: SupabaseClient): ProgressRepository {
   return {
-    // Same rule as the Today screen: the latest started among her active enrollments.
+    // Same rule as the Today screen: the chosen, else the latest started among her active enrollments.
     async activeEnrollment(userId, today) {
       const { data, error } = await supabase
         .from("enrollments")
@@ -41,6 +41,8 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
         .eq("status", "active")
         .lte("starts_on", today)
         .or(`ends_on.is.null,ends_on.gte.${today}`)
+        // The program she chose to continue, else the latest started.
+        .order("selected_at", { ascending: false, nullsFirst: false })
         .order("starts_on", { ascending: false })
         .limit(1)
         .maybeSingle();
