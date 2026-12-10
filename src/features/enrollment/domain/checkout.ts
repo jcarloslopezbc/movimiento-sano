@@ -1,6 +1,8 @@
 // What a card purchase needs to know about an offer and about Stripe's report of a payment.
 // Pure, no I/O.
 
+import type { MembershipPaymentType, MembershipPeriod } from "@/features/membership/domain/membership";
+
 export type CheckoutOffer = {
   id: string;
   programId: string;
@@ -37,8 +39,24 @@ export type CompletedCheckout = {
 // A completed Checkout Session that paid for one technique review (odd/tasks/e15-technique-review.md S1, S3).
 export type CompletedReviewCheckout = Omit<CompletedCheckout, "offerId">;
 
+// A completed Checkout Session that paid a prepaid membership price (odd/tasks/e18-membership.md S3).
+export type CompletedMembershipCheckout = Omit<CompletedCheckout, "offerId"> & { priceId: string };
+
+// A membership price as checkout needs it: `isActive` is true only when both the price and its plan
+// are on sale (a student reads nothing else).
+export type MembershipCheckoutPrice = {
+  id: string;
+  planId: string;
+  planTitle: string;
+  period: MembershipPeriod;
+  paymentType: MembershipPaymentType;
+  priceMxn: number;
+  isActive: boolean;
+};
+
 export type PaymentEvent =
   | { type: "checkout_completed"; checkout: CompletedCheckout }
+  | { type: "membership_checkout_completed"; checkout: CompletedMembershipCheckout }
   | { type: "review_checkout_completed"; checkout: CompletedReviewCheckout }
   | { type: "ignored" };
 

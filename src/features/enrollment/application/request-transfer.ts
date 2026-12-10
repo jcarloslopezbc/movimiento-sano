@@ -23,7 +23,7 @@ export async function requestTransfer(
   }
 }
 
-async function emailInstructions(
+export async function emailInstructions(
   repository: EnrollmentRepository,
   mailer: TransferMailer,
   to: string,

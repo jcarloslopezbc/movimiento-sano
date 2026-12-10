@@ -27,11 +27,12 @@ async function PaymentStatus({ searchParams }: { searchParams: PageProps<"/app/c
   );
 
   if (reading.status === "recorded" && reading.payment === "paid") {
+    const membership = reading.kind === "membership";
     return (
       <>
-        <p className="text-muted-foreground">Recibimos tu pago y tu acceso ya está activo.</p>
-        <Link href="/app/compra" className={buttonVariants({ size: "lg" })}>
-          Ver mis bloques
+        <p className="text-muted-foreground">{membership ? "Recibimos tu pago y tu membresía ya está activa." : "Recibimos tu pago y tu acceso ya está activo."}</p>
+        <Link href={membership ? "/app" : "/app/compra"} className={buttonVariants({ size: "lg" })}>
+          {membership ? "Ir al inicio" : "Ver mis bloques"}
         </Link>
       </>
     );

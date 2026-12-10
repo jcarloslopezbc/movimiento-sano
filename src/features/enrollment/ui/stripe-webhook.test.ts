@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fakeEnrollmentRepository, OFFER } from "../application/fake-gateway.test-support";
+import { fakeEnrollmentRepository, MEMBERSHIP_PRICE, OFFER } from "../application/fake-gateway.test-support";
 import { CheckoutRejectedError, type EnrollmentRepository, type ReviewPaymentRecorder } from "../application/ports";
 import { createStripePaymentGateway } from "../infrastructure/stripe-payment-gateway";
 
@@ -195,4 +195,79 @@ describe("handleStripeWebhook", () => {
     expect(repository.recordCheckout).not.toHaveBeenCalled();
     expect(reviews.recordReviewPayment).toHaveBeenCalledTimes(1);
   });
+
+  describe("membership sessions", () => {
+    function membershipSession(overrides: Record<string, unknown> = {}) {
+      return session({
+        id: "cs_member_1",
+        metadata: { source: "guia-anual", kind: "membership", user_id: "user-1", price_id: MEMBERSHIP_PRICE.id, price_cents: "29950" },
+        amount_total: 29950,
+        ...overrides,
+      });
+    }
+    const post = (object: Record<string, unknown>, repository: EnrollmentRepository) => run(signed(event("checkout.session.completed", object)), repository);
+
+    it("records a paid membership session for the buyer at the amount of the session, without touching offers", async () => {
+      const repository = fakeEnrollmentRepository();
+      const response = await post(membershipSession(), repository);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+      expect(repository.getMembershipPrice).toHaveBeenCalledWith(MEMBERSHIP_PRICE.id);
+      expect(repository.recordMembershipCheckout).toHaveBeenCalledWith({ sessionId: "cs_member_1", userId: "user-1", priceId: MEMBERSHIP_PRICE.id, amountMxn: 299.5, paid: true });
+      expect(repository.getOffer).not.toHaveBeenCalled();
+      expect(repository.recordCheckout).not.toHaveBeenCalled();
+    });
+
+    it("grants a session paid at the quoted price even if the price changed since", async () => {
+      const repository = fakeEnrollmentRepository({ getMembershipPrice: vi.fn(async () => ({ ...MEMBERSHIP_PRICE, priceMxn: 999 })) });
+      await post(membershipSession(), repository);
+      expect(repository.recordMembershipCheckout).toHaveBeenCalledWith(expect.objectContaining({ amountMxn: 299.5 }));
+    });
+
+    it("does not record a session that is unpaid, or paid at another amount or currency than quoted", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const repository = fakeEnrollmentRepository();
+      for (const overrides of [{ payment_status: "unpaid" }, { amount_total: 100 }, { currency: "usd" }]) {
+        expect((await post(membershipSession(overrides), repository)).status).toBe(200);
+      }
+      expect(repository.recordMembershipCheckout).not.toHaveBeenCalled();
+    });
+
+    it("does not record a session of an unknown price, and answers 200 with unknown_offer", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const repository = fakeEnrollmentRepository({ getMembershipPrice: vi.fn(async () => null) });
+      const response = await post(membershipSession(), repository);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ received: true, outcome: "unknown_offer" });
+      expect(repository.recordMembershipCheckout).not.toHaveBeenCalled();
+    });
+
+    it("does not record a session without a price, of another source, or whose buyer does not match", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const repository = fakeEnrollmentRepository();
+      const noPrice = membershipSession({ metadata: { source: "guia-anual", kind: "membership", user_id: "user-1", price_cents: "29950" } });
+      const foreign = membershipSession({ metadata: { source: "other", kind: "membership", user_id: "user-1", price_id: MEMBERSHIP_PRICE.id, price_cents: "29950" } });
+      for (const object of [noPrice, foreign, membershipSession({ client_reference_id: "user-2" })]) expect((await post(object, repository)).status).toBe(200);
+      expect(repository.recordMembershipCheckout).not.toHaveBeenCalled();
+    });
+
+    it("answers 200 when the database refuses it for good, and 500 when storage fails so Stripe retries", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const refusing = fakeEnrollmentRepository({ recordMembershipCheckout: vi.fn(async () => { throw new CheckoutRejectedError("P0002"); }) });
+      expect(await (await post(membershipSession(), refusing)).json()).toEqual({ received: true, outcome: "rejected" });
+      const failing = fakeEnrollmentRepository({ recordMembershipCheckout: vi.fn(async () => { throw new Error("db down"); }) });
+      expect((await post(membershipSession(), failing)).status).toBe(500);
+      const noPrice = fakeEnrollmentRepository({ getMembershipPrice: vi.fn(async () => { throw new Error("db down"); }) });
+      expect((await post(membershipSession(), noPrice)).status).toBe(500);
+    });
+
+    it("is safe to replay: the same event twice carries the same session id both times", async () => {
+      const repository = fakeEnrollmentRepository();
+      const body = event("checkout.session.completed", membershipSession());
+      expect((await run(signed(body), repository)).status).toBe(200);
+      expect((await run(signed(body), repository)).status).toBe(200);
+      expect(vi.mocked(repository.recordMembershipCheckout).mock.calls.map(([call]) => call.sessionId)).toEqual(["cs_member_1", "cs_member_1"]);
+    });
+  });
 });
+

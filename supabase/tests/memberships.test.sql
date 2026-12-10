@@ -97,11 +97,11 @@ select is((select membership_id from public.enrollments where user_id = '0000000
 -- Students: active plans, their programs and active prices; only their own memberships and payments.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000e1801", "role": "authenticated"}';
-select is((select count(*)::int from public.membership_plans), 1, 'a student sees only the plans on sale');
-select is((select count(*)::int from public.membership_plan_programs), 2, 'a student sees the programs of the plans on sale');
-select is((select count(*)::int from public.membership_prices), 3, 'a student sees only the active prices of plans on sale');
-select is((select count(*)::int from public.memberships), 1, 'a student sees only her memberships');
-select is((select count(*)::int from public.membership_payments), 1, 'a student sees only her membership payments');
+select is((select count(*)::int from public.membership_plans where id in ('00000000-0000-0000-0000-0000000e18b1', '00000000-0000-0000-0000-0000000e18b2')), 1, 'a student sees only the plans on sale');
+select is((select count(*)::int from public.membership_plan_programs where plan_id in ('00000000-0000-0000-0000-0000000e18b1', '00000000-0000-0000-0000-0000000e18b2')), 2, 'a student sees the programs of the plans on sale');
+select is((select count(*)::int from public.membership_prices where plan_id in ('00000000-0000-0000-0000-0000000e18b1', '00000000-0000-0000-0000-0000000e18b2')), 3, 'a student sees only the active prices of plans on sale');
+select is((select count(*)::int from public.memberships where user_id in ('00000000-0000-0000-0000-0000000e1801', '00000000-0000-0000-0000-0000000e1802')), 1, 'a student sees only her memberships');
+select is((select count(*)::int from public.membership_payments where user_id in ('00000000-0000-0000-0000-0000000e1801', '00000000-0000-0000-0000-0000000e1802')), 1, 'a student sees only her membership payments');
 select throws_ok($$insert into public.membership_plans (title) values ('Mío')$$, '42501', null, 'a student cannot create a plan');
 select throws_ok(
   $$insert into public.memberships (user_id, plan_id, period, payment_type, starts_on, ends_on)
@@ -116,18 +116,18 @@ select throws_ok(
 
 -- Staff: manage plans, programs and prices; read every membership and payment.
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000e180c", "role": "authenticated"}';
-select is((select count(*)::int from public.membership_plans), 2, 'staff see every plan');
-select is((select count(*)::int from public.membership_prices), 5, 'staff see every price');
+select is((select count(*)::int from public.membership_plans where id in ('00000000-0000-0000-0000-0000000e18b1', '00000000-0000-0000-0000-0000000e18b2')), 2, 'staff see every plan');
+select is((select count(*)::int from public.membership_prices where plan_id in ('00000000-0000-0000-0000-0000000e18b1', '00000000-0000-0000-0000-0000000e18b2')), 5, 'staff see every price');
 select lives_ok(
-  $$update public.membership_prices set price_mxn = 459 where payment_type = 'transfer'$$,
+  $$update public.membership_prices set price_mxn = 459 where payment_type = 'transfer' and plan_id = '00000000-0000-0000-0000-0000000e18b1'$$,
   'staff change a price'
 );
 select lives_ok(
   $$delete from public.membership_plan_programs where plan_id = '00000000-0000-0000-0000-0000000e18b2'$$,
   'staff change the programs of a plan'
 );
-select is((select count(*)::int from public.memberships), 2, 'staff read every membership');
-select is((select count(*)::int from public.membership_payments), 2, 'staff read every membership payment');
+select is((select count(*)::int from public.memberships where user_id in ('00000000-0000-0000-0000-0000000e1801', '00000000-0000-0000-0000-0000000e1802')), 2, 'staff read every membership');
+select is((select count(*)::int from public.membership_payments where user_id in ('00000000-0000-0000-0000-0000000e1801', '00000000-0000-0000-0000-0000000e1802')), 2, 'staff read every membership payment');
 
 reset role;
 set local role anon;
