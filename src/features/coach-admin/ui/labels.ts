@@ -1,6 +1,5 @@
 import type { ProgramKind, ProgressionRule } from "@/features/program/domain/program";
 import type { GoalTag, IntensityType } from "@/features/program/domain/day-exercise";
-import type { LibraryCategory } from "@/features/program/domain/library";
 import type { TrainingEnvironment, TrainingLevel } from "@/features/program/domain/routine";
 
 // Spanish names the coach sees for the database enums.
@@ -33,13 +32,6 @@ export const LEVEL_LABELS: Record<TrainingLevel, string> = {
 
 // A routine without a level serves every level.
 export const ALL_LEVELS_LABEL = "Todos los niveles";
-
-export const LIBRARY_CATEGORY_LABELS: Record<LibraryCategory, string> = {
-  hypopressive: "Hipopresivos",
-  mobility: "Movilidad articular",
-  core_girdle: "Faja abdominal y suelo pélvico",
-  therapeutic: "Terapéuticos",
-};
 
 export const INTENSITY_TYPE_LABELS: Record<IntensityType, string> = {
   rpe: "RPE",

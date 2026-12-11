@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { LIBRARY_CATEGORY_LABELS } from "@/features/coach-admin/ui/labels";
 import { DeleteLibraryItemButton, LibraryItemForm, LibraryItemVideo } from "@/features/coach-admin/ui/library-forms";
 import { isUuid, LIBRARY_PATH, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
@@ -20,16 +19,18 @@ async function LibraryItemEditor({ params }: { params: Params }) {
   const { itemId } = await params;
   const item = isUuid(itemId) ? await repository.getLibraryItem(itemId) : null;
   if (!item) notFound();
+  const categories = (await repository.listLibraryCategories()).sort((a, b) => a.position - b.position);
+  const names = categories.filter((category) => item.categories.some((link) => link.categoryId === category.id)).map((category) => category.name);
   return (
     <>
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">{LIBRARY_CATEGORY_LABELS[item.category]}</p>
+        <p className="text-sm text-muted-foreground">{names.join(" · ")}</p>
         <h1 className="text-3xl">{item.video.title}</h1>
       </div>
       <Card>
         <CardContent className="flex flex-col gap-4">
           <LibraryItemVideo item={item} />
-          <LibraryItemForm item={item} />
+          <LibraryItemForm item={item} categories={categories} />
           <DeleteLibraryItemButton item={item} />
         </CardContent>
       </Card>

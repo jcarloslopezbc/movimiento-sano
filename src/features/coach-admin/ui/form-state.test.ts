@@ -21,6 +21,8 @@ describe("fieldErrorMessage", () => {
     ["periods", "out_of_range", "Elige menos periodos de los que tiene el programa, o déjalo vacío para todo el programa."],
     ["priceMxn", "invalid", "Usa un precio en pesos con máximo dos decimales (por ejemplo 990 o 990.50)."],
     ["accessMonths", "out_of_range", "Debe estar entre 1 y 60 meses."],
+    ["categoryIds", "required", "Elige al menos una categoría."],
+    ["categoryIds", "invalid", "Revisa las categorías elegidas."],
   ] as const)("explains %s %s", (field, problem, message) => {
     expect(fieldErrorMessage(field, problem)).toBe(message);
   });
@@ -43,6 +45,7 @@ describe("toFormState", () => {
   it.each([
     ["slug_taken", "Ya existe un programa con ese identificador.", { slug: "Ya existe un programa con ese identificador." }],
     ["position_taken", "Ese número ya está ocupado en este programa.", { position: "Ese número ya está ocupado en este programa." }],
+    ["name_taken", "Ya existe una categoría con ese nombre.", { name: "Ya existe una categoría con ese nombre." }],
   ] as const)("points %s at its field", (status, message, fieldErrors) => {
     expect(toFormState({ status }, values, "block")).toEqual({ status: "error", message, fieldErrors, values });
   });

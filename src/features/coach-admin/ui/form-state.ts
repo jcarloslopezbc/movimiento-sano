@@ -12,7 +12,7 @@ export type FormState = {
 
 export const IDLE: FormState = { status: "idle" };
 
-type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise" | "library" | "dayExercise" | "offer";
+type Entity = "program" | "block" | "week" | "template" | "day" | "mapping" | "exercise" | "library" | "category" | "dayExercise" | "offer";
 
 const REQUIRED = "Este campo es obligatorio.";
 const CHOOSE = "Elige una opción de la lista.";
@@ -22,7 +22,7 @@ const WHOLE_NUMBER = "Usa un número entero.";
 const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   slug: { invalid: "Usa minúsculas, números y guiones (por ejemplo guia-anual)." },
   kind: { invalid: CHOOSE },
-  category: { invalid: CHOOSE },
+  categoryIds: { required: "Elige al menos una categoría.", invalid: "Revisa las categorías elegidas." },
   monthsPerPeriod: { invalid: WHOLE_NUMBER, out_of_range: "Elige de 1 a 12 meses." },
   periods: { invalid: WHOLE_NUMBER, out_of_range: "Elige menos periodos de los que tiene el programa, o déjalo vacío para todo el programa." },
   priceMxn: {
@@ -73,8 +73,9 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
 
 export function fieldErrorMessage(field: string, problem: FieldProblem): string {
   if (field === "video" && problem === "required") return "Elige un video de la librería.";
-  if (problem === "required") return REQUIRED;
-  return FIELD_MESSAGES[field]?.[problem] ?? "Revisa este valor.";
+  const specific = FIELD_MESSAGES[field]?.[problem];
+  if (problem === "required") return specific ?? REQUIRED;
+  return specific ?? "Revisa este valor.";
 }
 
 const FAILURES = {
@@ -84,7 +85,7 @@ const FAILURES = {
 } as const;
 
 export function toFormState(
-  result: SaveResult<Record<string, unknown>, "slug_taken" | "position_taken" | "block_taken" | "periods_taken">,
+  result: SaveResult<Record<string, unknown>, "slug_taken" | "position_taken" | "block_taken" | "periods_taken" | "name_taken">,
   values: Record<string, string>,
   entity: Entity,
 ): FormState {
@@ -111,6 +112,10 @@ export function toFormState(
     case "periods_taken": {
       const message = "Ya hay una oferta con esa cantidad de periodos en este programa.";
       return { status: "error", message, fieldErrors: { periods: message }, values };
+    }
+    case "name_taken": {
+      const message = "Ya existe una categoría con ese nombre.";
+      return { status: "error", message, fieldErrors: { name: message }, values };
     }
     case "block_taken": {
       const message = "Ese bloque ya usa esta rutina.";
