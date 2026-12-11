@@ -511,8 +511,16 @@ test("a coach manages the library categories: create, rename, refuse deleting on
 
   // A second category, ordered with the arrows: it goes above the first.
   await createCategory(second);
-  await page.getByRole("button", { name: `Subir categoría ${second}` }).click();
-  await expect(page.getByRole("button", { name: `Subir categoría ${second}` })).toBeDisabled();
+  // Other tests create categories in parallel and one may land between these two, so move it up
+  // one step at a time until it is above the first.
+  const order = () => list.getByRole("textbox").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+  const up = page.getByRole("button", { name: `Subir categoría ${second}` });
+  for (let names = await order(); names.indexOf(second) > names.indexOf(renamed); names = await order()) {
+    const at = names.indexOf(second);
+    await expect(up).toBeEnabled();
+    await up.click();
+    await expect.poll(async () => (await order()).indexOf(second)).toBeLessThan(at);
+  }
   await page.reload();
   const sections = page.getByRole("heading", { level: 2 }).filter({ hasText: new RegExp(`${suffix}$`) });
   await expect(sections).toHaveText([second, renamed]);
