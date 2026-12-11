@@ -1,16 +1,16 @@
 // Demo plan for staging (odd/tasks/e10-demo-content.md S2-S5). Pure: builds the "Mujer Fuerte"
 // program from mujer-fuerte-gym.json and the Wix day order; seed-demo.ts does the I/O.
 //
-// 8 weeks = 2 blocks of 4 weeks. Every week has the 5 Wix days. The home version is the day video
-// only; the gym version has the PDF's exercises on days 1, 2, 4 and 5 (one row per week pair) and
-// the pilates day as video only. Both versions exist for every level, so a student sees the
-// program whatever level she picks in onboarding.
+// 8 weeks = 2 blocks of 4 weeks. Every week has the 5 Wix days. The gym version has the PDF's
+// exercises on days 1, 2, 4 and 5 (one row per week pair) and the pilates day empty; the home
+// version has a day video and, as sample content, the exercises of the gym day of its week. Both
+// routines serve every level (odd/tasks/routine-all-levels.md), so a student sees the program
+// whatever level she picks in onboarding.
 
 import { readFileSync } from "node:fs";
 
 import type { BlockInput, ProgramInput, WeekInput } from "../../src/features/program/domain/program.ts";
 import type { DayInput, TemplateInput } from "../../src/features/program/domain/routine.ts";
-import { TRAINING_LEVELS } from "../../src/features/program/domain/routine.ts";
 import type { OfferInput } from "../../src/features/program/domain/sale.ts";
 import { parseRoutinePlan, type PlanRow } from "./routine-plan.ts";
 
@@ -33,8 +33,6 @@ const WEEKS = 8;
 // The Wix program's days, in its order.
 const WIX_DAYS = ["Tren inferior", "Tren superior + cardio", "Core pilates", "Tren inferior", "Tren superior + cardio"];
 const PILATES_DAY = 3;
-
-const LEVEL_NAMES: Record<(typeof TRAINING_LEVELS)[number], string> = { basic: "básico", intermediate: "intermedio", advanced: "avanzado" };
 
 // Children before parents; accounts (auth users, profiles), onboarding answers, the habit list, the
 // video library and the settings are kept (S1).
@@ -89,20 +87,24 @@ export function buildDemoPlan(gymJson: unknown = JSON.parse(readFileSync(new URL
   const gym = parseRoutinePlan(gymJson);
   if (gym.routine.coverWeeks !== WEEKS) throw new Error(`The gym routine must cover ${WEEKS} weeks.`);
 
-  const homeDays: DemoDay[] = [];
-  for (let week = 1; week <= WEEKS; week += 1) {
-    WIX_DAYS.forEach((title, i) => homeDays.push({ weekFrom: week, weekTo: week, dayIndex: i + 1, title, exercises: [] }));
-  }
   const pairs = [...new Set(gym.days.map((d) => `${d.weekFrom}-${d.weekTo}`))].map((pair) => pair.split("-").map(Number) as [number, number]);
   const gymDays: DemoDay[] = [
     ...gym.days,
     ...pairs.map(([weekFrom, weekTo]) => ({ weekFrom, weekTo, dayIndex: PILATES_DAY, title: WIX_DAYS[PILATES_DAY - 1]!, exercises: [] })),
   ].sort((a, b) => a.weekFrom - b.weekFrom || a.dayIndex - b.dayIndex);
 
-  const routines = TRAINING_LEVELS.flatMap((level): DemoRoutine[] => [
-    { template: { environment: "home", level, title: `Casa (8 semanas) · ${LEVEL_NAMES[level]}`, coverWeeks: WEEKS, progressionMd: null }, days: homeDays },
-    { template: { ...gym.routine, level, title: `${gym.routine.title} · ${LEVEL_NAMES[level]}` }, days: gymDays },
-  ]);
+  const homeDays: DemoDay[] = [];
+  for (let week = 1; week <= WEEKS; week += 1) {
+    WIX_DAYS.forEach((title, i) => {
+      const gymDay = gymDays.find((d) => d.dayIndex === i + 1 && d.weekFrom <= week && week <= d.weekTo);
+      homeDays.push({ weekFrom: week, weekTo: week, dayIndex: i + 1, title, exercises: gymDay?.exercises ?? [] });
+    });
+  }
+
+  const routines: DemoRoutine[] = [
+    { template: { environment: "home", level: null, title: "Casa (8 semanas)", coverWeeks: WEEKS, progressionMd: null }, days: homeDays },
+    { template: { ...gym.routine, level: null }, days: gymDays },
+  ];
 
   const weeks = (from: number): WeekInput[] => [1, 2, 3, 4].map((position) => ({ position, focusMd: WEEK_FOCUS[from + position - 2]! }));
   return {

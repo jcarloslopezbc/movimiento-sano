@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "seed:content": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON supabase/seed/seed-content.ts",
-    "seed:demo": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON supabase/seed/seed-demo.ts"
+    "seed:demo": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON supabase/seed/seed-demo.ts",
+    "seed:demo-patch": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON supabase/seed/patch-demo.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
