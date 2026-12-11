@@ -1,7 +1,8 @@
 // Demo content (odd/tasks/e10-demo-content.md): optionally wipes the content, payments, enrollments
 // and student history (S1), then loads the "Mujer Fuerte" program of demo-plan.ts (S2-S5) through
-// the CMS repositories: 2 blocks of 4 weeks, home and gym routines for every level mapped to both
-// blocks, a random ready Bunny video on every day and on the welcome, the offer and the equipment.
+// the CMS repositories: 2 blocks of 4 weeks, one home and one gym routine for every level mapped to
+// both blocks, a random ready Bunny video on every home day, on every exercise (its demo) and on the
+// welcome, the offer and the equipment.
 //
 // Usage (see package.json `seed:demo`):
 //   SUPABASE_URL=… SUPABASE_SECRET_KEY=… BUNNY_STREAM_API_KEY=… pnpm seed:demo [--remote] [--wipe]
@@ -86,10 +87,10 @@ async function main() {
     fail(`The program "${plan.program.slug}" already exists: run with --wipe to start over.`);
   }
 
-  // One video per home day (week × day) and one for the welcome; a gym day shows the video of
-  // the same day in the first week of its pair, as in Wix one video serves both versions.
+  // One video per home day (week × day), one for the welcome and one demo per exercise; gym days
+  // have no day video (the machines version follows the exercise demos).
   const homeDays = plan.routines.find((routine) => routine.template.environment === "home")!.days;
-  const picked = pickVideos(bunnyVideos.map((video) => video.guid), homeDays.length + 1, Math.random);
+  const picked = pickVideos(bunnyVideos.map((video) => video.guid), homeDays.length + 1 + plan.exercises.length, Math.random);
   const videoIds = new Map<string, string>();
   for (const guid of new Set(picked)) {
     const video = bunnyVideos.find((v) => v.guid === guid)!;
@@ -101,6 +102,7 @@ async function main() {
   const daySlot = (week: number, dayIndex: number) => `${week}#${dayIndex}`;
   const dayVideo = new Map(homeDays.map((day, i) => [daySlot(day.weekFrom, day.dayIndex), videoIds.get(picked[i]!)!]));
   const welcomeVideo = videoIds.get(picked[homeDays.length]!)!;
+  const demoVideo = (i: number) => videoIds.get(picked[homeDays.length + 1 + i]!)!;
 
   // Unpublished until everything is in place.
   const programId = ok(await repository.saveProgram({ ...plan.program, isPublished: false }), "create the program");
@@ -116,6 +118,7 @@ async function main() {
     if (exerciseIds.has(exerciseKey(name))) continue;
     exerciseIds.set(exerciseKey(name), ok(await repository.saveExercise({ name, cuesMd: null, muscleGroups: [], equipment: [] }), `create the exercise "${name}"`));
   }
+  for (const [i, name] of plan.exercises.entries()) ok(await repository.setExerciseVideo(exerciseIds.get(exerciseKey(name))!, demoVideo(i)), `set the demo video of "${name}"`);
   const idOf = (name: string) => exerciseIds.get(exerciseKey(name))!;
 
   let rows = 0;
@@ -124,7 +127,7 @@ async function main() {
     for (const { exercises, ...day } of routine.days) {
       const where = `"${routine.template.title}" weeks ${day.weekFrom}-${day.weekTo} day ${day.dayIndex}`;
       const dayId = ok(await repository.saveDay(templateId, day), `create ${where}`);
-      ok(await repository.setDayVideo(templateId, dayId, dayVideo.get(daySlot(day.weekFrom, day.dayIndex))!), `set the video of ${where}`);
+      if (routine.template.environment === "home") ok(await repository.setDayVideo(templateId, dayId, dayVideo.get(daySlot(day.weekFrom, day.dayIndex))!), `set the video of ${where}`);
       // In order: storage places each new row last in its day.
       for (const row of exercises) ok(await repository.saveDayExercise(dayId, dayExerciseInput(row, idOf)), `add "${row.exercise}" to ${where}`);
       rows += exercises.length;

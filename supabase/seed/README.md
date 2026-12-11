@@ -16,3 +16,15 @@ SUPABASE_URL=https://….supabase.co SUPABASE_SECRET_KEY=… BUNNY_STREAM_API_KE
 ```
 
 The secret key bypasses Row Level Security: use one created for this, and never commit it.
+
+## Demo program
+
+`pnpm seed:demo [--remote] [--wipe]` loads the "Mujer Fuerte" demo (`odd/tasks/e10-demo-content.md`): one home and one gym routine for every level, a random Bunny video on each home day, on each exercise (its demo) and on the welcome. `--wipe` first deletes content, payments, enrollments and student history (accounts are kept). It needs `BUNNY_STREAM_API_KEY`.
+
+`pnpm seed:demo-patch [--remote]` brings a demo loaded earlier up to date in place, without deleting anything: empty home days get the exercises of the gym day of their week, gym days lose their day video, and gym exercises without a demo get a random Bunny video. With `--collapse-levels` it instead turns the basic home and gym routines into routines for every level and deletes the intermediate and advanced copies; it stops when workout sessions were logged on them, unless `--drop-history` is also given. Both runs can be repeated safely.
+
+From fish, run them through bash so the env files load:
+
+```sh
+bash -c 'set -a; . ./.env.local; . ./.env.staging.local; set +a; SUPABASE_URL="$STAGING_SUPABASE_URL" SUPABASE_SECRET_KEY="${STAGING_SUPABASE_SECRET_KEY:-$SUPABASE_SECRET_KEY}" pnpm seed:demo-patch --remote'
+```

@@ -13,13 +13,15 @@ describe("buildDemoPlan", () => {
     ]);
   });
 
-  it("has a home and a gym routine for every level, so any onboarding level sees the program", () => {
-    const pairs = plan.routines.map((r) => `${r.template.environment}/${r.template.level}`).sort();
-    expect(pairs).toEqual(["gym/advanced", "gym/basic", "gym/intermediate", "home/advanced", "home/basic", "home/intermediate"]);
+  it("has one home and one gym routine for every level, so any onboarding level sees the program", () => {
+    expect(plan.routines.map((r) => [r.template.environment, r.template.level, r.template.title])).toEqual([
+      ["home", null, "Casa (8 semanas)"],
+      ["gym", null, "Gimnasio (8 semanas)"],
+    ]);
     for (const routine of plan.routines) expect(routine.template.coverWeeks).toBe(8);
   });
 
-  it("follows the Wix order: 5 days every week, each day with a video in both versions", () => {
+  it("follows the Wix order: 5 days every week in both versions", () => {
     const wix = ["Tren inferior", "Tren superior + cardio", "Core pilates", "Tren inferior", "Tren superior + cardio"];
     const home = plan.routines.find((r) => r.template.environment === "home")!;
     const gym = plan.routines.find((r) => r.template.environment === "gym")!;
@@ -29,13 +31,23 @@ describe("buildDemoPlan", () => {
       const gymWeek = gym.days.filter((d) => d.weekFrom <= week && week <= d.weekTo).sort((a, b) => a.dayIndex - b.dayIndex);
       expect(gymWeek.map((d) => d.dayIndex)).toEqual([1, 2, 3, 4, 5]);
     }
-    expect(home.days.every((d) => d.exercises.length === 0)).toBe(true);
-    const videoSlots = plan.routines.flatMap((r) => r.days).length;
-    expect(videoSlots).toBe(3 * (40 + 20));
+    expect(home.days).toHaveLength(40);
+    expect(gym.days).toHaveLength(20);
+  });
+
+  it("gives every home day the exercises of the gym day of its week; the pilates day has none", () => {
+    const home = plan.routines.find((r) => r.template.environment === "home")!;
+    const gym = plan.routines.find((r) => r.template.environment === "gym")!;
+    for (const day of home.days) {
+      const source = gym.days.find((d) => d.dayIndex === day.dayIndex && d.weekFrom <= day.weekFrom && day.weekFrom <= d.weekTo)!;
+      expect(day.exercises).toEqual(source.exercises);
+    }
+    expect(home.days.filter((d) => d.dayIndex === 3).every((d) => d.exercises.length === 0)).toBe(true);
+    expect(home.days.find((d) => d.weekFrom === 2 && d.dayIndex === 1)!.exercises.map((e) => e.exercise)).toEqual(["Puentes", "Peso muerto rumano", "Step-up", "Abducción en polea"]);
   });
 
   it("takes the gym exercises from the PDF; the pilates day is video-only", () => {
-    const gym = plan.routines.find((r) => r.template.environment === "gym" && r.template.level === "basic")!;
+    const gym = plan.routines.find((r) => r.template.environment === "gym")!;
     const first = gym.days.find((d) => d.weekFrom === 1 && d.dayIndex === 1)!;
     expect(first.exercises.map((e) => e.exercise)).toEqual(["Puentes", "Peso muerto rumano", "Step-up", "Abducción en polea"]);
     expect(first.exercises[0]).toMatchObject({ setsScheme: "15×1 + 10×3", restSeconds: "120", intensityValue: "8", goalTag: "strength" });
