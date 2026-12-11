@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { ENVIRONMENT_LABELS, LEVEL_LABELS } from "@/features/coach-admin/ui/labels";
+import { ALL_LEVELS_LABEL, ENVIRONMENT_LABELS, LEVEL_LABELS } from "@/features/coach-admin/ui/labels";
 import { BlockForm, BlockList, DeleteProgramButton, ProgramForm } from "@/features/coach-admin/ui/program-forms";
 import { TemplateForm } from "@/features/coach-admin/ui/routine-forms";
 import { OfferForm, OfferList } from "@/features/coach-admin/ui/sale-forms";
@@ -89,7 +89,7 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
                   {template.title}
                 </Link>
                 <span className="text-sm text-muted-foreground">
-                  {ENVIRONMENT_LABELS[template.environment]} · {LEVEL_LABELS[template.level]} · {template.coverWeeks} semanas
+                  {ENVIRONMENT_LABELS[template.environment]} · {template.level ? LEVEL_LABELS[template.level] : ALL_LEVELS_LABEL} · {template.coverWeeks} semanas
                 </span>
               </li>
             ))}

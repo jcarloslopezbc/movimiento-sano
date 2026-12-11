@@ -69,6 +69,35 @@ function addMachinesRoutine(slug: string) {
   );
 }
 
+// odd/tasks/routine-all-levels.md S2: a routine for every level serves an intermediate student, and
+// in the gym a routine of her level wins over the one for every level.
+test("an intermediate student follows the routines for every level, unless one is of her level", async ({ page }) => {
+  const email = uniqueEmail("hoy-todos");
+  await createUserWithPassword(email, PASSWORD);
+  const { slug } = enrollWithHomeRoutine(email, "home", "intermediate");
+  runSqlForEmail(
+    `update public.workout_templates set level = null where title = 'Casa básico ${slug}';
+     with p as (select id from public.programs where slug = '${slug}'),
+          b as (select b.id from public.blocks b, p where b.program_id = p.id and b.position = 1),
+          ta as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
+                 select id, 'gym', null, 'Gimnasio todas ${slug}', 4 from p returning id),
+          ti as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
+                 select id, 'gym', 'intermediate', 'Gimnasio intermedio ${slug}', 4 from p returning id),
+          ma as (insert into public.block_templates (block_id, workout_template_id, week_offset) select b.id, ta.id, 0 from b, ta),
+          mi as (insert into public.block_templates (block_id, workout_template_id, week_offset) select b.id, ti.id, 0 from b, ti),
+          da as (insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
+                 select id, 1, 4, 1, 'Pierna para todas' from ta)
+     insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
+     select id, 1, 4, 1, 'Pierna intermedio' from ti;`,
+    "",
+  );
+  await signInWithPassword(page, email, PASSWORD);
+
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Versión del entrenamiento" }).getByRole("link", { name: "Rutina Gimnasio" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna intermedio" })).toBeVisible();
+});
+
 test("a student sees today's day of her routine, its video and its exercises, and can open another day", async ({ page }) => {
   const email = uniqueEmail("hoy-casa");
   await createUserWithPassword(email, PASSWORD);

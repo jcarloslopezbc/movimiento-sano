@@ -8,7 +8,7 @@ import { Button } from "@/shared/ui/primitives/button";
 
 import { FormMessage, MarkdownField, SelectField, TextField } from "./fields";
 import { IDLE } from "./form-state";
-import { ENVIRONMENT_LABELS, LEVEL_LABELS, options } from "./labels";
+import { ALL_LEVELS_LABEL, ENVIRONMENT_LABELS, LEVEL_LABELS, options } from "./labels";
 import { DeleteButton } from "./program-forms";
 import {
   deleteBlockMappingAction,
@@ -28,7 +28,7 @@ export function TemplateForm({ programId, template }: { programId: string; templ
       <TextField name="title" label="Título" state={state} defaultValue={template?.title} required />
       <div className="grid grid-cols-2 gap-4">
         <SelectField name="environment" label="Entorno" state={state} defaultValue={template?.environment} options={options(ENVIRONMENT_LABELS)} />
-        <SelectField name="level" label="Nivel" state={state} defaultValue={template?.level} options={options(LEVEL_LABELS)} />
+        <SelectField name="level" label="Nivel" state={state} defaultValue={template?.level} options={options(LEVEL_LABELS)} emptyLabel={ALL_LEVELS_LABEL} />
       </div>
       <TextField
         name="coverWeeks"

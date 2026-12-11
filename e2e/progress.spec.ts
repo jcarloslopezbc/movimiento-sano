@@ -68,6 +68,22 @@ function enrollWithHistory(email: string): string {
   return slug;
 }
 
+// odd/tasks/routine-all-levels.md S2: a routine for every level counts for her adherence.
+test("a routine for every level counts for the adherence of a basic student", async ({ page }) => {
+  const email = uniqueEmail("progreso-todos");
+  await createUserWithPassword(email, PASSWORD);
+  answerOnboarding(email);
+  const slug = enrollWithHistory(email);
+  runSqlForEmail(`update public.workout_templates set level = null where title = 'Casa básico ${slug}';`, "");
+  await signInWithPassword(page, email, PASSWORD);
+
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Progreso" }).click();
+  await expect(page).toHaveURL(/\/app\/progreso$/);
+  const adherence = page.getByRole("region", { name: "Adherencia del bloque" });
+  await expect(adherence.getByText("75%")).toBeVisible();
+  await expect(adherence.getByText("3/4 sesiones")).toBeVisible();
+});
+
 test("a student sees her adherence, records, load chart and block map", async ({ page }) => {
   const email = uniqueEmail("progreso");
   await createUserWithPassword(email, PASSWORD);
