@@ -10,13 +10,12 @@ import { playerUrl } from "@/features/workout-session/infrastructure/video-playe
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { readLibrary } from "../application/read-library";
-import type { LibraryEntry } from "../domain/library";
+import type { LibraryCategory, LibraryEntry, WithVideo } from "../domain/library";
 import { createSupabaseLibraryRepository } from "../infrastructure/supabase-library-repository";
 
-export type PlayableEntry = Omit<LibraryEntry, "video"> & {
-  video: { title: string; url: string; durationSeconds: number | null; thumbnailUrl: string | null };
-};
-export type LibraryPage = { status: "no_enrollment" } | { status: "ready"; items: PlayableEntry[] };
+export type PlayableEntry = WithVideo<LibraryEntry, { title: string; url: string; durationSeconds: number | null; thumbnailUrl: string | null }>;
+export type PlayableSection = { category: LibraryCategory; entries: PlayableEntry[] };
+export type LibraryPage = { status: "no_enrollment" } | { status: "ready"; sections: PlayableSection[] };
 
 // The library screen's data: videos become signed player URLs only here, after the RLS-checked read.
 export async function loadLibrary(): Promise<LibraryPage> {
@@ -30,16 +29,17 @@ export async function loadLibrary(): Promise<LibraryPage> {
 
   const bunny = readBunnyEmbedEnv();
   const cdnHostname = readBunnyCdnHostname();
+  const playable = (entry: LibraryEntry): PlayableEntry => ({
+    ...entry,
+    video: {
+      title: entry.video.title,
+      url: playerUrl(entry.video, bunny),
+      durationSeconds: entry.video.durationSeconds,
+      thumbnailUrl: thumbnailUrl(entry.video, cdnHostname),
+    },
+  });
   return {
     status: "ready",
-    items: library.items.map((item) => ({
-      ...item,
-      video: {
-        title: item.video.title,
-        url: playerUrl(item.video, bunny),
-        durationSeconds: item.video.durationSeconds,
-        thumbnailUrl: thumbnailUrl(item.video, cdnHostname),
-      },
-    })),
+    sections: library.sections.map((section) => ({ category: section.category, entries: section.entries.map(playable) })),
   };
 }

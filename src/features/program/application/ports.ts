@@ -1,7 +1,7 @@
 import type { BlockInput, Program, ProgramInput, ProgramOutline, WeekInput } from "../domain/program";
 import type { DayExercise, DayExerciseInput } from "../domain/day-exercise";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
-import type { LibraryCategory, LibraryItem, LibraryItemInput } from "../domain/library";
+import type { LibraryCategory, LibraryCategoryInput, LibraryItem, LibraryItemInput } from "../domain/library";
 import type { Offer, OfferInput } from "../domain/sale";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 import type { LibraryVideo } from "../domain/video";
@@ -53,6 +53,10 @@ export interface ContentRepository {
   getExercise(id: string): Promise<Exercise | null>;
   saveExercise(input: ExerciseInput, id?: string): Promise<WriteOutcome<string>>;
   deleteExercise(id: string): Promise<WriteOutcome>;
+  // Replaces the library categories the exercise shows in (none is fine): links to categories not
+  // listed are removed, new ones go last in their category and the rest keep their position.
+  // `not_found` also when a category was deleted meanwhile.
+  setExerciseLibraryCategories(exerciseId: string, categoryIds: string[]): Promise<WriteOutcome>;
 
   // Registers a Bunny video (one row per guid: a second pick refreshes its title and length).
   registerVideo(video: { providerId: string; libraryId: string; title: string; durationSeconds: number | null; thumbnailFileName: string | null }): Promise<WriteOutcome<string>>;
@@ -62,16 +66,34 @@ export interface ContentRepository {
   // A program's welcome video (odd/tasks/e14-wix-parity.md S2); null removes it.
   setProgramWelcomeVideo(programId: string, videoId: string | null): Promise<WriteOutcome<string>>;
 
-  // Video library: every item with its video, by category and then position. A new item, or one
-  // moved to another category, goes last in its category (storage decides the position).
+  // Library categories by position. A new one goes last (storage decides the position); the name is
+  // unique ignoring case (`conflict` on save). `in_use` on delete: videos or exercises still show in it.
+  listLibraryCategories(): Promise<LibraryCategory[]>;
+  saveLibraryCategory(input: LibraryCategoryInput, id?: string): Promise<WriteOutcome<string>>;
+  deleteLibraryCategory(id: string): Promise<WriteOutcome>;
+  // Renumbers every category 1..n in this order, atomically (`stale` when it misses or adds some).
+  setLibraryCategoryOrder(orderedCategoryIds: string[]): Promise<WriteOutcome>;
+
+  // Video library: every item with its video and the categories it shows in, oldest first; the
+  // order inside a category is each link's `position`. A new item goes last in each of its
+  // categories (storage decides the position).
   listLibraryItems(): Promise<LibraryItem[]>;
   getLibraryItem(id: string): Promise<LibraryItem | null>;
+  // Inserts the item and then its category links.
   createLibraryItem(input: LibraryItemInput, videoId: string): Promise<WriteOutcome<string>>;
+  // Updates the fields and replaces the links as setLibraryItemCategories does.
   updateLibraryItem(id: string, input: LibraryItemInput): Promise<WriteOutcome<string>>;
   deleteLibraryItem(id: string): Promise<WriteOutcome>;
   setLibraryItemVideo(id: string, videoId: string): Promise<WriteOutcome<string>>;
+  // Replaces the categories of an item: links to categories not listed are removed, new ones go
+  // last in their category and the rest keep their position.
+  setLibraryItemCategories(itemId: string, categoryIds: string[]): Promise<WriteOutcome>;
   // Renumbers every item of the category 1..n in this order, atomically.
-  setLibraryOrder(category: LibraryCategory, orderedItemIds: string[]): Promise<WriteOutcome>;
+  setLibraryOrder(categoryId: string, orderedItemIds: string[]): Promise<WriteOutcome>;
+  // Every exercise-to-category link, by category and then position.
+  listLibraryExercises(): Promise<Array<{ exerciseId: string; categoryId: string; position: number }>>;
+  // Renumbers every exercise of the category 1..n in this order, atomically.
+  setLibraryExerciseOrder(categoryId: string, orderedExerciseIds: string[]): Promise<WriteOutcome>;
 
   // Exercises of a routine day, by position, with the catalog name. A new one, or one moved to
   // another day, goes last in its day (storage decides the position). `not_found` on save also

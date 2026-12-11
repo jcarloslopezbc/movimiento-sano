@@ -13,7 +13,8 @@ export const metadata: Metadata = { title: "Equipo" };
 async function Exercises() {
   await connection();
   const repository = await staffContentRepository();
-  const exercises = await repository.listExercises();
+  const [exercises, categories] = await Promise.all([repository.listExercises(), repository.listLibraryCategories()]);
+  const ordered = categories.sort((a, b) => a.position - b.position);
   return (
     <>
       <section className="flex flex-col gap-3">
@@ -38,7 +39,7 @@ async function Exercises() {
       <Card>
         <CardContent className="flex flex-col gap-4">
           <h2 className="text-xl">Nuevo ejercicio</h2>
-          <ExerciseForm />
+          <ExerciseForm categories={ordered} />
         </CardContent>
       </Card>
     </>

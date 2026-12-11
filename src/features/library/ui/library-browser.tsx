@@ -12,17 +12,8 @@ import { Input } from "@/shared/ui/primitives/input";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/shared/ui/primitives/tabs";
 import { cn } from "cn";
 
-import {
-  CATEGORY_LABELS,
-  filterLibrary,
-  filterOptions,
-  formatDuration,
-  LEVEL_LABELS,
-  LIBRARY_CATEGORIES,
-  type LibraryCategory,
-  type TrainingLevel,
-} from "../domain/library";
-import type { PlayableEntry } from "./library-data";
+import { filterLibrary, filterOptions, formatDuration, LEVEL_LABELS, type TrainingLevel } from "../domain/library";
+import type { PlayableEntry, PlayableSection } from "./library-data";
 
 const ALL = "all";
 
@@ -52,8 +43,11 @@ function Cover({ src }: { src: string }) {
   );
 }
 
-function VideoCard({ item }: { item: PlayableEntry }) {
-  const duration = formatDuration(item.video.durationSeconds);
+// One card for a video item or an exercise: the cover opens the player in a dialog. An exercise
+// shows its name, muscle groups and equipment, and its cues inside the dialog.
+function EntryCard({ entry, categoryNames }: { entry: PlayableEntry; categoryNames: string[] }) {
+  const duration = formatDuration(entry.video.durationSeconds);
+  const title = entry.kind === "exercise" ? entry.name : entry.video.title;
   return (
     <li>
       <Card size="sm">
@@ -62,12 +56,12 @@ function VideoCard({ item }: { item: PlayableEntry }) {
             render={
               <button
                 type="button"
-                aria-label={`Ver ${item.video.title}`}
+                aria-label={`Ver ${title}`}
                 className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               />
             }
           >
-            {item.video.thumbnailUrl ? <Cover src={item.video.thumbnailUrl} /> : null}
+            {entry.video.thumbnailUrl ? <Cover src={entry.video.thumbnailUrl} /> : null}
             <span className="relative flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card">
               <CirclePlayIcon aria-hidden="true" className="size-6" />
             </span>
@@ -75,27 +69,47 @@ function VideoCard({ item }: { item: PlayableEntry }) {
           </DialogTrigger>
           <DialogContent closeLabel="Cerrar video">
             <DialogHeader>
-              <DialogTitle>{item.video.title}</DialogTitle>
-              <DialogDescription>{CATEGORY_LABELS[item.category]}</DialogDescription>
+              <DialogTitle>{title}</DialogTitle>
+              <DialogDescription>{categoryNames.join(", ")}</DialogDescription>
             </DialogHeader>
-            <Player video={item.video} />
+            <Player video={{ ...entry.video, title }} />
+            {entry.kind === "exercise" && entry.cuesMd ? (
+              <p className="text-sm whitespace-pre-line text-muted-foreground">
+                <strong className="font-semibold text-foreground">Indicaciones:</strong> {entry.cuesMd}
+              </p>
+            ) : null}
           </DialogContent>
         </Dialog>
         <div className="flex flex-col gap-2 px-(--card-spacing)">
-          <h2 className="font-display text-lg font-bold">{item.video.title}</h2>
+          <h2 className="font-display text-lg font-bold">{title}</h2>
           <div className="flex flex-wrap gap-1.5">
-            <Badge>{CATEGORY_LABELS[item.category]}</Badge>
-            {item.level ? <Badge variant="muted">{LEVEL_LABELS[item.level]}</Badge> : null}
-            {item.bodyZones.map((zone) => (
-              <Badge key={zone} variant="outline">{zone}</Badge>
+            {categoryNames.map((name) => (
+              <Badge key={name}>{name}</Badge>
             ))}
-            {item.conditions.map((condition) => (
-              <Badge key={condition} variant="muted">{condition}</Badge>
-            ))}
+            {entry.kind === "video" ? (
+              <>
+                {entry.level ? <Badge variant="muted">{LEVEL_LABELS[entry.level]}</Badge> : null}
+                {entry.bodyZones.map((zone) => (
+                  <Badge key={zone} variant="outline">{zone}</Badge>
+                ))}
+                {entry.conditions.map((condition) => (
+                  <Badge key={condition} variant="muted">{condition}</Badge>
+                ))}
+              </>
+            ) : (
+              <>
+                {entry.muscleGroups.map((group) => (
+                  <Badge key={group} variant="outline">{group}</Badge>
+                ))}
+                {entry.equipment.map((item) => (
+                  <Badge key={item} variant="muted">{item}</Badge>
+                ))}
+              </>
+            )}
           </div>
-          {item.whenToUseMd ? (
+          {entry.kind === "video" && entry.whenToUseMd ? (
             <p className="text-sm text-muted-foreground">
-              <strong className="font-semibold text-foreground">Cuándo usarlo:</strong> {item.whenToUseMd}
+              <strong className="font-semibold text-foreground">Cuándo usarlo:</strong> {entry.whenToUseMd}
             </p>
           ) : null}
         </div>
@@ -104,15 +118,31 @@ function VideoCard({ item }: { item: PlayableEntry }) {
   );
 }
 
-export function LibraryBrowser({ items }: { items: PlayableEntry[] }) {
-  const [category, setCategory] = useState<LibraryCategory | null>(null);
+export function LibraryBrowser({ sections }: { sections: PlayableSection[] }) {
+  const [category, setCategory] = useState<string | null>(null);
   const [level, setLevel] = useState<TrainingLevel | null>(null);
   const [zone, setZone] = useState<string | null>(null);
   const [condition, setCondition] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
+  // "Todos" lists each entry once (in the order of the first category that has it); a category tab
+  // keeps that category's own order.
+  const items = useMemo(() => {
+    const seen = new Map<string, PlayableEntry>();
+    for (const entry of sections.flatMap((section) => section.entries)) {
+      const key = `${entry.kind}:${entry.id}`;
+      if (!seen.has(key)) seen.set(key, entry);
+    }
+    return [...seen.values()];
+  }, [sections]);
+  const categoryNames = useMemo(() => new Map(sections.map((section) => [section.category.id, section.category.name])), [sections]);
+  const namesOf = (entry: PlayableEntry) => entry.categoryIds.flatMap((id) => categoryNames.get(id) ?? []);
   const options = useMemo(() => filterOptions(items), [items]);
-  const visible = useMemo(() => filterLibrary(items, { category, level, zone, condition, query }), [items, category, level, zone, condition, query]);
+  const source = useMemo(() => (category ? (sections.find((section) => section.category.id === category)?.entries ?? []) : items), [sections, items, category]);
+  const visible = useMemo(
+    () => filterLibrary(source, { categoryId: category, level, zone, condition, query }),
+    [source, category, level, zone, condition, query],
+  );
   const filtered = category !== null || level !== null || zone !== null || condition !== null || query.trim() !== "";
   const clear = () => {
     setCategory(null);
@@ -124,7 +154,7 @@ export function LibraryBrowser({ items }: { items: PlayableEntry[] }) {
   const toggle = <T,>(current: T | null, value: T, set: (next: T | null) => void) => set(current === value ? null : value);
 
   return (
-    <Tabs value={category ?? ALL} onValueChange={(value) => setCategory(value === ALL ? null : (value as LibraryCategory))}>
+    <Tabs value={category ?? ALL} onValueChange={(value) => setCategory(value === ALL ? null : value)}>
       <div className="relative">
         <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -138,8 +168,8 @@ export function LibraryBrowser({ items }: { items: PlayableEntry[] }) {
       </div>
       <TabsList aria-label="Categorías de la biblioteca" className="overflow-x-auto">
         <TabsTab value={ALL} className="shrink-0">Todos</TabsTab>
-        {LIBRARY_CATEGORIES.map((value) => (
-          <TabsTab key={value} value={value} className="shrink-0 whitespace-nowrap">{CATEGORY_LABELS[value]}</TabsTab>
+        {sections.map(({ category: { id, name } }) => (
+          <TabsTab key={id} value={id} className="shrink-0 whitespace-nowrap">{name}</TabsTab>
         ))}
       </TabsList>
       <div role="group" aria-label="Filtros rápidos" className="flex gap-2 overflow-x-auto pb-1">
@@ -155,7 +185,7 @@ export function LibraryBrowser({ items }: { items: PlayableEntry[] }) {
       </div>
       <TabsPanel value={category ?? ALL}>
         <p role="status" className="text-sm text-muted-foreground">
-          {visible.length === 1 ? "1 video" : `${visible.length} videos`}
+          {visible.length === 1 ? "1 resultado" : `${visible.length} resultados`}
         </p>
         {visible.length === 0 ? (
           <div className="flex flex-col items-center gap-3 text-center">
@@ -167,8 +197,8 @@ export function LibraryBrowser({ items }: { items: PlayableEntry[] }) {
         ) : (
           <>
             <ul className="flex flex-col gap-4">
-              {visible.map((item) => (
-                <VideoCard key={item.id} item={item} />
+              {visible.map((entry) => (
+                <EntryCard key={`${entry.kind}:${entry.id}`} entry={entry} categoryNames={namesOf(entry)} />
               ))}
             </ul>
             {filtered ? (

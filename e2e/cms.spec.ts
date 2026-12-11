@@ -403,7 +403,7 @@ test("a coach keeps the video library: a video is required, order per category, 
   const form = page.getByRole("form", { name: "Nuevo video de la biblioteca" });
   await form.getByRole("button", { name: "Agregar a la biblioteca" }).click();
   await expect(form).toContainText("Elige un video de la librería.");
-  await expect(form).toContainText("Este campo es obligatorio.");
+  await expect(form).toContainText("Elige al menos una categoría.");
 
   async function addVideo(title: string, duration: string, category: string) {
     const picker = form.getByRole("region", { name: "Video" });
@@ -411,7 +411,7 @@ test("a coach keeps the video library: a video is required, order per category, 
     await expect(picker.getByRole("button", { name: "Elegir Core en proceso" })).toBeDisabled();
     await picker.getByRole("button", { name: `Elegir ${title}` }).click();
     await expect(picker).toContainText(`${title} (${duration})`);
-    await form.getByLabel("Categoría").selectOption({ label: category });
+    await form.getByLabel(category, { exact: true }).check();
     await form.getByRole("button", { name: "Agregar a la biblioteca" }).click();
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   }
@@ -432,7 +432,7 @@ test("a coach keeps the video library: a video is required, order per category, 
   // New items go last in their category; the arrows reorder it and the order is stored.
   // Only this test's videos are checked: a local database may hold seeded or other library videos.
   const OURS = /^(Pierna día 1|Glúteo activación)$/;
-  const mobility = page.getByRole("list", { name: "Movilidad articular" }).getByRole("link").filter({ hasText: OURS });
+  const mobility = page.getByRole("list", { name: "Movilidad articular", exact: true }).getByRole("link").filter({ hasText: OURS });
   await expect(mobility).toHaveText(["Pierna día 1", "Glúteo activación"]);
   await page.getByRole("button", { name: "Subir Glúteo activación" }).click();
   await expect(mobility).toHaveText(["Glúteo activación", "Pierna día 1"]);
@@ -441,12 +441,14 @@ test("a coach keeps the video library: a video is required, order per category, 
 
   // Moving an item to another category takes it out of this list.
   await mobility.filter({ hasText: "Glúteo activación" }).click();
-  await page.getByRole("form", { name: "Datos del video" }).getByLabel("Categoría").selectOption({ label: "Terapéuticos" });
+  const categories = page.getByRole("form", { name: "Datos del video" }).getByRole("group", { name: "Categorías" });
+  await categories.getByLabel("Movilidad articular", { exact: true }).uncheck();
+  await categories.getByLabel("Terapéuticos", { exact: true }).check();
   await page.getByRole("form", { name: "Datos del video" }).getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("form", { name: "Datos del video" })).toContainText("Guardado.");
   await page.getByRole("link", { name: "← Biblioteca" }).click();
   await expect(mobility).toHaveText(["Pierna día 1"]);
-  await expect(page.getByRole("list", { name: "Terapéuticos" }).getByRole("link").filter({ hasText: OURS })).toHaveText(["Glúteo activación"]);
+  await expect(page.getByRole("list", { name: "Terapéuticos", exact: true }).getByRole("link").filter({ hasText: OURS })).toHaveText(["Glúteo activación"]);
 
   // The video can be changed, never removed.
   await mobility.click();
@@ -463,8 +465,121 @@ test("a coach keeps the video library: a video is required, order per category, 
   await expect(page).toHaveURL("/admin/biblioteca");
   // Only this test's items are checked: a local database may hold other library videos.
   await expect(page.getByRole("heading", { level: 1, name: "Biblioteca" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Movilidad articular" }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Terapéuticos" }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(1);
+  await expect(page.getByRole("list", { name: "Movilidad articular", exact: true }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Terapéuticos", exact: true }).getByRole("link", { name: "Glúteo activación" })).toHaveCount(1);
+});
+
+test("a coach manages the library categories: create, rename, refuse deleting one with content, exercises in a category, delete", async ({ page }) => {
+  // The Bunny stand-in's videos start unused, so the library item made here is the only one.
+  runSqlForEmail(
+    `delete from public.library_items where video_id in (select id from public.videos
+       where provider = 'bunny' and provider_id in ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'));`,
+    "unused@test.local",
+  );
+  await signInAsCoach(page);
+  const suffix = uniqueEmail("cat").split("@")[0]!.toLowerCase();
+  const first = `Fuerza ${suffix}`;
+  const renamed = `Potencia ${suffix}`;
+  const second = `Respiración ${suffix}`;
+  await page.goto("/admin/biblioteca");
+
+  async function createCategory(name: string) {
+    const form = page.getByRole("form", { name: "Nueva categoría" });
+    await form.getByLabel("Nombre de la nueva categoría").fill(name);
+    await form.getByRole("button", { name: "Crear categoría" }).click();
+    await expect(form).toContainText("Categoría creada.");
+    await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+  }
+
+  // A new category goes last; its name is unique ignoring case.
+  await createCategory(first);
+  const list = page.getByRole("list", { name: "Categorías de la biblioteca" });
+  await expect(list.getByRole("listitem").last().getByRole("textbox")).toHaveValue(first);
+  const duplicate = page.getByRole("form", { name: "Nueva categoría" });
+  await duplicate.getByLabel("Nombre de la nueva categoría").fill(first.toUpperCase());
+  await duplicate.getByRole("button", { name: "Crear categoría" }).click();
+  await expect(duplicate).toContainText("Ya existe una categoría con ese nombre.");
+
+  // Rename.
+  const row = page.getByRole("form", { name: `Categoría ${first}`, exact: true });
+  await row.getByLabel(`Nombre de ${first}`).fill(renamed);
+  await row.getByRole("button", { name: `Renombrar ${first}` }).click();
+  await expect(page.getByText("Guardado.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 2, name: renamed, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: first, exact: true })).toHaveCount(0);
+
+  // A second category, ordered with the arrows: it goes above the first.
+  await createCategory(second);
+  await page.getByRole("button", { name: `Subir categoría ${second}` }).click();
+  await expect(page.getByRole("button", { name: `Subir categoría ${second}` })).toBeDisabled();
+  await page.reload();
+  const sections = page.getByRole("heading", { level: 2 }).filter({ hasText: new RegExp(`${suffix}$`) });
+  await expect(sections).toHaveText([second, renamed]);
+
+  // A category with a video cannot be deleted.
+  const form = page.getByRole("form", { name: "Nuevo video de la biblioteca" });
+  const picker = form.getByRole("region", { name: "Video" });
+  await picker.getByRole("button", { name: /^(Elegir|Cambiar) video$/ }).click();
+  await picker.getByRole("button", { name: "Elegir Pierna día 1" }).click();
+  await expect(picker).toContainText("Pierna día 1 (5:30)");
+  await form.getByLabel(renamed, { exact: true }).check();
+  await form.getByLabel(second, { exact: true }).check();
+  await form.getByRole("button", { name: "Agregar a la biblioteca" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna día 1" })).toBeVisible();
+  await page.goto("/admin/biblioteca");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: `Borrar categoría ${renamed}` }).click();
+  await expect(page.getByText("No puedes borrar una categoría que todavía tiene videos o ejercicios: quítalos primero.")).toBeVisible();
+  await expect(page.getByRole("list", { name: renamed, exact: true }).getByRole("link", { name: "Pierna día 1" })).toBeVisible();
+  await expect(page.getByRole("list", { name: second, exact: true }).getByRole("link", { name: "Pierna día 1" })).toBeVisible();
+
+  // A catalog exercise with a demo video shows in a category, after its videos.
+  const exerciseName = `Sentadilla ${suffix}`;
+  await page.goto("/admin/ejercicios");
+  const create = page.getByRole("form", { name: "Nuevo ejercicio" });
+  await create.getByLabel("Nombre").fill(exerciseName);
+  await create.getByRole("group", { name: "Mostrar en la biblioteca" }).getByLabel(second, { exact: true }).check();
+  await create.getByRole("button", { name: "Crear ejercicio" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: exerciseName })).toBeVisible();
+  const links = page.getByRole("form", { name: "Datos del ejercicio" }).getByRole("group", { name: "Mostrar en la biblioteca" });
+  await expect(links.getByLabel(second, { exact: true })).toBeChecked();
+  await expect(links).toContainText("Solo se muestra si el ejercicio tiene video demo.");
+  await page.goto("/admin/biblioteca");
+  const exercises = page.getByRole("list", { name: `Ejercicios en ${second}`, exact: true });
+  await expect(exercises).toContainText(exerciseName);
+  await expect(exercises).toContainText("Sin video demo: no se muestra");
+
+  await page.goto("/admin/ejercicios");
+  await page.getByRole("link", { name: exerciseName }).click();
+  const demo = page.getByRole("region", { name: "Video demostrativo" });
+  await demo.getByRole("button", { name: "Elegir video" }).click();
+  await demo.getByRole("button", { name: "Elegir Pierna día 1" }).click();
+  await expect(demo).toContainText("Pierna día 1 (5:30)");
+  await page.goto("/admin/biblioteca");
+  await expect(page.getByRole("list", { name: `Ejercicios en ${second}`, exact: true })).not.toContainText("Sin video demo: no se muestra");
+  await expect(page.getByRole("list", { name: `Ejercicios en ${second}`, exact: true }).getByRole("link", { name: exerciseName })).toBeVisible();
+
+  // An exercise keeps a category from being deleted too; once both are gone it can be deleted.
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: `Borrar categoría ${second}` }).click();
+  await expect(page.getByText("No puedes borrar una categoría que todavía tiene videos o ejercicios: quítalos primero.").last()).toBeVisible();
+  await page.goto("/admin/ejercicios");
+  await page.getByRole("link", { name: exerciseName }).click();
+  const unlink = page.getByRole("form", { name: "Datos del ejercicio" });
+  await unlink.getByLabel(second, { exact: true }).uncheck();
+  await unlink.getByRole("button", { name: "Guardar ejercicio" }).click();
+  await expect(unlink).toContainText("Guardado.");
+  await page.goto("/admin/biblioteca");
+  await page.getByRole("link", { name: "Pierna día 1" }).first().click();
+  const item = page.getByRole("form", { name: "Datos del video" });
+  await item.getByLabel(second, { exact: true }).uncheck();
+  await item.getByRole("button", { name: "Guardar" }).click();
+  await expect(item).toContainText("Guardado.");
+  await page.goto("/admin/biblioteca");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: `Borrar categoría ${second}` }).click();
+  await expect(page.getByRole("heading", { level: 2, name: second, exact: true })).toHaveCount(0);
 });
 
 test("a coach builds a routine day: catalog exercises, sets notation, intensity, reorder, edit and remove", async ({ page }) => {

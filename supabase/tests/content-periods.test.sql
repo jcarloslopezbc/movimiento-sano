@@ -40,7 +40,7 @@ insert into public.block_templates (block_id, workout_template_id, week_offset) 
 insert into public.workout_days (id, workout_template_id, week_from, week_to, day_index, title, video_id) values
   ('00000000-0000-0000-0000-00000000d501', '00000000-0000-0000-0000-00000000c501', 1, 8, 1, 'Pierna', '00000000-0000-0000-0000-00000000f501'),
   ('00000000-0000-0000-0000-00000000d502', '00000000-0000-0000-0000-00000000c502', 1, 4, 1, 'Torso', '00000000-0000-0000-0000-00000000f502');
-insert into public.library_items (video_id, category) values ('00000000-0000-0000-0000-00000000f503', 'mobility');
+insert into public.library_items (video_id) values ('00000000-0000-0000-0000-00000000f503');
 insert into public.exercises (name, demo_video_id) values ('Periodos demo', '00000000-0000-0000-0000-00000000f504');
 
 -- S1: months per period.

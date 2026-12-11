@@ -361,10 +361,11 @@ describe("read tools", () => {
 describe("catalog and library edits", () => {
   const EXERCISE_ID = "55555555-5555-4555-8555-555555555555";
   const ITEM_ID = "66666666-6666-4666-8666-666666666666";
+  const CATEGORY_ID = "77777777-7777-4777-8777-777777777777";
   const exercise = { id: EXERCISE_ID, name: "Sentadilla", cuesMd: null, muscleGroups: ["piernas"], equipment: [] };
   const item = {
     id: ITEM_ID,
-    category: "mobility",
+    categories: [{ categoryId: CATEGORY_ID, position: 1 }],
     level: null,
     bodyZones: ["cadera"],
     conditions: [],
@@ -402,10 +403,44 @@ describe("catalog and library edits", () => {
     expect(content.updateLibraryItem).toHaveBeenCalledTimes(1);
   });
 
+  it("edit_library_item keeps the stored categories and replaces them when asked", async () => {
+    const { content, tool } = stored();
+    await tool("edit_library_item").execute?.({ itemId: ITEM_ID, level: "basic" }, context);
+    expect(content.updateLibraryItem).toHaveBeenLastCalledWith(ITEM_ID, expect.objectContaining({ categoryIds: [CATEGORY_ID] }));
+    const OTHER = "88888888-8888-4888-8888-888888888888";
+    await tool("edit_library_item").execute?.({ itemId: ITEM_ID, categoryIds: [CATEGORY_ID, OTHER] }, context);
+    expect(content.updateLibraryItem).toHaveBeenLastCalledWith(ITEM_ID, expect.objectContaining({ categoryIds: [CATEGORY_ID, OTHER] }));
+  });
+
+  it("list_library_categories and list_library_items expose category ids", async () => {
+    const { tool } = setup({
+      listLibraryCategories: vi.fn(async () => [{ id: CATEGORY_ID, name: "Movilidad articular", position: 2 }]),
+      listLibraryItems: vi.fn(async () => [item as never]),
+    });
+    expect(await tool("list_library_categories").run({}, context)).toEqual({ status: "ok", data: [{ id: CATEGORY_ID, name: "Movilidad articular", position: 2 }] });
+    expect(await tool("list_library_items").run({}, context)).toMatchObject({ status: "ok", data: [{ id: ITEM_ID, categoryIds: [CATEGORY_ID] }] });
+  });
+
+  it("create_library_item needs at least one category", async () => {
+    const { content, tool } = setup();
+    expect((await tool("create_library_item").run({ videoGuid: "g" }, context)).status).toBe("error");
+    expect((await tool("create_library_item").run({ videoGuid: "g", categoryIds: [] }, context)).status).toBe("error");
+    expect(content.createLibraryItem).not.toHaveBeenCalled();
+  });
+
+  it("create_library_category saves it and rename_library_category proposes first", async () => {
+    const { content, tool } = setup({ listLibraryCategories: vi.fn(async () => [{ id: CATEGORY_ID, name: "Movilidad", position: 1 }]) });
+    expect((await tool("create_library_category").run({ name: "Respiración" }, context)).status).toBe("ok");
+    expect(content.saveLibraryCategory).toHaveBeenCalledWith({ name: "Respiración" }, undefined);
+    const outcome = await tool("rename_library_category").run({ categoryId: CATEGORY_ID, name: "Movilidad articular" }, context);
+    expect(outcome).toMatchObject({ status: "needs_confirmation", proposal: { summary: expect.stringContaining("«Movilidad»") } });
+    expect(content.saveLibraryCategory).toHaveBeenCalledTimes(1);
+  });
+
   it("validates before proposing, without writing", async () => {
     const { content, tool } = stored();
     expect((await tool("edit_exercise").run({ exerciseId: EXERCISE_ID, name: "" }, context)).status).toBe("error");
-    expect((await tool("edit_library_item").run({ itemId: ITEM_ID, category: "nope" }, context)).status).toBe("error");
+    expect((await tool("edit_library_item").run({ itemId: ITEM_ID, categoryIds: "nope" }, context)).status).toBe("error");
     expect(content.saveExercise).not.toHaveBeenCalled();
     expect(content.updateLibraryItem).not.toHaveBeenCalled();
   });

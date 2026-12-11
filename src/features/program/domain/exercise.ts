@@ -12,7 +12,14 @@ export type ExerciseInput = {
 };
 
 // The demo video is chosen with the Bunny picker, not typed in this form.
-export type Exercise = ExerciseInput & { id: string; demoVideoId: string | null; demoVideo: LinkedVideo | null };
+// `libraryCategoryIds` are the video library categories it shows in (none by default); they are
+// set apart from the form fields.
+export type Exercise = ExerciseInput & {
+  id: string;
+  demoVideoId: string | null;
+  demoVideo: LinkedVideo | null;
+  libraryCategoryIds: string[];
+};
 
 // A list typed as text: entries split by commas or line breaks, trimmed, empty ones dropped and
 // repeats that differ only in case kept once (the first spelling wins).

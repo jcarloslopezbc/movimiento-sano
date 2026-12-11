@@ -19,12 +19,13 @@ async function ExerciseEditor({ params }: { params: Params }) {
   const { exerciseId } = await params;
   const exercise = isUuid(exerciseId) ? await repository.getExercise(exerciseId) : null;
   if (!exercise) notFound();
+  const categories = (await repository.listLibraryCategories()).sort((a, b) => a.position - b.position);
   return (
     <>
       <h1 className="text-3xl">{exercise.name}</h1>
       <Card>
         <CardContent className="flex flex-col gap-4">
-          <ExerciseForm exercise={exercise} />
+          <ExerciseForm exercise={exercise} categories={categories} />
           <ExerciseVideo exercise={exercise} />
           <DeleteExerciseButton exercise={exercise} />
         </CardContent>

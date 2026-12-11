@@ -6,7 +6,7 @@ import type { ContentRepository, WriteOutcome } from "../application/ports";
 import type { Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
 import { type DayExercise, type DayExerciseInput, SET_UNITS, type SetGroup } from "../domain/day-exercise";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
-import { LIBRARY_CATEGORIES, type LibraryItem, type LibraryItemInput } from "../domain/library";
+import type { LibraryCategory, LibraryCategoryInput, LibraryItem, LibraryItemInput } from "../domain/library";
 import type { BlockMappingInput, DayInput, TemplateInput, WorkoutTemplate } from "../domain/routine";
 import type { Offer, OfferInput } from "../domain/sale";
 import type { LinkedVideo } from "../domain/video";
@@ -232,10 +232,11 @@ type ExerciseRow = {
   cues_md: string | null;
   muscle_groups: string[];
   equipment: string[];
+  library_categories?: Array<{ category_id: string }> | null;
 };
 
 const EXERCISE_COLUMNS =
-  "id, name, demo_video_id, cues_md, muscle_groups, equipment, demo_video:videos(id, title, duration_seconds)";
+  "id, name, demo_video_id, cues_md, muscle_groups, equipment, demo_video:videos(id, title, duration_seconds), library_categories:exercise_library_categories(category_id)";
 
 export function toExercise(row: ExerciseRow): Exercise {
   return {
@@ -246,6 +247,7 @@ export function toExercise(row: ExerciseRow): Exercise {
     cuesMd: row.cues_md,
     muscleGroups: row.muscle_groups,
     equipment: row.equipment,
+    libraryCategoryIds: (row.library_categories ?? []).map((link) => link.category_id),
   };
 }
 
@@ -254,44 +256,48 @@ function exerciseRow(input: ExerciseInput) {
   return { name: input.name, cues_md: input.cuesMd, muscle_groups: input.muscleGroups, equipment: input.equipment };
 }
 
+type LibraryCategoryRow = { id: string; name: string; position: number };
+
+function toLibraryCategory(row: LibraryCategoryRow): LibraryCategory {
+  return { id: row.id, name: row.name, position: row.position };
+}
+
 type LibraryItemRow = {
   id: string;
-  category: LibraryItem["category"];
-  position: number;
   level: LibraryItem["level"];
   body_zones: string[];
   conditions: string[];
   when_to_use_md: string | null;
   video: VideoRow;
+  categories: Array<{ category_id: string; position: number }>;
 };
 
 const LIBRARY_COLUMNS =
-  "id, category, position, level, body_zones, conditions, when_to_use_md, video:videos(id, title, duration_seconds)";
+  "id, level, body_zones, conditions, when_to_use_md, video:videos(id, title, duration_seconds), categories:library_item_categories(category_id, position)";
 
 function toLibraryItem(row: LibraryItemRow): LibraryItem {
   return {
     id: row.id,
-    category: row.category,
-    position: row.position,
     level: row.level,
     bodyZones: row.body_zones,
     conditions: row.conditions,
     whenToUseMd: row.when_to_use_md,
     video: toLinkedVideo(row.video)!,
+    categories: row.categories
+      .map((link) => ({ categoryId: link.category_id, position: link.position }))
+      .sort((a, b) => a.position - b.position || a.categoryId.localeCompare(b.categoryId)),
   };
 }
 
-// By category (in the order of LIBRARY_CATEGORIES) and then position; equal positions keep the
-// order the query returned (oldest first).
+// Keeps the order the query returned (oldest first); the order inside a category is each link's
+// position.
 export function toLibraryItems(rows: LibraryItemRow[]): LibraryItem[] {
-  const rank = (item: LibraryItem) => LIBRARY_CATEGORIES.indexOf(item.category);
-  return rows.map(toLibraryItem).sort((a, b) => rank(a) - rank(b) || a.position - b.position);
+  return rows.map(toLibraryItem);
 }
 
-// Neither the video (the picker sets it) nor the position (storage and set_library_order do).
+// Neither the video (the picker sets it) nor the categories (their links are written apart).
 function libraryItemRow(input: LibraryItemInput) {
   return {
-    category: input.category,
     level: input.level,
     body_zones: input.bodyZones,
     conditions: input.conditions,
@@ -467,6 +473,7 @@ type Table =
   | "block_templates"
   | "exercises"
   | "library_items"
+  | "library_categories"
   | "day_exercises"
   | "program_offers";
 
@@ -503,6 +510,27 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     const { data, error } = await supabase.from(table).delete().eq("id", id).select("id");
     if (error) return toFailure(error);
     return (data ?? []).length > 0 ? { status: "ok", value: undefined } : { status: "not_found" };
+  }
+
+  // Replaces the category links of a library item or an exercise: the new ones are inserted first
+  // (storage puts them last in their category; the ones already there are left alone), then the
+  // links to categories no longer listed are deleted. A category deleted meanwhile is not_found.
+  async function replaceCategoryLinks(
+    table: "library_item_categories" | "exercise_library_categories",
+    ownerColumn: "library_item_id" | "exercise_id",
+    ownerId: string,
+    categoryIds: string[],
+  ): Promise<WriteOutcome> {
+    if (categoryIds.length > 0) {
+      const rows = categoryIds.map((categoryId) => ({ [ownerColumn]: ownerId, category_id: categoryId }));
+      const { error } = await supabase.from(table).upsert(rows, { onConflict: `${ownerColumn},category_id`, ignoreDuplicates: true });
+      if (error?.code === "23503") return { status: "not_found" };
+      if (error) return toFailure(error);
+    }
+    let removal = supabase.from(table).delete().eq(ownerColumn, ownerId);
+    if (categoryIds.length > 0) removal = removal.not("category_id", "in", `(${categoryIds.join(",")})`);
+    const { error } = await removal;
+    return error ? toFailure(error) : { status: "ok", value: undefined };
   }
 
   return {
@@ -574,6 +602,8 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
 
     saveExercise: (input, id) => save("exercises", exerciseRow(input), {}, id),
     deleteExercise: (id) => remove("exercises", id),
+    setExerciseLibraryCategories: (exerciseId, categoryIds) =>
+      replaceCategoryLinks("exercise_library_categories", "exercise_id", exerciseId, categoryIds),
 
     async registerVideo(video) {
       const { data, error } = await supabase
@@ -601,13 +631,25 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     setExerciseVideo: (exerciseId, videoId) => save("exercises", { demo_video_id: videoId }, {}, exerciseId),
     setProgramWelcomeVideo: (programId, videoId) => save("programs", { welcome_video_id: videoId }, {}, programId),
 
+    async listLibraryCategories() {
+      const { data, error } = await supabase.from("library_categories").select("id, name, position").order("position");
+      if (error) throw new Error(`Could not list the library categories: ${error.message}`, { cause: error });
+      return (data as unknown as LibraryCategoryRow[]).map(toLibraryCategory);
+    },
+
+    saveLibraryCategory: (input: LibraryCategoryInput, id) => save("library_categories", { name: input.name }, {}, id),
+    // 23503 (a video or an exercise still shows in it) is in_use.
+    deleteLibraryCategory: (id) => remove("library_categories", id),
+
+    async setLibraryCategoryOrder(orderedCategoryIds) {
+      const { error } = await supabase.rpc("set_library_category_order", { ordered: orderedCategoryIds });
+      // 22023: the order no longer names every category exactly once.
+      if (error?.code === "22023") return { status: "stale" };
+      return error ? toFailure(error) : { status: "ok", value: undefined };
+    },
+
     async listLibraryItems() {
-      const { data, error } = await supabase
-        .from("library_items")
-        .select(LIBRARY_COLUMNS)
-        .order("position")
-        .order("created_at")
-        .order("id");
+      const { data, error } = await supabase.from("library_items").select(LIBRARY_COLUMNS).order("created_at").order("id");
       if (error) throw new Error(`Could not list the library: ${error.message}`, { cause: error });
       return toLibraryItems(data as unknown as LibraryItemRow[]);
     },
@@ -618,11 +660,56 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
       return data ? toLibraryItem(data as unknown as LibraryItemRow) : null;
     },
 
-    // A video deleted meanwhile fails the foreign key: not_found.
-    createLibraryItem: (input, videoId) => save("library_items", { ...libraryItemRow(input), video_id: videoId }, {}),
-    updateLibraryItem: (id, input) => save("library_items", libraryItemRow(input), {}, id),
+    // A video deleted meanwhile fails the foreign key: not_found. If the links cannot be written
+    // the item is removed again, so no item is left without a category.
+    async createLibraryItem(input, videoId) {
+      const created = await save("library_items", { ...libraryItemRow(input), video_id: videoId }, {});
+      if (created.status !== "ok") return created;
+      const linked = await replaceCategoryLinks("library_item_categories", "library_item_id", created.value, input.categoryIds);
+      if (linked.status === "ok") return created;
+      await supabase.from("library_items").delete().eq("id", created.value);
+      return linked;
+    },
+
+    async updateLibraryItem(id, input) {
+      const updated = await save("library_items", libraryItemRow(input), {}, id);
+      if (updated.status !== "ok") return updated;
+      const linked = await replaceCategoryLinks("library_item_categories", "library_item_id", id, input.categoryIds);
+      return linked.status === "ok" ? updated : linked;
+    },
+
     deleteLibraryItem: (id) => remove("library_items", id),
     setLibraryItemVideo: (id, videoId) => save("library_items", { video_id: videoId }, {}, id),
+    setLibraryItemCategories: (itemId, categoryIds) =>
+      replaceCategoryLinks("library_item_categories", "library_item_id", itemId, categoryIds),
+
+    async setLibraryOrder(categoryId, orderedItemIds) {
+      const { error } = await supabase.rpc("set_library_order", { category: categoryId, ordered: orderedItemIds });
+      // 22023: the order no longer names every item of the category exactly once.
+      if (error?.code === "22023") return { status: "stale" };
+      return error ? toFailure(error) : { status: "ok", value: undefined };
+    },
+
+    async listLibraryExercises() {
+      const { data, error } = await supabase
+        .from("exercise_library_categories")
+        .select("exercise_id, category_id, position")
+        .order("category_id")
+        .order("position");
+      if (error) throw new Error(`Could not list the library exercises: ${error.message}`, { cause: error });
+      return (data as unknown as Array<{ exercise_id: string; category_id: string; position: number }>).map((row) => ({
+        exerciseId: row.exercise_id,
+        categoryId: row.category_id,
+        position: row.position,
+      }));
+    },
+
+    async setLibraryExerciseOrder(categoryId, orderedExerciseIds) {
+      const { error } = await supabase.rpc("set_library_exercise_order", { category: categoryId, ordered: orderedExerciseIds });
+      // 22023: the order no longer names every exercise of the category exactly once.
+      if (error?.code === "22023") return { status: "stale" };
+      return error ? toFailure(error) : { status: "ok", value: undefined };
+    },
 
     async listOffers(programId) {
       const { data, error } = await supabase.from("program_offers").select(OFFER_COLUMNS).eq("program_id", programId).order("periods", { nullsFirst: false });
@@ -656,13 +743,6 @@ export function createSupabaseContentRepository(supabase: SupabaseClient): Conte
     async setDayExerciseOrder(dayId, orderedIds) {
       const { error } = await supabase.rpc("set_day_exercise_order", { day: dayId, ordered: orderedIds });
       // 22023: the order no longer names every exercise of the day exactly once.
-      if (error?.code === "22023") return { status: "stale" };
-      return error ? toFailure(error) : { status: "ok", value: undefined };
-    },
-
-    async setLibraryOrder(category, orderedItemIds) {
-      const { error } = await supabase.rpc("set_library_order", { category, ordered: orderedItemIds });
-      // 22023: the order no longer names every item of the category exactly once.
       if (error?.code === "22023") return { status: "stale" };
       return error ? toFailure(error) : { status: "ok", value: undefined };
     },

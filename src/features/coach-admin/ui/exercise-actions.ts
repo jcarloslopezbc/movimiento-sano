@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { deleteExercise, saveExercise } from "@/features/program/application/edit-exercise";
+import { deleteExercise, saveExercise, setExerciseLibraryCategories } from "@/features/program/application/edit-exercise";
 
 import { DELETE_MESSAGES, type FormState, toFormState } from "./form-state";
 import { EXERCISES_PATH, isUuid, staffContentRepository } from "./staff-content";
@@ -22,8 +22,17 @@ export async function saveExerciseAction(exerciseId: string | null, _previous: F
     const value = formData.get(field);
     values[field] = typeof value === "string" ? value : "";
   }
+  // One entry per checked library category; they come back to the form joined by commas.
+  const categoryIds = formData.getAll("libraryCategoryIds").filter((id): id is string => typeof id === "string");
+  values.libraryCategoryIds = categoryIds.join(",");
   const result = await saveExercise(repository, values, exerciseId ?? undefined);
   if (result.status === "saved") {
+    const linked = await setExerciseLibraryCategories(repository, result.id, categoryIds);
+    if (linked.status !== "saved") {
+      const message =
+        linked.status === "invalid" ? "Revisa las categorías elegidas." : "El ejercicio se guardó, pero no pudimos guardar sus categorías. Intenta de nuevo.";
+      return { status: "error", message, fieldErrors: linked.status === "invalid" ? { libraryCategoryIds: message } : undefined, values };
+    }
     revalidatePath(EXERCISES_PATH, "layout");
     if (exerciseId === null) redirect(`${EXERCISES_PATH}/${result.id}`);
   }

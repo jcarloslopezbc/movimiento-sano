@@ -21,7 +21,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContentRepository } from "../../src/features/program/application/ports.ts";
 import { createBunnyVideoLibrary, readBunnyEnv } from "../../src/features/program/infrastructure/bunny-video-library.ts";
-import { blockRow, checkTarget, libraryItemRow, missing, parseSeedData, type SeedData, weekRow } from "./content-plan.ts";
+import { blockRow, checkTarget, libraryItemInput, missing, parseSeedData, type SeedData, weekRow } from "./content-plan.ts";
 import { registerTsResolve } from "./ts-resolve.ts";
 
 function fail(message: string): never {
@@ -81,6 +81,13 @@ async function seedLibrary(db: SupabaseClient, seed: SeedData): Promise<number> 
     console.log("Library skipped: BUNNY_STREAM_API_KEY is not set.");
     return 0;
   }
+  if (!registerTsResolve()) {
+    console.error(`Library skipped: it needs Node 22.15 or newer (running ${process.version}).`);
+    process.exitCode = 2;
+    return 0;
+  }
+  const { createSupabaseContentRepository } = await import("../../src/features/program/infrastructure/supabase-content-repository.ts");
+  const repository: ContentRepository = createSupabaseContentRepository(db);
   const bunny = createBunnyVideoLibrary(env);
   const guids = [...new Set(seed.library.map((item) => item.guid))];
 
@@ -121,9 +128,19 @@ async function seedLibrary(db: SupabaseClient, seed: SeedData): Promise<number> 
   const held = new Set(inLibrary.map((row) => row.video_id as string));
   const wanted = seed.library.filter((item) => videoIds.has(item.guid));
   const newItems = missing(wanted, held, (item) => videoIds.get(item.guid)!);
-  // One by one, in the JSON order: storage places each new item last in its category.
+  // Categories by name: the ones the library lacks are created (last), the coach's order is kept.
+  const categoryIds = new Map((await repository.listLibraryCategories()).map((category) => [category.name.trim().toLowerCase(), category.id]));
+  for (const name of new Set(newItems.flatMap((item) => item.categories))) {
+    if (categoryIds.has(name.toLowerCase())) continue;
+    const created = await repository.saveLibraryCategory({ name });
+    if (created.status !== "ok") throw new Error(`Could not create the library category "${name}": ${created.status}`);
+    categoryIds.set(name.toLowerCase(), created.value);
+  }
+  // One by one, in the JSON order: storage places each new item last in each of its categories.
   for (const item of newItems) {
-    await must(db.from("library_items").insert(libraryItemRow(videoIds.get(item.guid)!, item)).select("id").single(), `add library video ${item.guid}`);
+    const ids = item.categories.map((name) => categoryIds.get(name.toLowerCase())!);
+    const outcome = await repository.createLibraryItem(libraryItemInput(item, ids), videoIds.get(item.guid)!);
+    if (outcome.status !== "ok") throw new Error(`Could not add library video ${item.guid}: ${outcome.status}`);
   }
   console.log(
     `Library: videos registered ${registered}, already stored ${videoIds.size - registered}; items created ${newItems.length}, kept ${wanted.length - newItems.length}; skipped ${skipped.length}.`,

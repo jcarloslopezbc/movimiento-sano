@@ -7,7 +7,7 @@ import { LibraryBrowser } from "./library-browser";
 import type { LibraryPage } from "./library-data";
 
 // The student library, laid out after the Stitch design "Biblioteca Terapéutica": title, search,
-// category tabs, quick filter chips and one card per video.
+// category tabs, quick filter chips and one card per video or exercise.
 export function LibraryView({ library }: { library: LibraryPage }) {
   if (library.status === "no_enrollment") {
     return (
@@ -29,12 +29,12 @@ export function LibraryView({ library }: { library: LibraryPage }) {
         <p className="text-sm font-medium text-muted-foreground">Videos de fisioterapia y movilidad</p>
         <h1 className="text-3xl">Biblioteca Terapéutica</h1>
       </header>
-      {library.items.length === 0 ? (
+      {library.sections.length === 0 ? (
         <Card>
           <CardContent className="text-center text-muted-foreground">Tu coach aún no publica videos en la biblioteca.</CardContent>
         </Card>
       ) : (
-        <LibraryBrowser items={library.items} />
+        <LibraryBrowser sections={library.sections} />
       )}
     </>
   );

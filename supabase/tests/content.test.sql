@@ -2,7 +2,7 @@
 -- odd/tasks/e2-content.md S1-S4).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(66);
+select plan(69);
 
 -- Fixtures (as postgres). Students: s1 active in P (day 30, so blocks 1-2), s2 expired,
 -- s3 never enrolled, s4 active status but past its end date, s5 active in P from today.
@@ -47,8 +47,8 @@ insert into public.exercises (id, name, demo_video_id, muscle_groups, equipment)
 insert into public.day_exercises (id, workout_day_id, position, exercise_id, sets_scheme, rest_seconds, intensity_type, intensity_value, goal_tag) values
   ('00000000-0000-0000-0000-0000000de001', '00000000-0000-0000-0000-00000000d001', 1, '00000000-0000-0000-0000-00000000f001', '[{"reps":10,"count":3}]', 90, 'rpe', 7, 'strength'),
   ('00000000-0000-0000-0000-0000000de003', '00000000-0000-0000-0000-00000000d003', 1, '00000000-0000-0000-0000-00000000f001', '[{"reps":12,"count":3}]', 60, 'rir', 2, 'hypertrophy');
-insert into public.library_items (video_id, category, level, body_zones, conditions, position) values
-  ('00000000-0000-0000-0000-00000000e001', 'mobility', 'basic', '{hips}', '{}', 1);
+insert into public.library_items (video_id, level, body_zones, conditions) values
+  ('00000000-0000-0000-0000-00000000e001', 'basic', '{hips}', '{}');
 insert into public.enrollments (user_id, program_id, status, starts_on, ends_on, source) values
   ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000a001', 'active', (now() at time zone 'America/Mexico_City')::date - 30, (now() at time zone 'America/Mexico_City')::date + 300, 'manual'),
   ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000a002', 'active', (now() at time zone 'America/Mexico_City')::date - 30, null, 'manual'),
@@ -59,7 +59,7 @@ insert into public.enrollments (user_id, program_id, status, starts_on, ends_on,
 -- S1: the content tables exist.
 select has_table('public', t, 'table ' || t || ' exists') from unnest(array[
   'programs', 'blocks', 'weeks', 'workout_templates', 'workout_days', 'exercises',
-  'day_exercises', 'block_templates', 'videos', 'library_items', 'enrollments']) as t;
+  'day_exercises', 'block_templates', 'videos', 'library_items', 'library_categories', 'library_item_categories', 'exercise_library_categories', 'enrollments']) as t;
 
 -- S1: ranges from the spec are enforced.
 select throws_ok(
