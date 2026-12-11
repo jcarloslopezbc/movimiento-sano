@@ -1,29 +1,55 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { LibraryEntry } from "../domain/library";
+import type { LibraryCategory, LibraryEntry } from "../domain/library";
 import type { LibraryRepository } from "./ports";
 import { readLibrary } from "./read-library";
 
 const video = { provider: "bunny", providerId: "v", libraryId: null, durationSeconds: null, thumbnailFileName: null } as const;
-const entry = (id: string, category: LibraryEntry["category"], position: number): LibraryEntry => ({
-  id, category, level: null, bodyZones: [], conditions: [], whenToUseMd: null, position, video: { ...video, title: id },
+const cat = (id: string, position: number): LibraryCategory => ({ id, name: `Cat ${id}`, position });
+// `placements` is the position inside each category the entry belongs to.
+const item = (id: string, placements: Record<string, number>): LibraryEntry => ({
+  kind: "video", id, categoryIds: Object.keys(placements), positions: placements,
+  level: null, bodyZones: [], conditions: [], whenToUseMd: null, video: { ...video, title: id },
+});
+const exercise = (id: string, placements: Record<string, number>): LibraryEntry => ({
+  kind: "exercise", id, categoryIds: Object.keys(placements), positions: placements,
+  name: id, cuesMd: null, muscleGroups: [], equipment: [], video: { ...video, title: id },
 });
 
-function repository(overrides: Partial<LibraryRepository> = {}): LibraryRepository {
-  return { hasActiveEnrollment: vi.fn(async () => true), items: vi.fn(async () => []), ...overrides };
+function repository(categories: LibraryCategory[], entries: LibraryEntry[], overrides: Partial<LibraryRepository> = {}): LibraryRepository {
+  return { hasActiveEnrollment: vi.fn(async () => true), categories: vi.fn(async () => categories), items: vi.fn(async () => entries), ...overrides };
 }
+const INPUT = { userId: "u-1", today: "2027-01-04" };
+const ids = (entries: LibraryEntry[]) => entries.map((entry) => entry.id);
 
 describe("readLibrary", () => {
-  it("says there is no enrollment and reads no items", async () => {
-    const repo = repository({ hasActiveEnrollment: vi.fn(async () => false) });
-    expect(await readLibrary(repo, { userId: "u-1", today: "2027-01-04" })).toEqual({ status: "no_enrollment" });
+  it("says there is no enrollment and reads nothing", async () => {
+    const repo = repository([], [], { hasActiveEnrollment: vi.fn(async () => false) });
+    expect(await readLibrary(repo, INPUT)).toEqual({ status: "no_enrollment" });
     expect(repo.items).not.toHaveBeenCalled();
+    expect(repo.categories).not.toHaveBeenCalled();
     expect(repo.hasActiveEnrollment).toHaveBeenCalledWith("u-1", "2027-01-04");
   });
 
-  it("orders items by category, then position", async () => {
-    const items = [entry("t1", "therapeutic", 1), entry("m2", "mobility", 2), entry("h1", "hypopressive", 1), entry("m1", "mobility", 1)];
-    const result = await readLibrary(repository({ items: vi.fn(async () => items) }), { userId: "u-1", today: "2027-01-04" });
-    expect(result).toEqual({ status: "ready", items: [items[2], items[3], items[1], items[0]] });
+  it("orders the categories by the coach's position", async () => {
+    const result = await readLibrary(repository([cat("b", 2), cat("a", 1)], [item("x", { a: 1, b: 1 })]), INPUT);
+    expect(result.status === "ready" && result.sections.map((section) => section.category.id)).toEqual(["a", "b"]);
+  });
+
+  it("lists the videos of a category by their position in it, before its exercises", async () => {
+    const entries = [exercise("e1", { a: 1 }), item("v2", { a: 2 }), exercise("e0", { a: 0 }), item("v1", { a: 1 })];
+    const result = await readLibrary(repository([cat("a", 1)], entries), INPUT);
+    expect(result.status === "ready" && ids(result.sections[0]!.entries)).toEqual(["v1", "v2", "e0", "e1"]);
+  });
+
+  it("uses the position of the entry inside each category it shows in", async () => {
+    const entries = [item("v1", { a: 1, b: 2 }), item("v2", { a: 2, b: 1 })];
+    const result = await readLibrary(repository([cat("a", 1), cat("b", 2)], entries), INPUT);
+    expect(result.status === "ready" && result.sections.map((section) => ids(section.entries))).toEqual([["v1", "v2"], ["v2", "v1"]]);
+  });
+
+  it("hides a category with no visible content", async () => {
+    const result = await readLibrary(repository([cat("a", 1), cat("empty", 2)], [item("v1", { a: 1 })]), INPUT);
+    expect(result.status === "ready" && result.sections.map((section) => section.category.id)).toEqual(["a"]);
   });
 });

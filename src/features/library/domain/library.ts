@@ -2,17 +2,11 @@
 // and labels, no I/O. The Spanish names repeat the coach CMS wording on purpose: the student
 // feature does not import coach UI.
 
-export const LIBRARY_CATEGORIES = ["hypopressive", "mobility", "core_girdle", "therapeutic"] as const;
-export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
 export const TRAINING_LEVELS = ["basic", "intermediate", "advanced"] as const;
 export type TrainingLevel = (typeof TRAINING_LEVELS)[number];
 
-export const CATEGORY_LABELS: Record<LibraryCategory, string> = {
-  hypopressive: "Hipopresivos",
-  mobility: "Movilidad articular",
-  core_girdle: "Faja abdominal y suelo pélvico",
-  therapeutic: "Terapéuticos",
-};
+// A category the coach manages (name and order come from data).
+export type LibraryCategory = { id: string; name: string; position: number };
 
 export const LEVEL_LABELS: Record<TrainingLevel, string> = {
   basic: "Básico",
@@ -29,20 +23,38 @@ export type LibraryVideo = {
   thumbnailFileName: string | null;
 };
 
-// An item has no title of its own: it shows its video's title.
-export type LibraryEntry = {
+// Where an entry shows: its categories, and its position inside each of them.
+type Placement = { categoryIds: string[]; positions: Record<string, number> };
+
+// A video item has no title of its own: it shows its video's title.
+export type LibraryVideoItem = Placement & {
+  kind: "video";
   id: string;
-  category: LibraryCategory;
   level: TrainingLevel | null;
   bodyZones: string[];
   conditions: string[];
   whenToUseMd: string | null;
-  position: number;
   video: LibraryVideo;
 };
 
+// A catalog exercise shown in the library: only the ones that have a demo video.
+export type LibraryExercise = Placement & {
+  kind: "exercise";
+  id: string;
+  name: string;
+  cuesMd: string | null;
+  muscleGroups: string[];
+  equipment: string[];
+  video: LibraryVideo;
+};
+
+export type LibraryEntry = LibraryVideoItem | LibraryExercise;
+
+// The same entry once its video carries a player URL (see ui/library-data.ts).
+export type WithVideo<T, V> = T extends unknown ? Omit<T, "video"> & { video: V } : never;
+
 export type LibraryFilters = {
-  category: LibraryCategory | null;
+  categoryId: string | null;
   level: TrainingLevel | null;
   zone: string | null;
   condition: string | null;
@@ -50,14 +62,19 @@ export type LibraryFilters = {
 };
 
 // What filtering reads: the screen also filters entries whose video carries a player URL.
-type Filterable = Pick<LibraryEntry, "category" | "level" | "bodyZones" | "conditions" | "whenToUseMd"> & { video: { title: string } };
+type Filterable =
+  | (Pick<LibraryVideoItem, "kind" | "categoryIds" | "level" | "bodyZones" | "conditions" | "whenToUseMd"> & { video: { title: string } })
+  | Pick<LibraryExercise, "kind" | "categoryIds" | "name">;
 
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
 export function filterLibrary<T extends Filterable>(items: T[], filters: LibraryFilters): T[] {
   const query = normalize(filters.query);
+  // Level, zone and condition describe videos only: while one is active, exercises are hidden.
+  const videoFilterActive = filters.level !== null || filters.zone !== null || filters.condition !== null;
   return items.filter((item) => {
-    if (filters.category && item.category !== filters.category) return false;
+    if (filters.categoryId && !item.categoryIds.includes(filters.categoryId)) return false;
+    if (item.kind === "exercise") return !videoFilterActive && (!query || normalize(item.name).includes(query));
     if (filters.level && item.level !== filters.level) return false;
     if (filters.zone && !item.bodyZones.includes(filters.zone)) return false;
     if (filters.condition && !item.conditions.includes(filters.condition)) return false;
@@ -69,8 +86,9 @@ export function filterLibrary<T extends Filterable>(items: T[], filters: Library
 
 const sortedUnique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, "es"));
 
-// The quick filters the library offers: only values some item has.
-export function filterOptions(items: Filterable[]) {
+// The quick filters the library offers: only values some video item has.
+export function filterOptions(entries: Filterable[]) {
+  const items = entries.filter((entry) => entry.kind === "video");
   return {
     levels: TRAINING_LEVELS.filter((level) => items.some((item) => item.level === level)),
     zones: sortedUnique(items.flatMap((item) => item.bodyZones)),

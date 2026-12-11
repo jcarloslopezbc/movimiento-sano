@@ -32,25 +32,47 @@ function enroll(email: string) {
   );
 }
 
-// Three items with unique zones and conditions (the library is shared by every test). Only the
-// categories the coach CMS e2e does not reorder (it uses mobility and therapeutic) are used.
+// A category named after the test (the library is shared by every test and the coach CMS e2e
+// reorders categories), with three items that have unique zones and conditions.
 function seedLibrary(tag: string) {
   const ids = [randomUUID(), randomUUID(), randomUUID()];
   runSqlForEmail(
-    `with v as (insert into public.videos (provider, provider_id, title, duration_seconds, thumbnail_file_name) values
+    `with cats as (insert into public.library_categories (name) values ('Faja ${tag}'), ('Hipo ${tag}') returning id, name),
+          v as (insert into public.videos (provider, provider_id, title, duration_seconds, thumbnail_file_name) values
                   ('bunny', '${ids[0]}', 'Descarga lumbar ${tag}', 900, 'thumbnail_e2e.jpg'),
                   ('bunny', '${ids[1]}', 'Hipopresivos base ${tag}', 1440, null),
-                  ('bunny', '${ids[2]}', 'Cadera 90-90 ${tag}', null, null) returning id, title)
-     insert into public.library_items (video_id, category, level, body_zones, conditions, when_to_use_md, position)
-     select id, c, l::public.training_level, string_to_array(z, ','), string_to_array(k, ','), w, 1
-       from v join (values
-         ('Descarga lumbar ${tag}', 'core_girdle'::public.library_category, 'basic', 'Lumbar ${tag}', 'Posparto ${tag}', 'Al terminar tren inferior ${tag}'),
-         ('Hipopresivos base ${tag}', 'hypopressive', 'basic', 'Suelo pélvico ${tag}', 'Posparto ${tag}', null),
-         ('Cadera 90-90 ${tag}', 'hypopressive', 'intermediate', 'Cadera ${tag}', '', null)
-       ) x(t, c, l, z, k, w) on x.t = v.title;`,
+                  ('bunny', '${ids[2]}', 'Cadera 90-90 ${tag}', null, null) returning id, title),
+          i as (insert into public.library_items (video_id, level, body_zones, conditions, when_to_use_md)
+                select id, l::public.training_level, string_to_array(z, ','), string_to_array(k, ','), w
+                  from v join (values
+                    ('Descarga lumbar ${tag}', 'basic', 'Lumbar ${tag}', 'Posparto ${tag}', 'Al terminar tren inferior ${tag}'),
+                    ('Hipopresivos base ${tag}', 'basic', 'Suelo pélvico ${tag}', 'Posparto ${tag}', null),
+                    ('Cadera 90-90 ${tag}', 'intermediate', 'Cadera ${tag}', '', null)
+                  ) x(t, l, z, k, w) on x.t = v.title
+                returning id, video_id)
+     insert into public.library_item_categories (library_item_id, category_id)
+     select i.id, c.id from i join v on v.id = i.video_id
+       join cats c on c.name = case when v.title like 'Descarga%' then 'Faja ${tag}' else 'Hipo ${tag}' end;`,
     "unused@example.com",
   );
   return ids;
+}
+
+// A category with an exercise (linked first) and a video: the student sees the video first.
+function seedMixedCategory(tag: string) {
+  const [videoId, demoId] = [randomUUID(), randomUUID()];
+  runSqlForEmail(
+    `with c as (insert into public.library_categories (name) values ('Mixta ${tag}') returning id),
+          d as (insert into public.videos (provider, provider_id, title) values ('bunny', '${demoId}', 'Demo puente ${tag}') returning id),
+          e as (insert into public.exercises (name, demo_video_id, cues_md, muscle_groups, equipment)
+                select 'Puente ${tag}', d.id, 'Aprieta el glúteo ${tag}', '{Glúteo}', '{Banda}' from d returning id),
+          l as (insert into public.exercise_library_categories (exercise_id, category_id) select e.id, c.id from e, c),
+          v as (insert into public.videos (provider, provider_id, title, duration_seconds) values ('bunny', '${videoId}', 'Video mixto ${tag}', 600) returning id),
+          i as (insert into public.library_items (video_id) select id from v returning id)
+     insert into public.library_item_categories (library_item_id, category_id) select i.id, c.id from i, c;`,
+    "unused@example.com",
+  );
+  return demoId;
 }
 
 test("a student browses the library, filters it and plays a video", async ({ page }) => {
@@ -74,13 +96,13 @@ test("a student browses the library, filters it and plays a video", async ({ pag
 
   const card = (title: string) => page.getByRole("listitem").filter({ hasText: `${title} ${tag}` });
   await expect(card("Descarga lumbar")).toBeVisible();
-  await expect(card("Descarga lumbar")).toContainText("Faja abdominal y suelo pélvico");
+  await expect(card("Descarga lumbar")).toContainText(`Faja ${tag}`);
   await expect(card("Descarga lumbar")).toContainText("Básico");
   await expect(card("Descarga lumbar")).toContainText("15 min");
   await expect(card("Descarga lumbar")).toContainText(`Cuándo usarlo: Al terminar tren inferior ${tag}`);
-  await expect(card("Hipopresivos base")).toContainText("Hipopresivos");
+  await expect(card("Hipopresivos base")).toContainText(`Hipo ${tag}`);
   await expect(card("Hipopresivos base")).toContainText("24 min");
-  await expect(card("Cadera 90-90")).toContainText("Hipopresivos");
+  await expect(card("Cadera 90-90")).toContainText(`Hipo ${tag}`);
 
   // Each card shows its Bunny cover: the stored file name, or Bunny's default; a missing one is hidden.
   await expect(card("Descarga lumbar").locator("img")).toHaveAttribute("src", `https://vz-e2e.b-cdn.net/${lumbar}/thumbnail_e2e.jpg`);
@@ -91,12 +113,12 @@ test("a student browses the library, filters it and plays a video", async ({ pag
   await card("Cadera 90-90").scrollIntoViewIfNeeded();
   await expect(card("Cadera 90-90").locator("img")).toHaveCount(0);
 
-  // Category tabs.
-  await page.getByRole("tab", { name: "Hipopresivos" }).click();
+  // Category tabs, built from the coach's categories.
+  await page.getByRole("tab", { name: `Hipo ${tag}`, exact: true }).click();
   await expect(card("Cadera 90-90")).toBeVisible();
   await expect(card("Hipopresivos base")).toBeVisible();
   await expect(card("Descarga lumbar")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Todos" }).click();
+  await page.getByRole("tab", { name: "Todos", exact: true }).click();
   await expect(card("Descarga lumbar")).toBeVisible();
 
   // Quick filters: level, zone and condition.
@@ -131,6 +153,31 @@ test("a student browses the library, filters it and plays a video", async ({ pag
   await expect(page.getByTitle(`Descarga lumbar ${tag}`)).toHaveCount(0);
   await card("Hipopresivos base").getByRole("button", { name: `Ver Hipopresivos base ${tag}` }).click();
   await expect(page.getByTitle(`Hipopresivos base ${tag}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${hypo}`);
+});
+
+test("a category shows its videos first and then its exercises, and an exercise opens its demo", async ({ page }) => {
+  const email = uniqueEmail("biblioteca-mixta");
+  await createUserWithPassword(email, PASSWORD);
+  answerOnboarding(email);
+  enroll(email);
+  const tag = Math.random().toString(36).slice(2, 8);
+  const demo = seedMixedCategory(tag);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto("/app/biblioteca");
+
+  await page.getByRole("tab", { name: `Mixta ${tag}`, exact: true }).click();
+  const cards = page.getByRole("tabpanel").getByRole("listitem");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText(`Video mixto ${tag}`);
+  await expect(cards.nth(1)).toContainText(`Puente ${tag}`);
+  await expect(cards.nth(1)).toContainText("Glúteo");
+  await expect(cards.nth(1)).toContainText("Banda");
+
+  // The exercise card opens its demo video with the cues.
+  await cards.nth(1).getByRole("button", { name: `Ver Puente ${tag}` }).click();
+  await expect(page.getByTitle(`Puente ${tag}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${demo}`);
+  await expect(page.getByText(`Aprieta el glúteo ${tag}`)).toBeVisible();
 });
 
 test("a student without an enrollment is sent to the purchase", async ({ page }) => {
