@@ -374,98 +374,98 @@
   ],
   "library": [
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "1e6aaa8f-0871-4d91-b2b3-d4972870724a",
       "level": "basic",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "ae6b2c22-60c4-4ec0-b4d7-fa264cc5dff0",
       "level": "basic",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "199105d8-1855-4cf9-9941-458297ffc1af",
       "level": "basic",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "8abcbee0-a00e-4d5f-a419-dd15ca85a03b",
       "level": "basic",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "58138efd-7391-47f5-9834-13c5d88e2f92",
       "level": "intermediate",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "0af37014-141d-4e12-86d3-0e5f4b254182",
       "level": "intermediate",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "cfc107a6-8f29-4fd8-bc8b-b488e7320098",
       "level": "intermediate",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "6a57ab2d-80fa-48cc-8b94-fd9035e49bf1",
       "level": "advanced",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "ae6f4ac0-c71f-48e1-9b46-fa337fd436f0",
       "level": "advanced",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "6f485f04-6b4e-4d06-a0e0-73ee3c3998bf",
       "level": "advanced",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "c40de40f-632f-4037-8c97-1e6868930d9e",
       "level": "advanced",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "0ef524c2-1f65-4d6f-811e-847da8a8a25e",
       "level": "advanced",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "hypopressive",
+      "categories": ["Hipopresivos"],
       "guid": "61d3ac12-0c41-4264-89c1-4316fd1af83d",
       "level": "advanced",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "5c231304-cc95-4806-a199-aba0bab35483",
       "level": null,
       "bodyZones": [
@@ -474,7 +474,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "2c4b059f-9a86-4a27-9daf-055fc6068ca6",
       "level": null,
       "bodyZones": [
@@ -483,7 +483,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "b230f423-5ba0-439b-a07a-6c84b8aae971",
       "level": null,
       "bodyZones": [
@@ -492,7 +492,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "d38c24df-8957-435c-8605-673491eeee10",
       "level": null,
       "bodyZones": [
@@ -501,7 +501,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "bed47dba-d0d7-4895-a4af-a60ee1393b58",
       "level": null,
       "bodyZones": [
@@ -510,7 +510,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "2abd2657-f2a7-4fef-92ae-8dbf9212ecd4",
       "level": null,
       "bodyZones": [
@@ -519,7 +519,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "66bfeb98-948a-4e83-a128-58d6d0d54eca",
       "level": null,
       "bodyZones": [
@@ -528,7 +528,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "d5fa52f7-e1a7-4fbe-ae96-f22bc34e839e",
       "level": null,
       "bodyZones": [
@@ -537,7 +537,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "4ddfb0fb-8b07-4124-bc98-1dbb9239d1e6",
       "level": null,
       "bodyZones": [
@@ -546,7 +546,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "872fb001-e32c-46ed-b9b9-5c2cf61915dc",
       "level": null,
       "bodyZones": [
@@ -555,7 +555,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "24739770-3673-4994-8f1c-1326dae4b7a1",
       "level": null,
       "bodyZones": [
@@ -564,7 +564,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "78a7c3a6-61c4-4b79-bc5a-1fe75d82d264",
       "level": null,
       "bodyZones": [
@@ -573,7 +573,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "24706372-91bf-40a4-985c-a4eb4998aef1",
       "level": null,
       "bodyZones": [
@@ -583,7 +583,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "b230f423-5ba0-439b-a07a-6c84b8aae971",
       "level": null,
       "bodyZones": [
@@ -593,7 +593,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "76162cda-69b1-4e3f-89ca-0b731f74e6b2",
       "level": null,
       "bodyZones": [
@@ -604,7 +604,7 @@
       "conditions": []
     },
     {
-      "category": "mobility",
+      "categories": ["Movilidad articular"],
       "guid": "889e7d59-45cd-40ba-b062-20fbfee22d5c",
       "level": null,
       "bodyZones": [
@@ -614,126 +614,126 @@
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "90ca76bc-4124-433b-9b3e-0520d5c05576",
       "level": "basic",
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "a4f039c2-3c6b-47e3-bada-c2487a0d034f",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "25fd1eeb-7fa5-4270-85a0-42f986c7a2c4",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "4c20619c-64e7-4756-b911-0e38f42cbf98",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "c3b0c029-ab69-4835-97bd-6766a55a9b3a",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "ff625af4-4a66-4f43-a1c6-f810357b72f1",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "857f8536-6454-47d8-9389-e71906ce1f09",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "d856375b-1bc3-4b64-831f-ed37876841c9",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "d7bf39e7-bc45-471c-a386-561ccf902c96",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "0c049985-5f00-41f4-948f-6acc0627172f",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "c6a851d9-e002-4e64-847c-a4bda179e2db",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "015d7bdb-1ced-40e7-a41e-0fd91591e06d",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "5ac089da-18ad-4ea3-b39b-f82af012386a",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "5b52234d-c50b-4aed-9bc7-4f442b123188",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "266044b1-abbc-4e9c-b90d-7f375bbda590",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "a24b391d-8881-4b75-9686-4dc797d877de",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "core_girdle",
+      "categories": ["Faja abdominal y suelo pélvico"],
       "guid": "caf80719-6221-4a1a-8cbc-93a9d725a50f",
       "level": null,
       "bodyZones": [],
       "conditions": []
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "7d6d5d05-5eb2-41e2-889c-494c59773969",
       "level": null,
       "bodyZones": [],
@@ -742,7 +742,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "002a997a-297b-44c9-ac92-52d11068e3fe",
       "level": null,
       "bodyZones": [],
@@ -751,7 +751,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "3bc841f6-859b-48de-9d2e-86e1eb830e4f",
       "level": null,
       "bodyZones": [],
@@ -760,7 +760,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "4026cf9e-5795-4847-a731-6df5cb8119ba",
       "level": null,
       "bodyZones": [],
@@ -769,7 +769,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "b3f8de34-9ed3-4a81-bb14-80d67a12f8ab",
       "level": null,
       "bodyZones": [],
@@ -778,7 +778,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "7d6d5d05-5eb2-41e2-889c-494c59773969",
       "level": null,
       "bodyZones": [],
@@ -787,7 +787,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "e2b89ef4-0ed0-4d3a-82b5-a02465697a7e",
       "level": null,
       "bodyZones": [],
@@ -796,7 +796,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "35d48cea-0715-4c6d-b9ae-bc89a674b16b",
       "level": null,
       "bodyZones": [],
@@ -805,7 +805,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "cfa32f28-2ee3-492a-92bc-cb78cd885493",
       "level": null,
       "bodyZones": [],
@@ -814,7 +814,7 @@
       ]
     },
     {
-      "category": "therapeutic",
+      "categories": ["Terapéuticos"],
       "guid": "6f5951a0-25e8-43e2-bc92-17f5b3afad44",
       "level": null,
       "bodyZones": [],

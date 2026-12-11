@@ -17,7 +17,6 @@ export const PROGRESSION_RULES = [
   "deload",
 ] as const;
 export const TRAINING_LEVELS = ["basic", "intermediate", "advanced"] as const;
-export const LIBRARY_CATEGORIES = ["hypopressive", "mobility", "core_girdle", "therapeutic"] as const;
 
 const BUNNY_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const rpe = z.number().min(1).max(10).nullable();
@@ -41,7 +40,8 @@ const blockSchema = z.object({
 });
 
 const libraryItemSchema = z.object({
-  category: z.enum(LIBRARY_CATEGORIES),
+  // Category names, not ids: the seed creates the ones the library does not have yet.
+  categories: z.array(z.string().trim().min(1)).min(1),
   guid: z.string().regex(BUNNY_GUID),
   level: z.enum(TRAINING_LEVELS).nullable(),
   bodyZones: z.array(z.string().min(1)),
@@ -85,7 +85,7 @@ export function parseSeedData(json: unknown): SeedData {
       throw new Error(`Block ${block.position}: rpeMin is above rpeMax`);
     }
   }
-  assertUnique(data.library, (item) => libraryItemKey(item.guid, item.category, item.bodyZones, item.conditions), "library item");
+  assertUnique(data.library, (item) => libraryItemKey(item.guid, item.categories, item.bodyZones, item.conditions), "library item");
   return data;
 }
 
@@ -109,15 +109,10 @@ export function weekRow(blockId: string, week: SeedWeek) {
   return { block_id: blockId, position: week.position, focus_md: week.focusMd };
 }
 
-// No position: storage places each new item last in its category, so items keep the JSON order.
-export function libraryItemRow(videoId: string, item: SeedLibraryItem) {
-  return {
-    video_id: videoId,
-    category: item.category,
-    level: item.level,
-    body_zones: item.bodyZones,
-    conditions: item.conditions,
-  };
+// The item as the program repository takes it. No position: storage places each new item last in
+// each of its categories, so items keep the JSON order.
+export function libraryItemInput(item: SeedLibraryItem, categoryIds: string[]) {
+  return { categoryIds, level: item.level, bodyZones: item.bodyZones, conditions: item.conditions, whenToUseMd: null };
 }
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -139,10 +134,10 @@ export function checkTarget(url: string, remoteAllowed: boolean): { ok: true; ho
 }
 
 // A library item has no natural key: the same video can be listed twice under different labels
-// (the guide does this), so the key is the video, the category and the labels in any order.
-export function libraryItemKey(video: string, category: string, bodyZones: readonly string[], conditions: readonly string[]): string {
+// (the guide does this), so the key is the video, the categories and the labels in any order.
+export function libraryItemKey(video: string, categories: readonly string[], bodyZones: readonly string[], conditions: readonly string[]): string {
   const sorted = (values: readonly string[]) => [...values].sort().join("|");
-  return [video, category, sorted(bodyZones), sorted(conditions)].join("#");
+  return [video, sorted(categories), sorted(bodyZones), sorted(conditions)].join("#");
 }
 
 // Wanted items whose key is not stored yet, in their order. The seed only adds: it never changes

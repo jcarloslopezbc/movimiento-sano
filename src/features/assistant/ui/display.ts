@@ -11,6 +11,7 @@ const STEP_LABELS: Record<string, string> = {
   list_routines: "Consultó rutinas",
   list_day_exercises: "Consultó los ejercicios de un día",
   list_exercises: "Consultó ejercicios",
+  list_library_categories: "Consultó las categorías de la biblioteca",
   list_library_items: "Consultó la biblioteca",
   list_offers: "Consultó ofertas",
   list_open_alerts: "Consultó alertas abiertas",

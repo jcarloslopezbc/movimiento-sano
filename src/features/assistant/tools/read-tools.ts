@@ -94,15 +94,22 @@ export function readTools({ content, alerts, dashboard, today }: AssistantToolDe
         ),
     }),
     defineTool({
+      name: "list_library_categories",
+      description: "Lists the video library categories in the coach's order (id, name, position).",
+      kind: "read",
+      properties: {},
+      run: async () => ok((await content.listLibraryCategories()).map(({ id: categoryId, name, position }) => ({ id: categoryId, name, position }))),
+    }),
+    defineTool({
       name: "list_library_items",
-      description: "Lists the video library items (category, level, body zones, conditions, when to use) with their video title.",
+      description: "Lists the video library items (category ids, level, body zones, conditions, when to use) with their video title.",
       kind: "read",
       properties: {},
       run: async () =>
         ok(
           (await content.listLibraryItems()).map((item) => ({
             id: item.id,
-            category: item.category,
+            categoryIds: item.categories.map((link) => link.categoryId),
             level: item.level,
             bodyZones: item.bodyZones,
             conditions: item.conditions,

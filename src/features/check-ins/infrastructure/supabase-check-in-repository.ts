@@ -2,15 +2,13 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { LIBRARY_CATEGORIES } from "@/features/program/domain/library";
 import { createSupabaseWorkoutRepository } from "@/features/workout-session/infrastructure/supabase-workout-repository";
 import type { Video } from "@/features/workout-session/domain/workout";
 
 import type { CheckInRepository } from "../application/ports";
 
 type LibraryRow = {
-  category: string;
-  position: number;
+  links: Array<{ position: number; category: { position: number } | null }>;
   body_zones: string[];
   video: { provider: Video["provider"]; provider_id: string; library_id: string | null; title: string } | null;
 };
@@ -61,15 +59,19 @@ export function createSupabaseCheckInRepository(supabase: SupabaseClient): Check
     async libraryItems() {
       const { data, error } = await supabase
         .from("library_items")
-        .select("category, position, body_zones, video:videos(provider, provider_id, library_id, title)")
-        .order("position")
+        .select("body_zones, links:library_item_categories(position, category:library_categories(position)), video:videos(provider, provider_id, library_id, title)")
         .order("created_at")
         .order("id");
       if (error) throw new Error(`Could not read the library: ${error.message}`, { cause: error });
-      const rank = (row: LibraryRow) => LIBRARY_CATEGORIES.indexOf(row.category as (typeof LIBRARY_CATEGORIES)[number]);
+      // The item's best place: its first category (lowest category position) and its position there.
+      const place = (row: LibraryRow) =>
+        row.links
+          .filter((link) => link.category)
+          .map((link) => [link.category!.position, link.position] as const)
+          .sort((a, b) => a[0] - b[0] || a[1] - b[1])[0] ?? [Infinity, Infinity];
       return (data as unknown as LibraryRow[])
         .filter((row): row is LibraryRow & { video: NonNullable<LibraryRow["video"]> } => row.video !== null)
-        .sort((a, b) => rank(a) - rank(b) || a.position - b.position)
+        .sort((a, b) => place(a)[0] - place(b)[0] || place(a)[1] - place(b)[1])
         .map((row) => ({ bodyZones: row.body_zones, video: { provider: row.video.provider, providerId: row.video.provider_id, libraryId: row.video.library_id, title: row.video.title } }));
     },
   };

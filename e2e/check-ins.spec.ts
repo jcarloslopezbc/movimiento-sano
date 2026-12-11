@@ -20,12 +20,16 @@ function seed(email: string, days: number, completedDays: number, { libraryItem 
   // Only the test that checks the suggested video adds one: two tests moving their own item to the
   // top of the shared library in parallel made each other's suggestion win.
   const libraryItemSql = `
-     with lv as (insert into public.videos (provider, provider_id, title) values ('bunny', '${libraryVideo}', 'Tobillo ${slug}') returning id)
-     insert into public.library_items (video_id, category, body_zones, position)
-     select lv.id, 'hypopressive', array['tobillo'], 0 from lv;
-     -- New items go last in their category; put this one first so leftovers of other runs never win.
-     update public.library_items set position = (select min(position) - 1 from public.library_items where category = 'hypopressive')
-     where video_id = (select id from public.videos where provider_id = '${libraryVideo}');`;
+     with lv as (insert into public.videos (provider, provider_id, title) values ('bunny', '${libraryVideo}', 'Tobillo ${slug}') returning id),
+          li as (insert into public.library_items (video_id, body_zones) select lv.id, array['tobillo'] from lv returning id)
+     insert into public.library_item_categories (library_item_id, category_id)
+     select li.id, (select id from public.library_categories where name = 'Hipopresivos') from li;
+     -- New links go last in their category; put this one first so leftovers of other runs never win.
+     update public.library_item_categories set position = (
+       select min(position) - 1 from public.library_item_categories
+       where category_id = (select id from public.library_categories where name = 'Hipopresivos'))
+     where library_item_id = (select li.id from public.library_items li join public.videos v on v.id = li.video_id where v.provider_id = '${libraryVideo}')
+       and category_id = (select id from public.library_categories where name = 'Hipopresivos');`;
   runSqlForEmail(
     `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published)
                 values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id),

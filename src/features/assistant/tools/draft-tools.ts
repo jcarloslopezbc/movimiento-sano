@@ -1,10 +1,9 @@
 import { saveBlock, saveProgram, type RawInput } from "@/features/program/application/edit-program";
 import { deleteDayExercise, saveDayExercise } from "@/features/program/application/edit-day-exercise";
 import { saveExercise } from "@/features/program/application/edit-exercise";
-import { createLibraryItem, updateLibraryItem } from "@/features/program/application/edit-library";
+import { createLibraryItem, saveLibraryCategory, updateLibraryItem } from "@/features/program/application/edit-library";
 import { saveDay, saveTemplate } from "@/features/program/application/edit-routine";
 import { formatSetsScheme, GOAL_TAGS, INTENSITY_TYPES } from "@/features/program/domain/day-exercise";
-import { LIBRARY_CATEGORIES } from "@/features/program/domain/library";
 import { PROGRESSION_RULES, PROGRAM_KINDS } from "@/features/program/domain/program";
 import { TRAINING_ENVIRONMENTS, TRAINING_LEVELS } from "@/features/program/domain/routine";
 
@@ -76,7 +75,7 @@ const EXERCISE: Props = {
   equipment: list("Equipment (optional)"),
 };
 const LIBRARY: Props = {
-  category: oneOf(LIBRARY_CATEGORIES, "Library category"),
+  categoryIds: list("Ids of the library categories it shows in (at least one; see list_library_categories)"),
   level: oneOf(TRAINING_LEVELS, "Level (optional)"),
   bodyZones: list("Body zones (optional)"),
   conditions: list("Conditions it helps with (optional)"),
@@ -97,6 +96,12 @@ function merge(current: Record<string, RawValue>, args: Args, fields: string[]):
 }
 
 const text = (value: unknown): string => (value === null || value === undefined ? "" : String(value));
+// The form sends the checked categories as a list; tool arguments reach the use cases as strings.
+function libraryRaw(raw: Record<string, RawValue>) {
+  const { categoryIds, ...rest } = raw;
+  return { ...rest, ...(categoryIds === undefined ? {} : { categoryIds: text(categoryIds).split(",") }) };
+}
+
 const NOT_FOUND = error("Not found: check the ids with the list tools.");
 
 const LABELS: Record<string, string> = {
@@ -109,7 +114,7 @@ const LABELS: Record<string, string> = {
   tempo: "el tempo", intensityType: "la escala de intensidad", intensityValue: "la intensidad", intensityValueMax: "la intensidad máxima",
   goalTag: "la meta", supersetGroup: "el grupo de superserie", requiresReview: "la revisión de la coach", notesMd: "las notas",
   name: "el nombre", cuesMd: "las indicaciones técnicas", muscleGroups: "los grupos musculares", equipment: "el equipo",
-  category: "la categoría", bodyZones: "las zonas del cuerpo", conditions: "las condiciones", whenToUseMd: "cuándo usarlo",
+  categoryIds: "las categorías", bodyZones: "las zonas del cuerpo", conditions: "las condiciones", whenToUseMd: "cuándo usarlo",
 };
 
 // "cambiar el título a «X»; el descanso (s) a «60»": the fields the model sent, for the proposal card.
@@ -416,9 +421,9 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
       description: "Adds an item to the video library from a video already uploaded to Bunny (its guid).",
       kind: "draft",
       properties: { videoGuid: str("Bunny video guid"), ...LIBRARY },
-      required: ["videoGuid", "category"],
+      required: ["videoGuid", "categoryIds"],
       run: async (args) =>
-        savedOutcome(await createLibraryItem(content, library, pick(args, keys(LIBRARY)), args.raw.videoGuid), () => "Elemento agregado a la biblioteca"),
+        savedOutcome(await createLibraryItem(content, library, libraryRaw(pick(args, keys(LIBRARY))), args.raw.videoGuid), () => "Elemento agregado a la biblioteca"),
     }),
     liveTool({
       name: "edit_library_item",
@@ -430,17 +435,41 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
         const current = await repo.getLibraryItem(args.raw.itemId as string);
         if (!current) return NOT_FOUND;
         const stored = {
-          category: current.category,
+          categoryIds: current.categories.map((link) => link.categoryId).join(","),
           level: text(current.level),
           bodyZones: current.bodyZones.join(", "),
           conditions: current.conditions.join(", "),
           whenToUseMd: text(current.whenToUseMd),
         };
-        return savedOutcome(await updateLibraryItem(repo, merge(stored, args, keys(LIBRARY)), current.id), () => "Elemento de la biblioteca actualizado");
+        return savedOutcome(await updateLibraryItem(repo, libraryRaw(merge(stored, args, keys(LIBRARY))), current.id), () => "Elemento de la biblioteca actualizado");
       },
       describe: async (args) => {
         const current = await content.getLibraryItem(args.raw.itemId as string);
         return current && `Editar «${current.video.title}» de la biblioteca: ${changes(args, keys(LIBRARY))}`;
+      },
+    }),
+    defineTool({
+      name: "create_library_category",
+      description: "Creates a video library category; it goes last. Names are unique ignoring case.",
+      kind: "draft",
+      properties: { name: str("Category name") },
+      required: ["name"],
+      run: async (args) => savedOutcome(await saveLibraryCategory(content, pick(args, ["name"])), () => `Categoría «${text(args.raw.name)}» creada`),
+    }),
+    liveTool({
+      name: "rename_library_category",
+      description: "Renames a video library category. Students see it live, so it proposes the change and waits for the coach's confirmation.",
+      properties: { categoryId: id("Library category id"), name: str("New category name") },
+      required: ["categoryId", "name"],
+      ids: ["categoryId"],
+      write: async (repo, args) => {
+        const current = (await repo.listLibraryCategories()).find((category) => category.id === args.raw.categoryId);
+        if (!current) return NOT_FOUND;
+        return savedOutcome(await saveLibraryCategory(repo, pick(args, ["name"]), current.id), () => "Categoría renombrada");
+      },
+      describe: async (args) => {
+        const current = (await content.listLibraryCategories()).find((category) => category.id === args.raw.categoryId);
+        return current ? `Renombrar la categoría «${current.name}» de la biblioteca a «${text(args.raw.name)}»` : null;
       },
     }),
   ];
