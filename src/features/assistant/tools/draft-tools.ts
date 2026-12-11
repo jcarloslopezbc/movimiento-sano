@@ -43,7 +43,7 @@ const BLOCK: Props = {
 };
 const TEMPLATE: Props = {
   environment: oneOf(TRAINING_ENVIRONMENTS, "Where it is trained"),
-  level: oneOf(TRAINING_LEVELS, "Training level"),
+  level: oneOf(TRAINING_LEVELS, "Training level; leave it out for a routine that serves every level"),
   title: str("Routine title"),
   coverWeeks: int("Weeks the routine covers"),
   progressionMd: str("How the routine progresses week by week, Markdown (optional)"),
@@ -285,9 +285,9 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
     }),
     contentTool({
       name: "create_routine",
-      description: "Creates a routine (environment and level) in a program. On a published program it proposes the change and waits for the coach's confirmation.",
+      description: "Creates a routine (environment, and a level or every level) in a program. On a published program it proposes the change and waits for the coach's confirmation.",
       properties: { programId: id("Program id"), ...TEMPLATE },
-      required: ["programId", "environment", "level", "title", "coverWeeks"],
+      required: ["programId", "environment", "title", "coverWeeks"],
       ids: ["programId"],
       locate: byProgramId,
       write: async (repo, args) => savedOutcome(await saveTemplate(repo, args.raw.programId as string, pick(args, keys(TEMPLATE))), () => `Rutina «${text(args.raw.title)}» creada`),

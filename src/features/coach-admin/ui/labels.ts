@@ -31,6 +31,9 @@ export const LEVEL_LABELS: Record<TrainingLevel, string> = {
   advanced: "Avanzado",
 };
 
+// A routine without a level serves every level.
+export const ALL_LEVELS_LABEL = "Todos los niveles";
+
 export const LIBRARY_CATEGORY_LABELS: Record<LibraryCategory, string> = {
   hypopressive: "Hipopresivos",
   mobility: "Movilidad articular",

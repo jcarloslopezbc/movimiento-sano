@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
 import type { BlockRoutine, ProgressRepository } from "../application/ports";
 import type { RoutineDay } from "../domain/adherence";
 import type { WeightedSet } from "../domain/records";
@@ -80,17 +81,20 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
         .from("blocks")
         .select("position, block_templates!inner(week_offset, template:workout_templates!inner(id, environment, level))")
         .eq("program_id", programId)
-        .eq("block_templates.template.level", level);
+        .or(`level.eq.${level},level.is.null`, { referencedTable: "block_templates.template" });
       if (error) fail("the routines", error);
       const rows = (data ?? []) as unknown as {
         position: number;
-        block_templates: { week_offset: number; template: { id: string; environment: string } }[];
+        block_templates: { week_offset: number; template: { id: string; environment: string; level: string | null } }[];
       }[];
-      // One routine per environment of the block (video and machines, odd/tasks/e14-wix-parity.md S1).
+      // One routine per environment of the block (video and machines, odd/tasks/e14-wix-parity.md S1):
+      // hers, else the one for every level.
       const picked = rows.flatMap((row) =>
-        row.block_templates
-          .filter((link, index) => row.block_templates.findIndex((other) => other.template.environment === link.template.environment) === index)
-          .map((link) => ({ blockPosition: row.position, weekOffset: link.week_offset, templateId: link.template.id })),
+        pickRoutinePerEnvironment(row.block_templates.map((link) => ({ ...link, environment: link.template.environment, level: link.template.level }))).map((link) => ({
+          blockPosition: row.position,
+          weekOffset: link.week_offset,
+          templateId: link.template.id,
+        })),
       );
       if (picked.length === 0) return [];
       const ids = [...new Set(picked.map((routine) => routine.templateId))];

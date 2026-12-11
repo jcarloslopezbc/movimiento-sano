@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { DAY_EXERCISE_COLUMNS, type DayExerciseRow, toDayExercises } from "@/features/program/infrastructure/supabase-content-repository";
+import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
 
 import { RefusedWriteError, type WorkoutRepository } from "../application/ports";
 import type { ExerciseSession, LoggedSet, RoutineVersion, SetValues, Video } from "../domain/workout";
@@ -96,15 +97,15 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         .from("block_templates")
         .select("week_offset, template:workout_templates!inner(id, title, environment, level)")
         .eq("block_id", blockId)
-        .eq("template.level", level)
+        .or(`level.eq.${level},level.is.null`, { referencedTable: "template" })
         .order("week_offset");
       if (error) fail("the routines", error);
       const versions = (data ?? []).flatMap((row) => {
-        const template = row.template as unknown as { id: string; title: string; environment: RoutineVersion["environment"] } | null;
-        return template ? [{ environment: template.environment, templateId: template.id, title: template.title, weekOffset: row.week_offset }] : [];
+        const template = row.template as unknown as { id: string; title: string; environment: RoutineVersion["environment"]; level: string | null } | null;
+        return template ? [{ environment: template.environment, level: template.level, templateId: template.id, title: template.title, weekOffset: row.week_offset }] : [];
       });
-      // One routine per environment.
-      return versions.filter((version, index) => versions.findIndex((other) => other.environment === version.environment) === index);
+      // One routine per environment: hers, else the one for every level.
+      return pickRoutinePerEnvironment(versions).map(({ environment, templateId, title, weekOffset }) => ({ environment, templateId, title, weekOffset }));
     },
 
     async days(templateId, week) {

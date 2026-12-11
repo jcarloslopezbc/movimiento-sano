@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseBlockMappingInput, parseDayInput, parseTemplateInput, weeksOfBlock } from "./routine";
+import { parseBlockMappingInput, parseDayInput, parseTemplateInput, pickRoutinePerEnvironment, weeksOfBlock } from "./routine";
 
 describe("parseTemplateInput", () => {
   it("accepts a routine", () => {
@@ -16,9 +16,14 @@ describe("parseTemplateInput", () => {
     ).toMatchObject({ ok: true, value: { progressionMd: "Semanas 1-2: técnica." } });
   });
 
+  it("reads an empty level as a routine for all levels", () => {
+    expect(parseTemplateInput({ environment: "home", level: "", title: "Casa", coverWeeks: "8" })).toMatchObject({ ok: true, value: { level: null } });
+    expect(parseTemplateInput({ environment: "home", title: "Casa", coverWeeks: "8" })).toMatchObject({ ok: true, value: { level: null } });
+  });
+
   it.each([
     ["environment", { environment: "park" }, "invalid"],
-    ["level", { level: "" }, "required"],
+    ["level", { level: "pro" }, "invalid"],
     ["title", { title: " " }, "required"],
     ["coverWeeks", { coverWeeks: "0" }, "out_of_range"],
     ["coverWeeks", { coverWeeks: "40000" }, "out_of_range"],
@@ -85,5 +90,17 @@ describe("parseBlockMappingInput", () => {
 describe("weeksOfBlock", () => {
   it("names the routine weeks a mapped block uses", () => {
     expect(weeksOfBlock(4)).toEqual({ from: 5, to: 8 });
+  });
+});
+
+describe("pickRoutinePerEnvironment", () => {
+  const routine = (id: string, environment: "gym" | "home", level: "basic" | null) => ({ id, environment, level });
+
+  it("keeps the first routine of each environment, in order", () => {
+    expect(pickRoutinePerEnvironment([routine("g1", "gym", "basic"), routine("h1", "home", null), routine("g2", "gym", "basic")]).map((r) => r.id)).toEqual(["g1", "h1"]);
+  });
+
+  it("prefers a routine of the student's level over one for all levels, wherever it comes", () => {
+    expect(pickRoutinePerEnvironment([routine("all", "gym", null), routine("h1", "home", null), routine("basic", "gym", "basic")]).map((r) => r.id)).toEqual(["h1", "basic"]);
   });
 });

@@ -42,7 +42,7 @@ export function readTools({ content, alerts, dashboard, today }: AssistantToolDe
     }),
     defineTool({
       name: "list_routines",
-      description: "Lists the routines of a program (environment, level, covered weeks) with their days and the blocks mapped to them.",
+      description: "Lists the routines of a program (environment, level or null for every level, covered weeks) with their days and the blocks mapped to them.",
       kind: "read",
       properties: { programId: id("Program id") },
       required: ["programId"],

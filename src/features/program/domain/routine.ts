@@ -1,4 +1,5 @@
-// Routines of a program (docs/technical-spec.md §4.1): a template per environment and level, its
+// Routines of a program (docs/technical-spec.md §4.1): a template per environment and level (or for
+// every level), its
 // training days (a day repeats over a range of routine weeks) and the mapping of each block to
 // the routine weeks it uses. Pure validation, no I/O. Enums mirror the database.
 
@@ -26,7 +27,8 @@ const MAX_SMALLINT = 32_767;
 
 export type TemplateInput = {
   environment: TrainingEnvironment;
-  level: TrainingLevel;
+  // null: the routine serves every level.
+  level: TrainingLevel | null;
   title: string;
   coverWeeks: number;
   // How the routine progresses week by week (Markdown), optional.
@@ -57,11 +59,22 @@ export type WorkoutTemplate = TemplateInput & {
 export function parseTemplateInput(raw: Raw<TemplateInput>): Validated<TemplateInput> {
   return collect<TemplateInput>({
     environment: oneOf(TRAINING_ENVIRONMENTS, raw.environment),
-    level: oneOf(TRAINING_LEVELS, raw.level),
+    level: text(raw.level) ? oneOf(TRAINING_LEVELS, raw.level) : { value: null },
     title: requiredText(raw.title),
     coverWeeks: integer(raw.coverWeeks, 1, MAX_SMALLINT),
     progressionMd: optionalText(raw.progressionMd),
   });
+}
+
+// The routine a student follows in each environment, from the routines of her level and those for
+// every level (in their order): one of her level wins over one for every level, otherwise the first.
+export function pickRoutinePerEnvironment<R extends { environment: string; level: string | null }>(routines: readonly R[]): R[] {
+  const picked = new Map<string, R>();
+  for (const routine of routines) {
+    const current = picked.get(routine.environment);
+    if (!current || (current.level === null && routine.level !== null)) picked.set(routine.environment, routine);
+  }
+  return routines.filter((routine) => picked.get(routine.environment) === routine);
 }
 
 // A day repeats on its weekday from weekFrom to weekTo, inside the routine's weeks.

@@ -37,7 +37,7 @@ The PDFs are the reference for how the program runs today, not content to copy e
 | Block 1 says RPE 6–7; the gym routine's weeks 1–2 say RPE 7–8 (exercises up to 10) | The block's RPE range is the month's reference; each exercise's RPE is the prescription, and the CMS warns when it falls outside the range |
 | Home routines are referenced but were not provided | Routines per environment (`gym`, `home`) |
 | Mapping of the 4 Drive routines to months 1, 3, 5, 7, 9, 11 | Which routine weeks each block uses (`block_templates`); downloads are out of scope (§1.2) |
-| Basic / intermediate / advanced variants | Routines per level; the student's environment and level come from onboarding (`onboarding_answers`, E4) |
+| Basic / intermediate / advanced variants | Routines per level, or one routine for every level; the student's environment and level come from onboarding (`onboarding_answers`, E4) |
 
 ## 2. Product decisions (engineering view)
 
@@ -191,7 +191,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 | `program_offers` | `program_id`, `title`, `periods` (N periods, or null = the whole program; one offer per count and program), `price_mxn`, `access_months` (1–60), `is_active`; an offer never sells more than 12 blocks. Students read active offers of published programs (`odd/tasks/e2-sale-periods.md`, `odd/tasks/e3-payments.md`) |
 | `blocks` | `program_id`, `position` (1–12), `title`, `quote`, `goal_md`, `guidelines_md`, `rpe_min`, `rpe_max`, `rir_target`, `progression_rule` (enum, see §6) |
 | `weeks` | `block_id`, `position` (1–4), `focus_md` (e.g. "Week 3: add 2–5% load") |
-| `workout_templates` | `program_id`, `environment` (`gym`, `home`), `level` (`basic`, `intermediate`, `advanced`), `title`, `cover_weeks` (e.g. 8), `progression_md` (how it progresses week by week, optional) |
+| `workout_templates` | `program_id`, `environment` (`gym`, `home`), `level` (`basic`, `intermediate`, `advanced`; null: every level, "Todos los niveles" in the CMS), `title`, `cover_weeks` (e.g. 8), `progression_md` (how it progresses week by week, optional) |
 | `workout_days` | `workout_template_id`, `week_from`, `week_to`, `day_index` (1–5), `title` (e.g. "Lower body — glutes & hamstrings"), `video_id` |
 | `exercises` | `name`, `demo_video_id`, `cues_md`, `muscle_groups text[]`, `equipment text[]` |
 | `day_exercises` | `workout_day_id`, `position`, `exercise_id`, `alternative_exercise_id` (optional, "con barra o en máquina"), `superset_group`, `sets_scheme jsonb` (groups of `count` sets with one target: `reps` (a number or `"max"`), `seconds` or `minutes`, an optional range end `<target>_max` and `load_hint`; e.g. `[{"reps":15,"count":1,"load_hint":"50%"},{"reps":10,"reps_max":15,"count":3},{"seconds":30,"count":3},{"minutes":20,"count":1}]`), `rest_seconds` and `rest_seconds_max` (a range, 2 to 5 minutes; in a superset each row's rest is the one after that exercise), `tempo`, `intensity_type` (`rpe`, `rir`, `pct_rm`), `intensity_value` and `intensity_value_max` (a range, RPE 9-10), `goal_tag` (`strength`, `hypertrophy`), `requires_review bool`, `notes_md` |
@@ -260,7 +260,7 @@ Operations guide: `docs/operations/memberships.md`. Spec: `odd/tasks/e18-members
 
 ### 5.3 Today screen
 
-Resolves: enrollment → current block/week → `block_templates` → `workout_days` of every routine of the student's `level` (one per `environment`) → ordered `day_exercises`. Next day = first `day_index` without a completed session this week, in any version. A "¿Qué es RPE, RIR y tempo?" dialog explains the three with the coach's examples on any day with exercises (E14 S5). When a day exists in both versions she switches between the follow-along video (`home`: home or the gym's functional area, "Rutina Casa") and the machines routine (`gym`, "Rutina Gimnasio") with `?modo=casa|maquinas`; her onboarding `environment` opens first (`odd/tasks/e14-wix-parity.md` S1). Prefill each set with the latest `set_logs` for the same `exercise_id`.
+Resolves: enrollment → current block/week → `block_templates` → `workout_days` of every routine of the student's `level` or for every level (one per `environment`; one of her level wins over one for every level, `odd/tasks/routine-all-levels.md` S2) → ordered `day_exercises`. Next day = first `day_index` without a completed session this week, in any version. A "¿Qué es RPE, RIR y tempo?" dialog explains the three with the coach's examples on any day with exercises (E14 S5). When a day exists in both versions she switches between the follow-along video (`home`: home or the gym's functional area, "Rutina Casa") and the machines routine (`gym`, "Rutina Gimnasio") with `?modo=casa|maquinas`; her onboarding `environment` opens first (`odd/tasks/e14-wix-parity.md` S1). Prefill each set with the latest `set_logs` for the same `exercise_id`.
 
 ### 5.4 Offline logging
 
