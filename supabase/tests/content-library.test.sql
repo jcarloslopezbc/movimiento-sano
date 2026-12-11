@@ -2,7 +2,7 @@
 -- odd/tasks/e19-library-categories.md S1-S4): place last, ordering RPCs, delete restrict, RLS.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(37);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000301', 'student@test.local'),
@@ -30,8 +30,11 @@ select results_eq(
     order by position$$,
   $$values ('Hipopresivos'), ('Movilidad articular'), ('Faja abdominal y suelo pélvico'), ('Terapéuticos')$$,
   'the four former categories exist with their names, in order');
-select col_is_null('public', 'library_items', 'category',
-  'the old category column is no longer required (dropped by a later migration, once the new code is live)');
+select hasnt_column('public', 'library_items', 'category',
+  'the old category column is gone: library_item_categories replaces it');
+select hasnt_column('public', 'library_items', 'position',
+  'the old position column is gone: library_item_categories.position replaces it');
+select hasnt_type('public', 'library_category', 'the old fixed category enum is gone');
 select hasnt_function('public', 'set_library_order', array['library_category', 'uuid[]'],
   'the old ordering RPC is gone, so the new one is the only set_library_order');
 
