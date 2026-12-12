@@ -1,5 +1,6 @@
+import type { StoredEntry } from "../application/sync-queue";
 import type { SnapshotStore } from "../infrastructure/indexeddb-snapshot-store";
-import { mergeSnapshot, type SnapshotWeek, type TodaySnapshot } from "./today-snapshot";
+import { applySent, mergeSnapshot, type SnapshotWeek, type TodaySnapshot } from "./today-snapshot";
 
 // Writes the phone's copy of her week (odd/tasks/e20-offline-today.md S2, S8). One refresh at a
 // time; requests made meanwhile collapse into one more run with the latest request. Sign-out stops
@@ -56,10 +57,20 @@ export function createSnapshotWriter(deps: {
 
   return {
     refresh,
-    // Sets were sent: refresh once no other send came for `settleMs`.
+    // Sets were sent: refresh once no other send came for `settleMs`. A refresh waiting for another
+    // version (or student) runs now instead of being replaced (review R4-001).
     settle(request: SnapshotRequest) {
-      cancelSettling();
+      const waiting = cancelSettling();
+      if (waiting && (waiting.userId !== request.userId || waiting.modo !== request.modo)) void refresh(waiting);
       settling = { request, timer: setTimeout(() => void refresh(cancelSettling() ?? request), deps.settleMs) };
+    },
+    // The server accepted these entries: they go into her copy now, with no week read (review R3-001).
+    async recordSent(userId: string, sent: StoredEntry[]) {
+      if (stopped.has(userId) || sent.length === 0) return;
+      await deps
+        .store()
+        .update(userId, (previous) => (previous ? applySent(previous, sent) : null))
+        .catch(() => undefined);
     },
     // She leaves Today: the refresh waiting to settle runs now.
     flushSettling() {

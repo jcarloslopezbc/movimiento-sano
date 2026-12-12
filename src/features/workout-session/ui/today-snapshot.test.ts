@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Environment } from "../domain/workout";
 import type { TodayPage } from "./today-data";
-import { mergeSnapshot, type SnapshotWeek, toSnapshotDay } from "./today-snapshot";
+import type { StoredEntry } from "../application/sync-queue";
+import { applySent, mergeSnapshot, type SnapshotWeek, toSnapshotDay } from "./today-snapshot";
 
 type Ready = Extract<TodayPage, { status: "ready" }>;
 
@@ -81,3 +82,54 @@ describe("mergeSnapshot", () => {
     expect(mergeSnapshot(previous, "u-1", fresh, 100).weeks).toEqual({ home: fresh });
   });
 });
+
+// Review R3-001: the copy holds what the server accepted, so offline later it is not missing.
+describe("applySent", () => {
+  function twoDays(environment: Environment, ids: [string, string]): SnapshotWeek {
+    const days = ids.map((id, index) =>
+      toSnapshotDay(
+        page({
+          environment,
+          days: [
+            { dayIndex: 1, title: "Pierna" },
+            { dayIndex: 2, title: "Core" },
+          ],
+          nextDayIndex: 1,
+          completedDays: [],
+          sessionClientId: `fresh-${id}`,
+          day: { id, dayIndex: index + 1, title: `Día ${index + 1}`, video: null },
+          exercises: [{ id: `x-${id}`, loggedSets: [] } as unknown as Ready["exercises"][number]],
+        }),
+      ),
+    );
+    return { environment, blockPosition: 1, weekInBlock: 2, days };
+  }
+  const snapshot = mergeSnapshot(mergeSnapshot(null, "u-1", twoDays("gym", ["g-1", "g-2"]), 1), "u-1", twoDays("home", ["h-1", "h-2"]), 2);
+  const set: StoredEntry = {
+    kind: "set",
+    id: "c-1",
+    userId: "u-1",
+    seq: 5,
+    input: { dayId: "h-1", sessionClientId: "s-1", dayExerciseId: "x-h-1", setIndex: 1, clientId: "c-1", values: { weightKg: 40, reps: 10, durationS: null, rpe: null } },
+  };
+
+  it("adds a sent set to its day, in the session it opened", () => {
+    const day = applySent(snapshot, [set]).weeks.home!.days[0]!;
+    expect(day.sessionClientId).toBe("s-1");
+    expect(day.exercises[0]!.loggedSets).toEqual([{ clientId: "c-1", dayExerciseId: "x-h-1", setIndex: 1, weightKg: 40, reps: 10, durationS: null, rpe: null }]);
+  });
+
+  it("marks a finished day completed in every version and moves on to the next day", () => {
+    const finish: StoredEntry = { kind: "finish", id: "finish:s-1", userId: "u-1", seq: 6, input: { dayId: "h-1", sessionClientId: "s-1" } };
+    const after = applySent(snapshot, [set, finish]);
+    for (const week of [after.weeks.home!, after.weeks.gym!]) {
+      for (const day of week.days) expect(day).toMatchObject({ completedDays: [1], nextDayIndex: 2 });
+    }
+  });
+
+  it("leaves the copy as it is for entries of days it does not have", () => {
+    const other = { ...set, input: { ...set.input, dayId: "elsewhere" } };
+    expect(applySent(snapshot, [other])).toEqual(snapshot);
+  });
+});
+

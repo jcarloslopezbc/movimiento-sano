@@ -57,6 +57,16 @@ describe("chooseOfflineDay", () => {
     expect(chooseOfflineDay(homeOnly, { dia: "9", modo: "maquinas" })?.day.id).toBe("home-2");
   });
 
+  it("ignores a day or version it cannot read", () => {
+    expect(chooseOfflineDay(SNAPSHOT, { dia: "abc", modo: "playa" })?.day.id).toBe("home-2");
+    expect(chooseOfflineDay(SNAPSHOT, { dia: "0", modo: null })?.day.id).toBe("home-2");
+  });
+
+  it("opens the only version on the phone when it is not the one she used last", () => {
+    const gymOnly = { ...SNAPSHOT, weeks: { gym: SNAPSHOT.weeks.gym } };
+    expect(chooseOfflineDay(gymOnly, { dia: "1", modo: null })?.day.id).toBe("gym-1");
+  });
+
   it("offers only the versions on the phone", () => {
     expect(chooseOfflineDay(SNAPSHOT, { dia: "1", modo: "casa" })?.versions).toEqual(["home", "gym"]);
     expect(chooseOfflineDay({ ...SNAPSHOT, weeks: { home: SNAPSHOT.weeks.home } }, { dia: "1", modo: "casa" })?.versions).toEqual(["home"]);
@@ -109,6 +119,7 @@ describe("onlineDestination", () => {
   it("sends a direct visit while online to Today on the server, with the same day and version", () => {
     expect(onlineDestination({ pathname: "/~hoy", search: "?dia=2&modo=casa" }, true)).toBe("/app?dia=2&modo=casa");
     expect(onlineDestination({ pathname: "/~hoy", search: "" }, true)).toBe("/app");
+    expect(onlineDestination({ pathname: "/~hoy/", search: "?dia=1" }, true)).toBe("/app?dia=1");
   });
 
   it("stays without a connection, and when the worker serves it at /app", () => {

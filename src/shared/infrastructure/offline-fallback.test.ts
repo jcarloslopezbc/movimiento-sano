@@ -10,10 +10,11 @@ describe("offlineFallbackFor", () => {
   it("opens Today from the phone for Today, with or without a day", () => {
     expect(offlineFallbackFor(document("/app"))).toBe("/~hoy");
     expect(offlineFallbackFor(document("/app?dia=2&modo=casa"))).toBe("/~hoy");
+    expect(offlineFallbackFor(document("/app/"))).toBe("/~hoy");
   });
 
   it("shows the offline page for every other page", () => {
-    for (const path of ["/app/progreso", "/app/check-in", "/apps", "/", "/login"]) expect(offlineFallbackFor(document(path))).toBe("/~offline");
+    for (const path of ["/app/progreso", "/app/check-in", "/app/today-snapshot", "/apps", "/applesauce", "/", "/login"]) expect(offlineFallbackFor(document(path))).toBe("/~offline");
   });
 
   it("has no fallback for what is not a page", () => {

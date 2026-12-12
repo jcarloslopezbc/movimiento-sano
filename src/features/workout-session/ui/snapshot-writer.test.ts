@@ -113,6 +113,18 @@ describe("createSnapshotWriter", () => {
       expect(fetchWeek).toHaveBeenCalledTimes(1);
     });
 
+    it("reads the week of a version right away when she switches version before the sends settle", async () => {
+      vi.useFakeTimers();
+      const { writer, fetchWeek, pending } = setup();
+      writer.settle({ userId: "u-1", modo: "casa" });
+      writer.settle({ userId: "u-1", modo: "maquinas" });
+      expect(fetchWeek).toHaveBeenCalledWith("casa");
+      pending[0]!(week("u-1"));
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(fetchWeek).toHaveBeenLastCalledWith("maquinas");
+      expect(fetchWeek).toHaveBeenCalledTimes(2);
+    });
+
     it("drops a read waiting to settle when she signs out", async () => {
       vi.useFakeTimers();
       const { writer, fetchWeek } = setup();
@@ -121,6 +133,29 @@ describe("createSnapshotWriter", () => {
       await vi.advanceTimersByTimeAsync(10_000);
       writer.flushSettling();
       expect(fetchWeek).not.toHaveBeenCalled();
+    });
+  });
+
+  // Review R3-001: what the server accepted is in the copy at once, even if she closes the app before a refresh.
+  describe("recordSent", () => {
+    const sent = [{ kind: "finish", id: "finish:s-1", userId: "u-1", seq: 1, input: { dayId: "d-1", sessionClientId: "s-1" } }] as const;
+
+    it("writes what was sent into her copy, without reading the week", async () => {
+      const { writer, fetchWeek, update } = setup();
+      await writer.recordSent("u-1", [...sent]);
+      expect(fetchWeek).not.toHaveBeenCalled();
+      expect(update).toHaveBeenCalledTimes(1);
+      const [userId, next] = update.mock.calls[0]!;
+      expect(userId).toBe("u-1");
+      // Without a copy there is nothing to update.
+      expect(next(null)).toBeNull();
+    });
+
+    it("writes nothing once she started signing out", async () => {
+      const { writer, update } = setup();
+      writer.stop("u-1");
+      await writer.recordSent("u-1", [...sent]);
+      expect(update).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,4 +1,7 @@
+import type { StoredEntry } from "../application/sync-queue";
+import { nextDayIndex } from "../domain/today";
 import type { Environment } from "../domain/workout";
+import { overlayQueue } from "./offline-today";
 import type { TodayPage } from "./today-data";
 
 // The copy of her week the phone keeps to open Today offline (odd/tasks/e20-offline-today.md S2, S8).
@@ -42,4 +45,24 @@ export function mergeSnapshot(previous: TodaySnapshot | null, userId: string, we
     weeks[environment] = { ...other, days: other.days.map((day) => ({ ...day, completedDays: progress.completedDays, nextDayIndex: progress.nextDayIndex })) };
   }
   return { userId, savedAt, environment: week.environment, weeks };
+}
+
+// What the server just accepted, written into her copy on the phone (odd/tasks/e20-offline-today.md
+// S2, review R3-001): her sets on their days, and a finished day completed in every version, with the
+// next day moved on. No network needed, so the copy is right even if she closes the app at once.
+export function applySent(snapshot: TodaySnapshot, sent: readonly StoredEntry[]): TodaySnapshot {
+  const finished = new Set(sent.filter((entry) => entry.kind === "finish").map((entry) => entry.input.dayId));
+  const weeks = Object.values(snapshot.weeks);
+  const newlyCompleted = weeks.flatMap((week) => week.days.filter((day) => finished.has(day.day.id)).map((day) => day.day.dayIndex));
+  const complete = (day: SnapshotDay): SnapshotDay => {
+    if (newlyCompleted.length === 0) return day;
+    const completedDays = [...new Set([...day.completedDays, ...newlyCompleted])].sort((a, b) => a - b);
+    return { ...day, completedDays, nextDayIndex: nextDayIndex(day.days.map(({ dayIndex }) => dayIndex), completedDays) ?? day.nextDayIndex };
+  };
+  return {
+    ...snapshot,
+    weeks: Object.fromEntries(
+      Object.entries(snapshot.weeks).map(([environment, week]) => [environment, { ...week, days: week.days.map((day) => complete(overlayQueue(day, sent))) }]),
+    ) as TodaySnapshot["weeks"],
+  };
 }
