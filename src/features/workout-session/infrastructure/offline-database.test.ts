@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { createOutdatedSignal, offlineConnection } from "./offline-database";
+import { createFlag } from "./offline-database";
 
 // A minimal IndexedDB factory: each open() is answered by the test.
 function stubFactory() {
-  const opens: { request: { result?: unknown; error?: unknown; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void } }[] = [];
+  const opens: { request: { result?: unknown; error?: unknown; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void; onblocked?: () => void } }[] = [];
   const factory = {
     open: () => {
       const request = {};
@@ -63,3 +64,32 @@ describe("offlineConnection", () => {
     expect(calls).toBe(1);
   });
 });
+
+// odd/tasks/e20-offline-today.md L26: another tab keeps an older version of the database open, so
+// this one waits; she is told why, and it goes on by itself once that tab closes.
+describe("offlineConnection while another tab blocks the upgrade", () => {
+  it("says it is blocked while it waits, and goes on when the other tab lets go", async () => {
+    const { factory, opens, database } = stubFactory();
+    const blocked = createFlag();
+    const pending = offlineConnection(factory, createOutdatedSignal(), blocked)();
+    opens[0]!.request.onblocked!();
+    expect(blocked.isSet()).toBe(true);
+    const db = database();
+    opens[0]!.request.result = db;
+    opens[0]!.request.onsuccess!();
+    await expect(pending).resolves.toBe(db);
+    expect(blocked.isSet()).toBe(false);
+  });
+
+  it("stops saying it is blocked if the open fails instead", async () => {
+    const { factory, opens } = stubFactory();
+    const blocked = createFlag();
+    const pending = offlineConnection(factory, createOutdatedSignal(), blocked)();
+    opens[0]!.request.onblocked!();
+    opens[0]!.request.error = new DOMException("gone", "AbortError");
+    opens[0]!.request.onerror!();
+    await expect(pending).rejects.toThrow("gone");
+    expect(blocked.isSet()).toBe(false);
+  });
+});
+
