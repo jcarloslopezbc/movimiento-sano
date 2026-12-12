@@ -13,6 +13,7 @@ import { ConceptsDialog } from "./concepts-dialog";
 import { DemoDialog } from "./demo-dialog";
 import { DiaryForm } from "./diary-form";
 import { OfflineSyncProvider } from "./offline-sync";
+import { TodaySnapshotWriter } from "./today-snapshot-writer";
 import { Player } from "./player";
 import { describeTempo } from "./rest-and-tempo";
 import { RestTimerBar, RestTimerProvider } from "./rest-timer";
@@ -105,6 +106,7 @@ function Workout({ today }: { today: Ready }) {
   const rails = supersetRails(today.exercises);
   return (
     <OfflineSyncProvider userId={today.userId}>
+    <TodaySnapshotWriter userId={today.userId} modo={MODE_BY_ENVIRONMENT[today.environment]} />
     <SessionProgressProvider total={completed ? 0 : countPlannedSets(today.exercises)} savedKeys={savedSetKeys(today.exercises)}>
       <RestTimerProvider>
         <div className="flex flex-col gap-4">

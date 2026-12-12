@@ -8,11 +8,13 @@ import { LOGIN_PATH } from "@/features/auth/domain/route-guard";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { readToday } from "../application/read-today";
+import { readWeek } from "../application/read-week";
 import { accessToday } from "../domain/today";
 import type { Environment, Today, Video } from "../domain/workout";
 import { readBunnyEmbedEnv } from "../infrastructure/bunny-embed";
 import { createSupabaseWorkoutRepository } from "../infrastructure/supabase-workout-repository";
 import { playerUrl } from "../infrastructure/video-player";
+import { type SnapshotWeek, toSnapshotDay } from "./today-snapshot";
 
 export type PlayableVideo = { title: string; url: string };
 
@@ -41,17 +43,10 @@ export function parseMode(raw: string | string[] | undefined): Environment | nul
   return entry ? (entry[0] as Environment) : null;
 }
 
-// The Today screen's data (odd/tasks/e5-workout-session.md S1, S2, S6): videos become signed
-// player URLs only here, after the RLS-checked read.
-export async function loadToday(dia: string | string[] | undefined, modo?: string | string[]): Promise<TodayPage> {
-  const supabase = await createServerSupabase();
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims.sub;
-  if (typeof userId !== "string") redirect(LOGIN_PATH);
+type ReadyToday = Extract<Today, { status: "ready" }>;
 
-  const today = await readToday(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), dayIndex: parseDayIndex(dia), environment: parseMode(modo) });
-  if (today.status !== "ready") return today;
-
+// Videos become signed player URLs only here, after the RLS-checked read.
+function toPage(today: ReadyToday, userId: string): Extract<TodayPage, { status: "ready" }> {
   const bunny = readBunnyEmbedEnv();
   const play = (video: Video | null): PlayableVideo | null => (video ? { title: video.title, url: playerUrl(video, bunny) } : null);
   const { session, ...rest } = today;
@@ -63,4 +58,32 @@ export async function loadToday(dia: string | string[] | undefined, modo?: strin
     day: { id: today.day.id, dayIndex: today.day.dayIndex, title: today.day.title, video: play(today.day.video) },
     exercises: today.exercises.map((exercise) => ({ ...exercise, demoVideo: play(exercise.demoVideo) })),
   };
+}
+
+async function signedInStudent() {
+  const supabase = await createServerSupabase();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  return { supabase, userId: typeof userId === "string" ? userId : null };
+}
+
+// The Today screen's data (odd/tasks/e5-workout-session.md S1, S2, S6).
+export async function loadToday(dia: string | string[] | undefined, modo?: string | string[]): Promise<TodayPage> {
+  const { supabase, userId } = await signedInStudent();
+  if (!userId) redirect(LOGIN_PATH);
+
+  const today = await readToday(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), dayIndex: parseDayIndex(dia), environment: parseMode(modo) });
+  return today.status === "ready" ? toPage(today, userId) : today;
+}
+
+// Her whole current week for the phone's offline copy (odd/tasks/e20-offline-today.md S2); null
+// when she is signed out or Today has no workout.
+export async function loadWeekSnapshot(modo: string | null): Promise<SnapshotWeek | null> {
+  const { supabase, userId } = await signedInStudent();
+  if (!userId) return null;
+
+  const week = await readWeek(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), environment: parseMode(modo ?? undefined) });
+  const days = week?.days.map((day) => toSnapshotDay(toPage(day, userId))) ?? [];
+  if (!week || days.length === 0) return null;
+  return { environment: week.environment, blockPosition: days[0]!.blockPosition, weekInBlock: days[0]!.weekInBlock, days };
 }

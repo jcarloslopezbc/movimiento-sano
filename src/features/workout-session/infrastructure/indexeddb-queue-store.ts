@@ -1,34 +1,10 @@
 import type { QueueStore, StoredEntry } from "../application/sync-queue";
+import { done, offlineConnection, QUEUE_STORE as STORE, request } from "./offline-database";
 
-// The offline queue on the phone (odd/tasks/e5-workout-session.md S5): IndexedDB of this origin,
-// one object store keyed by entry id. Browser only; wiped on sign-out.
+export { deleteOfflineDatabase } from "./offline-database";
 
-const DB_NAME = "movimiento-sano";
-const DB_VERSION = 1;
-const STORE = "workout-queue";
-
-function request<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
-}
-
-function open(factory: IDBFactory): Promise<IDBDatabase> {
-  const req = factory.open(DB_NAME, DB_VERSION);
-  req.onupgradeneeded = () => {
-    if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
-  };
-  return request(req);
-}
+// The offline queue on the phone (odd/tasks/e5-workout-session.md S5): one object store of the
+// offline database, keyed by entry id. Browser only; wiped on sign-out.
 
 async function all(db: IDBDatabase): Promise<StoredEntry[]> {
   const tx = db.transaction(STORE, "readonly");
@@ -37,26 +13,8 @@ async function all(db: IDBDatabase): Promise<StoredEntry[]> {
   return entries;
 }
 
-export async function deleteOfflineDatabase(factory: IDBFactory = indexedDB): Promise<void> {
-  await new Promise<void>((resolve) => {
-    const req = factory.deleteDatabase(DB_NAME);
-    // Blocked (another tab holds it open): the store is emptied by clear() there; resolve anyway.
-    req.onsuccess = req.onerror = req.onblocked = () => resolve();
-  });
-}
-
 export async function createIndexedDbQueueStore(factory: IDBFactory = indexedDB): Promise<QueueStore> {
-  let current: Promise<IDBDatabase> | null = null;
-  // Deleting the database (sign-out, in this tab or another) closes this connection; the next
-  // operation opens a fresh one instead of failing on the closed one.
-  const connection = (): Promise<IDBDatabase> =>
-    (current ??= open(factory).then((db) => {
-      db.onversionchange = () => {
-        db.close();
-        current = null;
-      };
-      return db;
-    }));
+  const connection = offlineConnection(factory);
   await connection();
   return {
     async put(entry) {

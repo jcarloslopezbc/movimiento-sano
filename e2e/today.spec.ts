@@ -191,3 +191,69 @@ test("a student switches today's day between the follow-along video and the mach
   await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
   await expect(versions).toHaveCount(0);
 });
+
+// The phone's copy of her week for Today offline, read from the offline database in the page.
+function readSnapshots() {
+  return new Promise<{ userId: string; environment: string; weeks: Record<string, { days: { day: { title: string } }[] }> }[]>((resolve, reject) => {
+    const open = indexedDB.open("movimiento-sano");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains("today-snapshot")) {
+        db.close();
+        resolve([]);
+        return;
+      }
+      const all = db.transaction("today-snapshot").objectStore("today-snapshot").getAll();
+      all.onsuccess = () => {
+        db.close();
+        resolve(all.result);
+      };
+      all.onerror = () => reject(all.error);
+    };
+  });
+}
+
+// odd/tasks/e20-offline-today.md S2, S8: Today keeps a copy of her whole week on the phone, with video
+// titles but no player links, merged per version she opens, and wiped when she signs out.
+test("Today keeps a copy of her week on the phone for offline use, only while she is signed in", async ({ page }) => {
+  const email = uniqueEmail("hoy-copia");
+  await createUserWithPassword(email, PASSWORD);
+  const { dayVideo, demoVideo, slug } = enrollWithHomeRoutine(email, "home", "basic");
+  addMachinesRoutine(slug);
+
+  // Signed out, the week is never served.
+  const anonymous = await page.request.get("/app/today-snapshot", { maxRedirects: 0 });
+  expect(anonymous.status()).toBeGreaterThanOrEqual(300);
+  expect(anonymous.status()).toBeLessThan(400);
+
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+  const [home] = await page.evaluate(readSnapshots);
+  expect(home!.environment).toBe("home");
+  expect(Object.keys(home!.weeks)).toEqual(["home"]);
+  expect(home!.weeks.home!.days.map((day) => day.day.title)).toEqual(["Pierna en casa", "Core en casa"]);
+  const stored = JSON.stringify(home);
+  expect(stored).toContain("Rutina día 1");
+  expect(stored).toContain("Sentadilla demo");
+  expect(stored).not.toContain(dayVideo);
+  expect(stored).not.toContain(demoVideo);
+  expect(stored).not.toContain("player.mediadelivery.net");
+
+  // Opening the machines version adds it; day 2 only exists at home.
+  await page.goto("/app?dia=1&modo=maquinas");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna con máquinas" })).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(readSnapshots))[0]?.environment).toBe("gym");
+  const [both] = await page.evaluate(readSnapshots);
+  expect(Object.keys(both!.weeks).sort()).toEqual(["gym", "home"]);
+  expect(both!.weeks.gym!.days.map((day) => day.day.title)).toEqual(["Pierna con máquinas", "Core en casa"]);
+
+  // Sign-out wipes it with the queue.
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Cuenta" }).click();
+  await expect(page).toHaveURL("/app/cuenta");
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  const databases = await page.evaluate(async () => (await indexedDB.databases()).map((database) => database.name));
+  expect(databases).not.toContain("movimiento-sano");
+});
