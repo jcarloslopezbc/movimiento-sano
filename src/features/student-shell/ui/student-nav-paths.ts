@@ -20,3 +20,9 @@ export function currentTab(pathname: string): StudentTab | null {
 export function showsStudentNav(pathname: string): boolean {
   return !within(pathname, "/app/onboarding") && !within(pathname, "/app/compra");
 }
+
+// Offline, a link to another screen of the app cannot open (odd/tasks/e20-offline-today.md S5):
+// only Today can, from the phone's copy of her week.
+export function needsConnection(url: URL, origin: string): boolean {
+  return url.origin === origin && url.pathname !== "/app" && within(url.pathname, "/app");
+}

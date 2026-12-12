@@ -257,3 +257,131 @@ test("Today keeps a copy of her week on the phone for offline use, only while sh
   const databases = await page.evaluate(async () => (await indexedDB.databases()).map((database) => database.name));
   expect(databases).not.toContain("movimiento-sano");
 });
+
+// odd/tasks/e20-offline-today.md S3, S4, S6: Today from the phone's copy of her week. The page is
+// opened directly here; serving it for /app without a connection is the service worker's job (T3).
+// Sending to the server is blocked so what she logs stays on the phone, as without a connection.
+test("Today from the phone shows her week, keeps what she logged on the phone and switches days in place", async ({ page }) => {
+  const email = uniqueEmail("hoy-telefono");
+  await createUserWithPassword(email, PASSWORD);
+  const { slug } = enrollWithHomeRoutine(email, "home", "basic");
+  addMachinesRoutine(slug);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+
+  await page.route("**/*", (route) => (route.request().headers()["next-action"] ? route.abort() : route.continue()));
+  await page.goto("/~hoy");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(page.getByText("Bloque 1 · Semana 1 · Día 1")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Video de la sesión" }).getByText("Video disponible con conexión")).toBeVisible();
+  await expect(page.getByText("Demostración: Video disponible con conexión")).toBeVisible();
+
+  const squat = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0);
+  const first = squat.getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+
+  // Another day and back, without leaving the page.
+  const days = page.getByRole("navigation", { name: "Días de la semana" });
+  await days.getByRole("link", { name: /^Día 2/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await expect(page).toHaveURL("/app?dia=2&modo=casa");
+  await days.getByRole("link", { name: /^Día 1/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+
+  // Opened again, the set waiting on the phone is still there.
+  await page.goto("/~hoy?dia=1&modo=casa");
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+  await expect(first.getByLabel("Peso (kg)")).toHaveValue("40");
+
+  // She never opened the machines version online: the phone has no copy of it to switch to.
+  await expect(page.getByRole("navigation", { name: "Versión del entrenamiento" })).toHaveCount(0);
+
+  expect(runSqlForEmail(`select count(*) from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("0");
+});
+
+test("Today from the phone without a copy of her week says there is no connection", async ({ page }) => {
+  await page.goto("/~hoy");
+  await expect(page.getByRole("heading", { level: 1, name: "Sin conexión" })).toBeVisible();
+});
+
+// Network emulation for the service worker's target (Target.sendMessageToTarget: Playwright's CDP
+// sessions attach to pages only). Its navigation preload is turned off so it fetches by itself. The
+// emulation can also fire offline/online on the open page, whose SerwistProvider then reloads it
+// (`reloadOnOnline`) over the next navigation: that page ignores them, it is about to be left.
+async function takeServiceWorkerOffline(page: import("@playwright/test").Page) {
+  await page.evaluate(async () => {
+    for (const type of ["online", "offline"]) window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+    await (await navigator.serviceWorker.ready).navigationPreload.disable();
+  });
+  // The worker of this page's browser context: earlier tests' contexts may still have theirs.
+  const pageSession = await page.context().newCDPSession(page);
+  const { targetInfo } = await pageSession.send("Target.getTargetInfo");
+  await pageSession.detach();
+  const cdp = await page.context().browser()!.newBrowserCDPSession();
+  const { targetInfos } = await cdp.send("Target.getTargets");
+  const worker = targetInfos.find((target) => target.type === "service_worker" && target.url.endsWith("/sw.js") && target.browserContextId === targetInfo.browserContextId);
+  if (!worker) throw new Error("No service worker target");
+  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: worker.targetId, flatten: false });
+  const send = (id: number, method: string, params: object) => cdp.send("Target.sendMessageToTarget", { sessionId, message: JSON.stringify({ id, method, params }) });
+  const answered = new Promise<void>((resolve) =>
+    cdp.on("Target.receivedMessageFromTarget", (event) => {
+      if (event.sessionId === sessionId && (JSON.parse(event.message) as { id?: number }).id === 2) resolve();
+    }),
+  );
+  await send(1, "Network.enable", {});
+  await send(2, "Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await answered;
+}
+
+// odd/tasks/e20-offline-today.md S5: the connection drops on Today; the tabs and the in-page links to
+// other screens do not navigate and she is told to go back to Today.
+test("without a connection the links to other screens say to go back to Today", async ({ page, context }) => {
+  const email = uniqueEmail("hoy-aviso");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "home", "basic");
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  await context.setOffline(true);
+  const notice = page.getByRole("alert").filter({ hasText: "Sin conexión. Vuelve a Hoy para seguir tu rutina; tus registros están guardados en el teléfono." });
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Progreso" }).click();
+  await expect(notice).toBeVisible();
+  await expect(page).toHaveURL("/app");
+  await page.getByRole("link", { name: "Mis programas" }).click();
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+});
+
+// odd/tasks/e20-offline-today.md S3, S5: without a connection the service worker answers Today from the
+// phone, and any other screen with the offline page, which leads back to Today. Playwright's
+// setOffline does not reach the service worker (navigations fail before it), and routing requests can
+// bypass the worker; so the worker itself is taken offline through DevTools.
+test("without a connection Today opens from the phone, and another screen leads back to Today", async ({ page }) => {
+  const email = uniqueEmail("hoy-sin-red");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "home", "basic");
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+
+  await takeServiceWorkerOffline(page);
+  await page.goto("/app?dia=1&modo=casa");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  // Only the copy on the phone has no player link.
+  await expect(page.getByRole("region", { name: "Video de la sesión" }).getByText("Video disponible con conexión")).toBeVisible();
+  await expect(page).toHaveURL("/app?dia=1&modo=casa");
+  const nav = page.getByRole("navigation", { name: "Navegación principal" });
+  await expect(nav.getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
+
+  await page.goto("/app/progreso");
+  await expect(page.getByRole("heading", { level: 1, name: "Sin conexión" })).toBeVisible();
+  await page.getByRole("link", { name: "Volver a Hoy" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Video de la sesión" }).getByText("Video disponible con conexión")).toBeVisible();
+});

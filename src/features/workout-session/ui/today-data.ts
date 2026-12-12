@@ -10,10 +10,11 @@ import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 import { readToday } from "../application/read-today";
 import { readWeek } from "../application/read-week";
 import { accessToday } from "../domain/today";
-import type { Environment, Today, Video } from "../domain/workout";
+import type { Today, Video } from "../domain/workout";
 import { readBunnyEmbedEnv } from "../infrastructure/bunny-embed";
 import { createSupabaseWorkoutRepository } from "../infrastructure/supabase-workout-repository";
 import { playerUrl } from "../infrastructure/video-player";
+import { parseDayIndex, parseMode } from "./modes";
 import { type SnapshotWeek, toSnapshotDay } from "./today-snapshot";
 
 export type PlayableVideo = { title: string; url: string };
@@ -30,18 +31,7 @@ export type TodayPage =
       exercises: (Omit<Extract<Today, { status: "ready" }>["exercises"][number], "demoVideo"> & { demoVideo: PlayableVideo | null })[];
     });
 
-function parseDayIndex(raw: string | string[] | undefined): number | null {
-  const value = typeof raw === "string" ? Number(raw) : NaN;
-  return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
-}
-
-// The `modo` query value of each version of a day (odd/tasks/e14-wix-parity.md S1).
-export const MODE_BY_ENVIRONMENT: Record<Environment, string> = { home: "casa", gym: "maquinas" };
-
-export function parseMode(raw: string | string[] | undefined): Environment | null {
-  const entry = Object.entries(MODE_BY_ENVIRONMENT).find(([, mode]) => mode === raw);
-  return entry ? (entry[0] as Environment) : null;
-}
+export { MODE_BY_ENVIRONMENT, parseMode } from "./modes";
 
 type ReadyToday = Extract<Today, { status: "ready" }>;
 

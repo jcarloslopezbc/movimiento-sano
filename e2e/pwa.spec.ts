@@ -68,7 +68,7 @@ test("the app registers a service worker for the whole site", async ({ page }) =
 
 // Playwright's context.setOffline does not route navigations through the service
 // worker, so this checks the precondition of the offline fallback instead:
-// the installed worker has already cached /~offline and the app icons.
+// the installed worker has already cached /~offline, Today offline (/~hoy) and the app icons.
 test("installing the service worker precaches the offline page", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -83,7 +83,7 @@ test("installing the service worker precaches the offline page", async ({ page }
     });
 
   await expect.poll(precached).toEqual(
-    expect.arrayContaining(["/~offline", "/icons/icon-192.png", "/brand/mark.png"]),
+    expect.arrayContaining(["/~offline", "/~hoy", "/icons/icon-192.png", "/brand/mark.png"]),
   );
 });
 
