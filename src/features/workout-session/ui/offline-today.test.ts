@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+
+import type { StoredEntry } from "../application/sync-queue";
+import type { Environment, LoggedSet } from "../domain/workout";
+import { chooseOfflineDay, overlayQueue } from "./offline-today";
+import type { SnapshotDay, TodaySnapshot } from "./today-snapshot";
+
+function day(dayIndex: number, environment: Environment, overrides: Partial<SnapshotDay> = {}): SnapshotDay {
+  return {
+    status: "ready",
+    programTitle: "Guía anual",
+    blockPosition: 1,
+    blockTitle: "Bloque 1",
+    weekInBlock: 1,
+    routineTitle: environment === "home" ? "Casa" : "Máquinas",
+    environment,
+    versions: ["home", "gym"],
+    days: [
+      { dayIndex: 1, title: "Pierna" },
+      { dayIndex: 2, title: "Torso" },
+    ],
+    nextDayIndex: 2,
+    completedDays: [1],
+    day: { id: `${environment}-${dayIndex}`, dayIndex, title: `Día ${dayIndex} ${environment}`, video: null },
+    sessionClientId: `session-${environment}-${dayIndex}`,
+    userId: "u-1",
+    diary: null,
+    exercises: [
+      { id: `x-${environment}-${dayIndex}`, loggedSets: [] as LoggedSet[] } as unknown as SnapshotDay["exercises"][number],
+    ],
+    ...overrides,
+  };
+}
+
+const SNAPSHOT: TodaySnapshot = {
+  userId: "u-1",
+  savedAt: 1,
+  environment: "home",
+  weeks: {
+    home: { environment: "home", blockPosition: 1, weekInBlock: 1, days: [day(1, "home"), day(2, "home")] },
+    gym: { environment: "gym", blockPosition: 1, weekInBlock: 1, days: [day(1, "gym"), day(2, "gym")] },
+  },
+};
+
+// odd/tasks/e20-offline-today.md S3: the same day and version the URL asks for, like Today online.
+describe("chooseOfflineDay", () => {
+  it("opens the day and version of the URL", () => {
+    expect(chooseOfflineDay(SNAPSHOT, { dia: "1", modo: "maquinas" })?.day.id).toBe("gym-1");
+  });
+
+  it("opens the next day to do in the version she used last when the URL names none", () => {
+    expect(chooseOfflineDay(SNAPSHOT, { dia: null, modo: null })?.day.id).toBe("home-2");
+  });
+
+  it("falls back to the version she used last and the next day for a version or day it does not have", () => {
+    const homeOnly = { ...SNAPSHOT, weeks: { home: SNAPSHOT.weeks.home } };
+    expect(chooseOfflineDay(homeOnly, { dia: "9", modo: "maquinas" })?.day.id).toBe("home-2");
+  });
+
+  it("offers only the versions on the phone", () => {
+    expect(chooseOfflineDay(SNAPSHOT, { dia: "1", modo: "casa" })?.versions).toEqual(["home", "gym"]);
+    expect(chooseOfflineDay({ ...SNAPSHOT, weeks: { home: SNAPSHOT.weeks.home } }, { dia: "1", modo: "casa" })?.versions).toEqual(["home"]);
+  });
+
+  it("has nothing to open without a week", () => {
+    expect(chooseOfflineDay({ ...SNAPSHOT, weeks: {} }, { dia: null, modo: null })).toBeNull();
+  });
+});
+
+function setEntry(dayId: string, dayExerciseId: string, setIndex: number, clientId: string, seq: number, sessionClientId = "queued-session"): StoredEntry {
+  return {
+    kind: "set",
+    id: clientId,
+    userId: "u-1",
+    seq,
+    input: { dayId, sessionClientId, dayExerciseId, setIndex, clientId, values: { weightKg: 40, reps: 10, durationS: null, rpe: 8 } },
+  };
+}
+
+// odd/tasks/e20-offline-today.md S4: what she logged on the phone shows over the copy.
+describe("overlayQueue", () => {
+  const saved: LoggedSet = { clientId: "c-saved", dayExerciseId: "x-home-2", setIndex: 1, weightKg: 30, reps: 12, durationS: null, rpe: 7 };
+  const base = day(2, "home", {
+    sessionClientId: "fresh",
+    exercises: [{ id: "x-home-2", loggedSets: [saved] } as unknown as SnapshotDay["exercises"][number]],
+  });
+
+  it("adds the sets waiting on the phone for this day, and a set saved again replaces the stored one", () => {
+    const shown = overlayQueue(base, [setEntry("home-2", "x-home-2", 2, "c-new", 1), setEntry("home-2", "x-home-2", 1, "c-saved", 2)]);
+    expect(shown.exercises[0]!.loggedSets).toEqual([
+      { clientId: "c-saved", dayExerciseId: "x-home-2", setIndex: 1, weightKg: 40, reps: 10, durationS: null, rpe: 8 },
+      { clientId: "c-new", dayExerciseId: "x-home-2", setIndex: 2, weightKg: 40, reps: 10, durationS: null, rpe: 8 },
+    ]);
+  });
+
+  it("keeps logging in the session the waiting sets opened", () => {
+    expect(overlayQueue(base, [setEntry("home-2", "x-home-2", 2, "c-new", 1, "offline-session")]).sessionClientId).toBe("offline-session");
+  });
+
+  it("leaves out the entries of other days and the finish", () => {
+    const finish: StoredEntry = { kind: "finish", id: "finish:fresh", userId: "u-1", seq: 3, input: { dayId: "home-2", sessionClientId: "fresh" } };
+    expect(overlayQueue(base, [setEntry("home-1", "x-home-1", 1, "c-other", 1), finish])).toEqual(base);
+  });
+});

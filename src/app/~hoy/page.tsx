@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+
+import { OfflineToday } from "@/features/workout-session/ui/offline-today-view";
+
+export const metadata: Metadata = {
+  title: "Hoy",
+};
+
+// Today without a connection (odd/tasks/e20-offline-today.md S3): a static page that renders her
+// workout from the phone's copy of her week, so the service worker can keep it ready offline.
+export default function OfflineTodayPage() {
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10">
+      <OfflineToday />
+    </main>
+  );
+}

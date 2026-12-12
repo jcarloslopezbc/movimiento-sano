@@ -1,0 +1,41 @@
+import type { StoredEntry } from "../application/sync-queue";
+import type { LoggedSet } from "../domain/workout";
+import { parseDayIndex, parseMode } from "./modes";
+import type { SnapshotDay, TodaySnapshot } from "./today-snapshot";
+
+// Today without a connection (odd/tasks/e20-offline-today.md S3, S4): the day comes from the phone's
+// copy of her week, with what she logged on the phone and has not been sent yet shown over it.
+
+// The day and version the URL asks for (`?dia=N&modo=casa|maquinas`), like Today online: else the
+// version she used last, and the next day to do. Only the versions on the phone are offered.
+export function chooseOfflineDay(snapshot: TodaySnapshot, params: { dia: string | null; modo: string | null }): SnapshotDay | null {
+  const week = snapshot.weeks[parseMode(params.modo) ?? snapshot.environment] ?? snapshot.weeks[snapshot.environment] ?? Object.values(snapshot.weeks)[0];
+  if (!week || week.days.length === 0) return null;
+  const asked = parseDayIndex(params.dia);
+  const next = week.days[0]!.nextDayIndex;
+  const day = week.days.find((candidate) => candidate.day.dayIndex === asked) ?? week.days.find((candidate) => candidate.day.dayIndex === next) ?? week.days[0]!;
+  return { ...day, versions: day.versions.filter((environment) => snapshot.weeks[environment]) };
+}
+
+// The day's sets waiting on the phone, over the ones in the copy (the same set saved again replaces
+// it). Their session keeps the day's further sets: the copy may hold a session id never opened.
+// A waiting finish shows through the queue's own status, as online.
+export function overlayQueue(day: SnapshotDay, entries: readonly StoredEntry[]): SnapshotDay {
+  const sets = entries
+    .filter((entry): entry is Extract<StoredEntry, { kind: "set" }> => entry.kind === "set" && entry.input.dayId === day.day.id)
+    .sort((a, b) => a.seq - b.seq);
+  if (sets.length === 0) return day;
+  return {
+    ...day,
+    sessionClientId: sets[sets.length - 1]!.input.sessionClientId,
+    exercises: day.exercises.map((exercise) => {
+      const waiting = sets.filter((entry) => entry.input.dayExerciseId === exercise.id);
+      if (waiting.length === 0) return exercise;
+      const bySet = new Map<number, LoggedSet>(exercise.loggedSets.map((set) => [set.setIndex, set]));
+      for (const { input } of waiting) {
+        bySet.set(input.setIndex, { clientId: input.clientId, dayExerciseId: input.dayExerciseId, setIndex: input.setIndex, ...input.values });
+      }
+      return { ...exercise, loggedSets: [...bySet.values()].sort((a, b) => a.setIndex - b.setIndex) };
+    }),
+  };
+}

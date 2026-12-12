@@ -257,3 +257,54 @@ test("Today keeps a copy of her week on the phone for offline use, only while sh
   const databases = await page.evaluate(async () => (await indexedDB.databases()).map((database) => database.name));
   expect(databases).not.toContain("movimiento-sano");
 });
+
+// odd/tasks/e20-offline-today.md S3, S4, S6: Today from the phone's copy of her week. The page is
+// opened directly here; serving it for /app without a connection is the service worker's job (T3).
+// Sending to the server is blocked so what she logs stays on the phone, as without a connection.
+test("Today from the phone shows her week, keeps what she logged on the phone and switches days in place", async ({ page }) => {
+  const email = uniqueEmail("hoy-telefono");
+  await createUserWithPassword(email, PASSWORD);
+  const { slug } = enrollWithHomeRoutine(email, "home", "basic");
+  addMachinesRoutine(slug);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+
+  await page.route("**/*", (route) => (route.request().headers()["next-action"] ? route.abort() : route.continue()));
+  await page.goto("/~hoy");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(page.getByText("Bloque 1 · Semana 1 · Día 1")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Video de la sesión" }).getByText("Video disponible con conexión")).toBeVisible();
+  await expect(page.getByText("Demostración: Video disponible con conexión")).toBeVisible();
+
+  const squat = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0);
+  const first = squat.getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+
+  // Another day and back, without leaving the page.
+  const days = page.getByRole("navigation", { name: "Días de la semana" });
+  await days.getByRole("link", { name: /^Día 2/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await expect(page).toHaveURL("/app?dia=2&modo=casa");
+  await days.getByRole("link", { name: /^Día 1/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+
+  // Opened again, the set waiting on the phone is still there.
+  await page.goto("/~hoy?dia=1&modo=casa");
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+  await expect(first.getByLabel("Peso (kg)")).toHaveValue("40");
+
+  // She never opened the machines version online: the phone has no copy of it to switch to.
+  await expect(page.getByRole("navigation", { name: "Versión del entrenamiento" })).toHaveCount(0);
+
+  expect(runSqlForEmail(`select count(*) from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("0");
+});
+
+test("Today from the phone without a copy of her week says there is no connection", async ({ page }) => {
+  await page.goto("/~hoy");
+  await expect(page.getByRole("heading", { level: 1, name: "Sin conexión" })).toBeVisible();
+});
