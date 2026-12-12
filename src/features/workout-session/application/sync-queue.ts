@@ -51,7 +51,7 @@ function sendingOrder(entries: readonly StoredEntry[]): StoredEntry[] {
 
 // Sends her queued entries in order and stops at the first one that cannot go now, so a finish
 // never overtakes its sets. Callers run one flush at a time (see the UI's lock).
-export async function flushQueue(store: QueueStore, userId: string, send: (entry: QueueEntry) => Promise<SendOutcome>): Promise<FlushResult> {
+export async function flushQueue(store: QueueStore, userId: string, send: (entry: StoredEntry) => Promise<SendOutcome>): Promise<FlushResult> {
   await store.removeOthers(userId);
   const result: FlushResult = { sent: [], rejected: [], pending: 0 };
   for (const entry of sendingOrder(await store.list(userId))) {
@@ -72,3 +72,18 @@ export async function flushQueue(store: QueueStore, userId: string, send: (entry
   result.pending = (await store.list(userId)).length;
   return result;
 }
+
+// Wraps a flush's `send` to keep the entries the server accepted, exactly as they were sent
+// (odd/tasks/e20-offline-today.md S2): the phone's copy of her week gets them.
+export function recordAccepted(send: (entry: StoredEntry) => Promise<SendOutcome>): { send: (entry: StoredEntry) => Promise<SendOutcome>; accepted: StoredEntry[] } {
+  const accepted: StoredEntry[] = [];
+  return {
+    accepted,
+    async send(entry) {
+      const outcome = await send(entry);
+      if (outcome.status === "done") accepted.push(entry);
+      return outcome;
+    },
+  };
+}
+

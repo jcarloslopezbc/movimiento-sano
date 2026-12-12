@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createMemoryQueueStore } from "../infrastructure/memory-queue-store";
-import { enqueue, flushQueue, type QueueEntry, type SendOutcome } from "./sync-queue";
+import { enqueue, flushQueue, type QueueEntry, recordAccepted, type SendOutcome, type StoredEntry } from "./sync-queue";
 
 const ME = "user-me";
 const OTHER = "user-other";
@@ -131,3 +131,19 @@ describe("flushQueue", () => {
     expect(await store.list(OTHER)).toEqual([]);
   });
 });
+
+// odd/tasks/e20-offline-today.md S2 (review R4-001 of T5): the entries the server accepted, exactly as
+// the flush sent them, including one stored after the flush started.
+describe("recordAccepted", () => {
+  it("keeps the entries the server accepted, not the refused or postponed ones", async () => {
+    const store = createMemoryQueueStore();
+    const entry = (id: string, seq: number): StoredEntry => ({ kind: "finish", id, userId: "u-1", seq, input: { dayId: "d", sessionClientId: id } });
+    await store.put(entry("ok", 1));
+    await store.put(entry("refused", 2));
+    const { send, accepted } = recordAccepted(async (sent) => (sent.id === "ok" ? { status: "done" } : { status: "rejected", message: "no" }));
+    await flushQueue(store, "u-1", send);
+    expect(accepted.map((sent) => sent.id)).toEqual(["ok"]);
+    expect(accepted[0]!.seq).toBe(1);
+  });
+});
+

@@ -45,5 +45,5 @@ export function overlayQueue(day: SnapshotDay, entries: readonly StoredEntry[]):
 // that ended without signing out is not shown to whoever has the phone. Served by the worker at `/app`
 // it stays: there the server could not be reached, and going back would loop.
 export function onlineDestination(location: { pathname: string; search: string }, online: boolean): string | null {
-  return online && location.pathname === "/~hoy" ? `/app${location.search}` : null;
+  return online && (location.pathname === "/~hoy" || location.pathname === "/~hoy/") ? `/app${location.search}` : null;
 }

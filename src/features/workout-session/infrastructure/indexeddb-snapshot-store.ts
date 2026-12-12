@@ -7,8 +7,9 @@ import { done, offlineConnection, request, SNAPSHOT_STORE as STORE } from "./off
 export type SnapshotRecord = { userId: string; savedAt: number };
 
 export type SnapshotStore<T extends SnapshotRecord> = {
-  // Writes her record from the one stored (null without one) and drops every other user's, in one transaction.
-  update(userId: string, next: (previous: T | null) => T): Promise<void>;
+  // Writes her record from the one stored (null without one; `next` returning null writes nothing) and
+  // drops every other user's, in one transaction.
+  update(userId: string, next: (previous: T | null) => T | null): Promise<void>;
   // Her record; with no user (offline, not known), the newest one.
   read(userId: string | null): Promise<T | null>;
 };
@@ -29,7 +30,8 @@ export function createIndexedDbSnapshotStore<T extends SnapshotRecord>(factory: 
       const store = tx.objectStore(STORE);
       const records = (await request(store.getAll())) as T[];
       for (const record of records) if (record.userId !== userId) store.delete(record.userId);
-      store.put(next(records.find((record) => record.userId === userId) ?? null));
+      const record = next(records.find((candidate) => candidate.userId === userId) ?? null);
+      if (record) store.put(record);
       await done(tx);
     },
     async read(userId) {

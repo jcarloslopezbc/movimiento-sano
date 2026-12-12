@@ -113,6 +113,18 @@ describe("createSnapshotWriter", () => {
       expect(fetchWeek).toHaveBeenCalledTimes(1);
     });
 
+    it("reads the week of a version right away when she switches version before the sends settle", async () => {
+      vi.useFakeTimers();
+      const { writer, fetchWeek, pending } = setup();
+      writer.settle({ userId: "u-1", modo: "casa" });
+      writer.settle({ userId: "u-1", modo: "maquinas" });
+      expect(fetchWeek).toHaveBeenCalledWith("casa");
+      pending[0]!(week("u-1"));
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(fetchWeek).toHaveBeenLastCalledWith("maquinas");
+      expect(fetchWeek).toHaveBeenCalledTimes(2);
+    });
+
     it("drops a read waiting to settle when she signs out", async () => {
       vi.useFakeTimers();
       const { writer, fetchWeek } = setup();
@@ -121,6 +133,84 @@ describe("createSnapshotWriter", () => {
       await vi.advanceTimersByTimeAsync(10_000);
       writer.flushSettling();
       expect(fetchWeek).not.toHaveBeenCalled();
+    });
+  });
+
+  // Review R3-001: what the server accepted is in the copy at once, even if she closes the app before a refresh.
+  describe("recordSent", () => {
+    const sent = [{ kind: "finish", id: "finish:s-1", userId: "u-1", seq: 1, input: { dayId: "d-1", sessionClientId: "s-1" } }] as const;
+
+    it("writes what was sent into her copy, without reading the week", async () => {
+      const { writer, fetchWeek, update } = setup();
+      await writer.recordSent("u-1", [...sent]);
+      expect(fetchWeek).not.toHaveBeenCalled();
+      expect(update).toHaveBeenCalledTimes(1);
+      const [userId, next] = update.mock.calls[0]!;
+      expect(userId).toBe("u-1");
+      // Without a copy there is nothing to update.
+      expect(next(null)).toBeNull();
+    });
+
+    it("writes nothing once she started signing out", async () => {
+      const { writer, update } = setup();
+      writer.stop("u-1");
+      await writer.recordSent("u-1", [...sent]);
+      expect(update).not.toHaveBeenCalled();
+    });
+  });
+
+  // Review R4-002/R3-001 of T5: a week read that started before the server accepted a set must not
+  // drop that set from the copy when it lands later.
+  describe("recordSent with a refresh in flight", () => {
+    const setEntry = {
+      kind: "set",
+      id: "c-1",
+      userId: "u-1",
+      seq: 1,
+      input: { dayId: "d-1", sessionClientId: "s-1", dayExerciseId: "x-1", setIndex: 1, clientId: "c-1", values: { weightKg: 40, reps: 10, durationS: null, rpe: null } },
+    } as const;
+    const serverWeek = {
+      environment: "home",
+      blockPosition: 1,
+      weekInBlock: 1,
+      days: [
+        {
+          userId: "u-1",
+          day: { id: "d-1", dayIndex: 1, title: "Pierna", video: null },
+          days: [{ dayIndex: 1, title: "Pierna" }],
+          completedDays: [],
+          nextDayIndex: 1,
+          sessionClientId: "fresh",
+          exercises: [{ id: "x-1", loggedSets: [] }],
+        },
+      ],
+    } as unknown as SnapshotWeek;
+    const loggedIn = (snapshot: TodaySnapshot | null) => snapshot?.weeks.home?.days[0]?.exercises[0]?.loggedSets.length ?? 0;
+
+    it("writes the accepted set into her copy", async () => {
+      const { writer, update } = setup();
+      await writer.recordSent("u-1", [setEntry]);
+      const existing = { userId: "u-1", savedAt: 1, environment: "home", weeks: { home: serverWeek } } as TodaySnapshot;
+      expect(loggedIn(update.mock.calls[0]![1](existing))).toBe(1);
+    });
+
+    it("keeps a set accepted while a week read was on its way", async () => {
+      const { writer, update, pending } = setup();
+      const done = writer.refresh({ userId: "u-1", modo: "casa" });
+      await writer.recordSent("u-1", [setEntry]);
+      pending[0]!(serverWeek);
+      await done;
+      const written = update.mock.calls.at(-1)![1](null);
+      expect(loggedIn(written)).toBe(1);
+    });
+
+    it("does not apply again what a later week read already holds", async () => {
+      const { writer, update, pending } = setup();
+      await writer.recordSent("u-1", [setEntry]);
+      const done = writer.refresh({ userId: "u-1", modo: "casa" });
+      pending[0]!(serverWeek);
+      await done;
+      expect(loggedIn(update.mock.calls.at(-1)![1](null))).toBe(0);
     });
   });
 });

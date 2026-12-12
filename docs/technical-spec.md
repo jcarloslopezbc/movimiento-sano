@@ -59,7 +59,7 @@ The PDFs are the reference for how the program runs today, not content to copy e
 | --- | --- |
 | Frontend + BFF | Next.js (App Router, React Server Components, Server Actions), TypeScript strict |
 | UI | Tailwind CSS + shadcn/ui; charts with Recharts |
-| PWA | Web App Manifest + service worker (Serwist); IndexedDB via Dexie for offline workout logging |
+| PWA | Web App Manifest + service worker (Serwist); IndexedDB (plain API, no wrapper) for the offline workout queue and the copy of her week behind Today offline |
 | Backend data | Supabase: Postgres, Auth (email magic link + password), Row Level Security, Storage, Edge Functions, pg_cron |
 | Video | Bunny Stream (embed with signed token); Bunny TUS upload for Phase 2 technique reviews |
 | Payments | Stripe Checkout + Billing + webhooks |
@@ -158,7 +158,8 @@ PWA shell:
 - `src/app/manifest.ts` (es-MX, standalone, cream theme) and icons in `public/icons/` generated from the logo mark (192, 512, maskable 512, apple-touch 180).
 - Service worker source `src/app/sw.ts` (Serwist). `pnpm build` runs `scripts/build-sw.ts` after `next build` and writes `public/sw.js` (generated, not committed). The Serwist route-handler integration was dropped because its prerender was intermittent.
 - `/sw.js` is served with `Cache-Control: no-cache, no-store, must-revalidate` and `Content-Security-Policy: script-src 'self'`.
-- Caching: precache of the app shell, `/~offline` fallback for documents, Serwist `defaultCache` for public assets. Private paths (`/app`, `/login`, `/auth/*`) and other origins (Supabase API) are network-only, so a shared phone never shows another student's data from cache.
+- Caching: precache of the app shell and of two static pages versioned per build, `/~offline` and `/~hoy` (Today offline, §5.4), Serwist `defaultCache` for public assets. Private paths (`/app`, `/login`, `/auth/*`, including `/app/today-snapshot`) and other origins (Supabase API) are network-only, so a shared phone never shows another student's data from cache; the URLs `SerwistProvider` posts to the worker (`cacheOnNavigation`) go through the same network-only rule.
+- Offline fallbacks for documents (`src/shared/infrastructure/offline-fallback.ts`): a failed load of Today (`/app`, any query) gets `/~hoy` at the same URL; any other page gets `/~offline`, which links back to Today. Offline, links to the other `/app` screens show a notice instead of navigating (`OfflineLinkGuard`). `SerwistProvider` reloads open pages when the connection returns (`reloadOnOnline`, its default). Navigation preload is on.
 
 Login (`src/features/auth`):
 
@@ -267,10 +268,10 @@ Resolves: enrollment → current block/week → `block_templates` → `workout_d
 
 ### 5.4 Offline logging
 
-- The service worker precaches the app shell and the next 7 days of workout payloads (JSON) on each online visit.
-- Set logs are written to IndexedDB first with a client-generated `client_id`, then flushed by a sync queue (Background Sync where available, otherwise on `online` event / app focus).
+- Set logs and the finish are written to IndexedDB first (database `movimiento-sano`, store `workout-queue`) with a client-generated `client_id`, then flushed in order, one flush at a time across tabs (Web Locks), on save, on `online`, when the screen comes back and every 15 s while something waits. No Background Sync.
 - Server upserts on `client_id` to make retries idempotent. Last-write-wins per set row.
-- Videos are online-only (Bunny signed URLs expire; do not cache).
+- Today offline (`odd/tasks/e20-offline-today.md`): while online, Today keeps a copy of her current week on the phone (store `today-snapshot`, database version 2, one record per user, others dropped on save): every day of the version she uses, plus the other version if she opened it this week, read from `GET /app/today-snapshot?modo=` (a Route Handler, so it never holds back the Server Actions that save sets). It is refreshed when Today shows her workout and once the sends settle (15 s, or when she leaves Today); each set or finish the server accepts is also written into the copy on the phone. Without a connection the worker serves the static page `/~hoy` for `/app`, which renders the day and version of the URL from the copy with the queue on top; set logging and finish work as online. Opened directly at `/~hoy` while online it goes to `/app`, which needs her session. Sign-out wipes the whole database (queue and copy). The week is the unit (not 7 rolling days), and a copy past its week is shown as it was (no staleness check yet).
+- Videos are online-only (Bunny signed URLs expire; do not cache): the copy keeps their titles and Today offline shows "Video disponible con conexión". The diary, check-in, habits and reviews are online-only.
 
 ### 5.5 Signed video embeds
 

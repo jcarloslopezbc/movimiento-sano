@@ -24,5 +24,5 @@ export function showsStudentNav(pathname: string): boolean {
 // Offline, a link to another screen of the app cannot open (odd/tasks/e20-offline-today.md S5):
 // only Today can, from the phone's copy of her week.
 export function needsConnection(url: URL, origin: string): boolean {
-  return url.origin === origin && url.pathname !== "/app" && within(url.pathname, "/app");
+  return url.origin === origin && url.pathname !== "/app" && url.pathname !== "/app/" && within(url.pathname, "/app");
 }
