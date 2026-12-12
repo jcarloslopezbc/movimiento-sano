@@ -23,29 +23,33 @@ export function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
-export function openOfflineDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+// `blocked`: set while another tab keeps an older version open and the upgrade waits for it to close.
+export function openOfflineDatabase(factory: IDBFactory, blocked?: Flag): Promise<IDBDatabase> {
   const req = factory.open(DB_NAME, DB_VERSION);
+  req.onblocked = () => blocked?.set();
   // Each store is created when missing, so a phone on version 1 keeps its queued entries.
   req.onupgradeneeded = () => {
     const db = req.result;
     if (!db.objectStoreNames.contains(QUEUE_STORE)) db.createObjectStore(QUEUE_STORE, { keyPath: "id" });
     if (!db.objectStoreNames.contains(SNAPSHOT_STORE)) db.createObjectStore(SNAPSHOT_STORE, { keyPath: "userId" });
   };
-  return request(req);
+  return request(req).finally(() => blocked?.clear());
 }
 
-// This page runs an older version of the app than the phone's database (another tab, after a
-// deploy, upgraded it): it can no longer store anything there until it reloads.
-export function createOutdatedSignal() {
-  let outdated = false;
+// A state of the phone's database the page shows, with listeners told on every change.
+export type Flag = ReturnType<typeof createFlag>;
+export function createFlag() {
+  let value = false;
   const listeners = new Set<() => void>();
+  const change = (next: boolean) => {
+    if (value === next) return;
+    value = next;
+    for (const listener of listeners) listener();
+  };
   return {
-    isOutdated: () => outdated,
-    mark() {
-      if (outdated) return;
-      outdated = true;
-      for (const listener of listeners) listener();
-    },
+    isSet: () => value,
+    set: () => change(true),
+    clear: () => change(false),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -53,15 +57,26 @@ export function createOutdatedSignal() {
   };
 }
 
+// This page runs an older version of the app than the phone's database (another tab, after a
+// deploy, upgraded it): it can no longer store anything there until it reloads.
+export function createOutdatedSignal() {
+  const flag = createFlag();
+  return { isOutdated: flag.isSet, mark: flag.set, subscribe: flag.subscribe };
+}
+
 export const appOutdated = createOutdatedSignal();
+
+// Another tab keeps an older version of the database open, so this page's upgrade waits until that
+// tab closes (odd/tasks/e20-offline-today.md L26); everything stored meanwhile goes on afterwards.
+export const appBlocked = createFlag();
 
 // A connection that reopens after the database is deleted or upgraded elsewhere (sign-out or a
 // newer version in another tab closes it), instead of failing on the closed one. An upgrade to a
 // version this code does not know, or a database already newer, marks the app outdated.
-export function offlineConnection(factory: IDBFactory, outdated = appOutdated): () => Promise<IDBDatabase> {
+export function offlineConnection(factory: IDBFactory, outdated = appOutdated, blocked: Flag = appBlocked): () => Promise<IDBDatabase> {
   let current: Promise<IDBDatabase> | null = null;
   return () =>
-    (current ??= openOfflineDatabase(factory).then(
+    (current ??= openOfflineDatabase(factory, blocked).then(
       (db) => {
         db.onversionchange = (event) => {
           db.close();

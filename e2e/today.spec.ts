@@ -604,3 +604,43 @@ test("a tab running an older version of the app says to update instead of failin
   await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
 });
 
+// odd/tasks/e20-offline-today.md L26: another tab keeps an older version of the phone's database open,
+// so this tab waits to upgrade it; she is told to close that tab, and saving goes on once she does.
+test("Today says to close a tab with the older app that blocks the database, and goes on once it closes", async ({ page, context }) => {
+  const email = uniqueEmail("hoy-bloqueo");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "home", "basic");
+
+  // Tab A: an older app that opened the database at version 1 and never lets it go.
+  await page.goto("/~offline");
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("movimiento-sano", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("workout-queue", { keyPath: "id" });
+        open.onsuccess = () => {
+          (window as unknown as { held: IDBDatabase }).held = open.result;
+          resolve();
+        };
+        open.onerror = () => reject(open.error);
+      }),
+  );
+
+  // Tab B: Today, whose upgrade to version 2 waits for tab A.
+  const today = await context.newPage();
+  await signInWithPassword(today, email, PASSWORD);
+  await expect(today.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  const notice = today.getByRole("alert").filter({ hasText: "La app sigue abierta en otra pestaña con una versión anterior. Ciérrala para seguir guardando tus series." });
+  await expect(notice).toBeVisible();
+
+  await page.close();
+  await expect(notice).toHaveCount(0);
+  const first = today.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("42");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada", { exact: true })).toBeVisible();
+  const sets = () => runSqlForEmail(`select count(*) from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim();
+  await expect.poll(sets).toBe("1");
+});
+
