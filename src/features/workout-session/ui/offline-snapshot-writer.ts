@@ -14,4 +14,5 @@ export const snapshotWriter = createSnapshotWriter({
   },
   store: () => (store ??= createIndexedDbSnapshotStore<TodaySnapshot>()),
   now: () => Date.now(),
+  settleMs: 15_000,
 });

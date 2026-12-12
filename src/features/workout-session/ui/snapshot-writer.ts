@@ -3,14 +3,30 @@ import { mergeSnapshot, type SnapshotWeek, type TodaySnapshot } from "./today-sn
 
 // Writes the phone's copy of her week (odd/tasks/e20-offline-today.md S2, S8). One refresh at a
 // time; requests made meanwhile collapse into one more run with the latest request. Sign-out stops
-// her writes before the database is wiped, so a week read just before can never recreate it.
+// her writes before the database is wiped, so a week read just before can never recreate it. After
+// sets are sent, the refresh waits until the sends settle (`settleMs` without another), so a workout
+// costs one week read, not one per set (S7, review R4-002).
 
 export type SnapshotRequest = { userId: string; modo: string };
 
-export function createSnapshotWriter(deps: { fetchWeek: (modo: string) => Promise<SnapshotWeek | null>; store: () => SnapshotStore<TodaySnapshot>; now: () => number }) {
+export function createSnapshotWriter(deps: {
+  fetchWeek: (modo: string) => Promise<SnapshotWeek | null>;
+  store: () => SnapshotStore<TodaySnapshot>;
+  now: () => number;
+  settleMs: number;
+}) {
   const stopped = new Set<string>();
   let running: Promise<void> | null = null;
   let next: SnapshotRequest | null = null;
+  let settling: { request: SnapshotRequest; timer: ReturnType<typeof setTimeout> } | null = null;
+
+  function cancelSettling(): SnapshotRequest | null {
+    if (!settling) return null;
+    clearTimeout(settling.timer);
+    const { request } = settling;
+    settling = null;
+    return request;
+  }
 
   async function write({ userId, modo }: SnapshotRequest): Promise<void> {
     if (stopped.has(userId)) return;
@@ -40,8 +56,21 @@ export function createSnapshotWriter(deps: { fetchWeek: (modo: string) => Promis
 
   return {
     refresh,
-    // Sign-out: no more writes for her, including one already waiting for its week.
-    stop: (userId: string) => void stopped.add(userId),
+    // Sets were sent: refresh once no other send came for `settleMs`.
+    settle(request: SnapshotRequest) {
+      cancelSettling();
+      settling = { request, timer: setTimeout(() => void refresh(cancelSettling() ?? request), deps.settleMs) };
+    },
+    // She leaves Today: the refresh waiting to settle runs now.
+    flushSettling() {
+      const request = cancelSettling();
+      if (request) void refresh(request);
+    },
+    // Sign-out: no more writes for her, including one already waiting for its week or to settle.
+    stop(userId: string) {
+      stopped.add(userId);
+      if (settling?.request.userId === userId) cancelSettling();
+    },
     // Today shown again for her (signed in again): her copy is kept up to date again.
     allow: (userId: string) => void stopped.delete(userId),
   };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StoredEntry } from "../application/sync-queue";
 import type { Environment, LoggedSet } from "../domain/workout";
-import { chooseOfflineDay, overlayQueue } from "./offline-today";
+import { chooseOfflineDay, onlineDestination, overlayQueue } from "./offline-today";
 import type { SnapshotDay, TodaySnapshot } from "./today-snapshot";
 
 function day(dayIndex: number, environment: Environment, overrides: Partial<SnapshotDay> = {}): SnapshotDay {
@@ -100,5 +100,19 @@ describe("overlayQueue", () => {
   it("leaves out the entries of other days and the finish", () => {
     const finish: StoredEntry = { kind: "finish", id: "finish:fresh", userId: "u-1", seq: 3, input: { dayId: "home-2", sessionClientId: "fresh" } };
     expect(overlayQueue(base, [setEntry("home-1", "x-home-1", 1, "c-other", 1), finish])).toEqual(base);
+  });
+});
+
+// odd/tasks/e20-offline-today.md S8 (L13): opened directly while online, Today from the phone goes to the
+// server's Today, which needs her session; served by the worker at /app it stays.
+describe("onlineDestination", () => {
+  it("sends a direct visit while online to Today on the server, with the same day and version", () => {
+    expect(onlineDestination({ pathname: "/~hoy", search: "?dia=2&modo=casa" }, true)).toBe("/app?dia=2&modo=casa");
+    expect(onlineDestination({ pathname: "/~hoy", search: "" }, true)).toBe("/app");
+  });
+
+  it("stays without a connection, and when the worker serves it at /app", () => {
+    expect(onlineDestination({ pathname: "/~hoy", search: "" }, false)).toBeNull();
+    expect(onlineDestination({ pathname: "/app", search: "?dia=2" }, true)).toBeNull();
   });
 });
