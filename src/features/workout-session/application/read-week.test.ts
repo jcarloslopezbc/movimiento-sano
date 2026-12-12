@@ -56,6 +56,8 @@ describe("readWeek", () => {
     const week = await readWeek(repository(), { userId: "u-1", today: "2026-12-01", environment: "gym" });
 
     expect(week?.environment).toBe("gym");
+    // Her program started on 2026-12-01: the first week ends on 2026-12-07.
+    expect(week?.endsOn).toBe("2026-12-07");
     expect(week?.days.map((day) => [day.day.id, day.environment])).toEqual([
       ["g-1", "gym"],
       ["g-2", "gym"],

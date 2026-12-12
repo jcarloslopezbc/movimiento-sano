@@ -8,13 +8,16 @@ import type { StoredEntry } from "../application/sync-queue";
 import { createIndexedDbQueueStore } from "../infrastructure/indexeddb-queue-store";
 import { createIndexedDbSnapshotStore } from "../infrastructure/indexeddb-snapshot-store";
 import { OfflineSyncProvider } from "./offline-sync";
-import { chooseOfflineDay, onlineDestination, overlayQueue } from "./offline-today";
+import { accessToday } from "../domain/today";
+import { chooseOfflineDay, onlineDestination, overlayQueue, staleCopySavedOn } from "./offline-today";
 import type { TodaySnapshot } from "./today-snapshot";
 import { WorkoutScreen } from "./workout-screen";
 
 // Today from the phone (odd/tasks/e20-offline-today.md S3, S4, S6): the copy of her week with the
 // sets waiting on the phone over it. The user is not known offline: the copy is the last signed-in
 // student's, the only one the phone keeps (S8). Choosing another day or version stays on this page.
+
+const SAVED_ON = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", timeZone: "UTC" });
 
 type Loaded = { status: "loading" } | { status: "none" } | { status: "ready"; snapshot: TodaySnapshot; entries: StoredEntry[] };
 
@@ -79,8 +82,14 @@ export function OfflineToday() {
   const chosen = chooseOfflineDay(loaded.snapshot, params);
   if (!chosen) return <OfflineMessage />;
   const day = overlayQueue(chosen, loaded.entries);
+  const savedOn = staleCopySavedOn(loaded.snapshot, accessToday());
   return (
-    <div onClickCapture={onClickCapture}>
+    <div onClickCapture={onClickCapture} className="flex flex-col gap-4">
+      {savedOn ? (
+        <p role="note" className="mt-4 rounded-xl bg-warning p-3 text-sm font-semibold text-warning-foreground">
+          Esta es tu rutina guardada el {SAVED_ON.format(new Date(`${savedOn}T00:00:00Z`))}. Conéctate para ver la de esta semana.
+        </p>
+      ) : null}
       <OfflineSyncProvider userId={loaded.snapshot.userId}>
         {/* A day or version keeps its own rows: switching remounts them, like navigating online. */}
         <WorkoutScreen key={`${day.environment}:${day.day.id}`} today={day} />

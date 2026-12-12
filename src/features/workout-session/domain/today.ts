@@ -54,6 +54,17 @@ export function nextDayIndex(dayIndexes: number[], completed: number[]): number 
   return ordered.find((index) => !completed.includes(index)) ?? ordered[ordered.length - 1]!;
 }
 
+// The last day of her program week that holds `today` (odd/tasks/e20-offline-today.md S2): weeks are
+// 7-day windows counted from the day she started. Dates are YYYY-MM-DD in Mexico City.
+export function programWeekEndsOn(startsOn: string, today: string): string {
+  const daysLeft = DAYS_PER_WEEK - 1 - (((daysBetween(startsOn, today) % DAYS_PER_WEEK) + DAYS_PER_WEEK) % DAYS_PER_WEEK);
+  return addDays(today, daysLeft);
+}
+
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 // Today's date in Mexico City, like the database's `access_today()`.
 export function accessToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

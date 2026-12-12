@@ -18,8 +18,9 @@ export type SnapshotDay = Omit<ReadyPage, "day" | "exercises" | "diary"> & {
   diary: null;
 };
 
-// Every day of one version of her week, by day index.
-export type SnapshotWeek = { environment: Environment; blockPosition: number; weekInBlock: number; days: SnapshotDay[] };
+// Every day of one version of her week, by day index. `endsOn`: the last day of her program week
+// (YYYY-MM-DD, Mexico City); missing in copies saved before it was kept.
+export type SnapshotWeek = { environment: Environment; blockPosition: number; weekInBlock: number; endsOn?: string; days: SnapshotDay[] };
 
 // One per phone user, keyed by `userId`; `environment` is the version she used last.
 export type TodaySnapshot = { userId: string; savedAt: number; environment: Environment; weeks: Partial<Record<Environment, SnapshotWeek>> };

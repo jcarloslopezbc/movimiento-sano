@@ -75,5 +75,5 @@ export async function loadWeekSnapshot(modo: string | null): Promise<SnapshotWee
   const week = await readWeek(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), environment: parseMode(modo ?? undefined) });
   const days = week?.days.map((day) => toSnapshotDay(toPage(day, userId))) ?? [];
   if (!week || days.length === 0) return null;
-  return { environment: week.environment, blockPosition: days[0]!.blockPosition, weekInBlock: days[0]!.weekInBlock, days };
+  return { environment: week.environment, blockPosition: days[0]!.blockPosition, weekInBlock: days[0]!.weekInBlock, endsOn: week.endsOn, days };
 }

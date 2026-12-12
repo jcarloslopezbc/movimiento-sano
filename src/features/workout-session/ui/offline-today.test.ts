@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StoredEntry } from "../application/sync-queue";
 import type { Environment, LoggedSet } from "../domain/workout";
-import { chooseOfflineDay, onlineDestination, overlayQueue } from "./offline-today";
+import { chooseOfflineDay, onlineDestination, overlayQueue, staleCopySavedOn } from "./offline-today";
 import type { SnapshotDay, TodaySnapshot } from "./today-snapshot";
 
 function day(dayIndex: number, environment: Environment, overrides: Partial<SnapshotDay> = {}): SnapshotDay {
@@ -127,3 +127,29 @@ describe("onlineDestination", () => {
     expect(onlineDestination({ pathname: "/app", search: "?dia=2" }, true)).toBeNull();
   });
 });
+
+// A copy past her program week is shown with the date it was saved (stale copy notice).
+describe("staleCopySavedOn", () => {
+  // 2026-12-03 12:00 in Mexico City.
+  const savedAt = Date.parse("2026-12-03T18:00:00Z");
+  const copy = (endsOn?: string): TodaySnapshot => ({
+    ...SNAPSHOT,
+    savedAt,
+    weeks: { home: { ...SNAPSHOT.weeks.home!, ...(endsOn ? { endsOn } : {}) } },
+  });
+
+  it("says nothing while the copy's week lasts", () => {
+    expect(staleCopySavedOn(copy("2026-12-07"), "2026-12-03")).toBeNull();
+    expect(staleCopySavedOn(copy("2026-12-07"), "2026-12-07")).toBeNull();
+  });
+
+  it("gives the date the copy was saved once its week is over", () => {
+    expect(staleCopySavedOn(copy("2026-12-07"), "2026-12-08")).toBe("2026-12-03");
+  });
+
+  it("counts 7 days from the save for a copy saved before it knew its week", () => {
+    expect(staleCopySavedOn(copy(), "2026-12-09")).toBeNull();
+    expect(staleCopySavedOn(copy(), "2026-12-10")).toBe("2026-12-03");
+  });
+});
+
