@@ -11,11 +11,13 @@ export const metadata: Metadata = {
 // the phone (odd/tasks/e20-offline-today.md S5): a full page load, so the service worker serves it.
 export default function Offline() {
   return (
-    <OfflineMessage>
-      {/* A plain link: a document request, which the service worker answers offline. */}
-      <a href="/app" className={buttonVariants({ size: "lg" })}>
-        Volver a Hoy
-      </a>
-    </OfflineMessage>
+    <main className="flex flex-1 flex-col">
+      <OfflineMessage>
+        {/* A plain link: a document request, which the service worker answers offline. */}
+        <a href="/app" className={buttonVariants({ size: "lg" })}>
+          Volver a Hoy
+        </a>
+      </OfflineMessage>
+    </main>
   );
 }
