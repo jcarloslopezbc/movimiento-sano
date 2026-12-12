@@ -39,3 +39,11 @@ export function overlayQueue(day: SnapshotDay, entries: readonly StoredEntry[]):
     }),
   };
 }
+
+// Where Today from the phone goes instead (odd/tasks/e20-offline-today.md S8): opened directly at
+// `/~hoy` while online, to the server's Today, which needs her session, so a copy left after a session
+// that ended without signing out is not shown to whoever has the phone. Served by the worker at `/app`
+// it stays: there the server could not be reached, and going back would loop.
+export function onlineDestination(location: { pathname: string; search: string }, online: boolean): string | null {
+  return online && location.pathname === "/~hoy" ? `/app${location.search}` : null;
+}

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SnapshotStore } from "../infrastructure/indexeddb-snapshot-store";
 import { createSnapshotWriter } from "./snapshot-writer";
@@ -12,7 +12,7 @@ function setup() {
   const pending: ((week: SnapshotWeek | null) => void)[] = [];
   const fetchWeek = vi.fn(() => new Promise<SnapshotWeek | null>((resolve) => pending.push(resolve)));
   const update = vi.fn<SnapshotStore<TodaySnapshot>["update"]>(async () => undefined);
-  const writer = createSnapshotWriter({ fetchWeek, store: () => ({ update, read: vi.fn() }), now: () => 100 });
+  const writer = createSnapshotWriter({ fetchWeek, store: () => ({ update, read: vi.fn() }), now: () => 100, settleMs: 10_000 });
   return { writer, fetchWeek, update, pending };
 }
 
@@ -85,4 +85,43 @@ describe("createSnapshotWriter", () => {
     await done;
     expect(update).toHaveBeenCalledTimes(1);
   });
+
+  // Review R4-002: the sets she sends during a workout lead to one week read once she pauses, not one per set.
+  describe("after sets are sent", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("reads the week once when the sends settle", async () => {
+      vi.useFakeTimers();
+      const { writer, fetchWeek } = setup();
+      writer.settle({ userId: "u-1", modo: "casa" });
+      await vi.advanceTimersByTimeAsync(5_000);
+      writer.settle({ userId: "u-1", modo: "casa" });
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(fetchWeek).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchWeek).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads it right away when she leaves Today before they settle, and only once", async () => {
+      vi.useFakeTimers();
+      const { writer, fetchWeek } = setup();
+      writer.settle({ userId: "u-1", modo: "casa" });
+      writer.flushSettling();
+      expect(fetchWeek).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      writer.flushSettling();
+      expect(fetchWeek).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops a read waiting to settle when she signs out", async () => {
+      vi.useFakeTimers();
+      const { writer, fetchWeek } = setup();
+      writer.settle({ userId: "u-1", modo: "casa" });
+      writer.stop("u-1");
+      await vi.advanceTimersByTimeAsync(10_000);
+      writer.flushSettling();
+      expect(fetchWeek).not.toHaveBeenCalled();
+    });
+  });
 });
+

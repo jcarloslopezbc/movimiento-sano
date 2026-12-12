@@ -8,7 +8,7 @@ import type { StoredEntry } from "../application/sync-queue";
 import { createIndexedDbQueueStore } from "../infrastructure/indexeddb-queue-store";
 import { createIndexedDbSnapshotStore } from "../infrastructure/indexeddb-snapshot-store";
 import { OfflineSyncProvider } from "./offline-sync";
-import { chooseOfflineDay, overlayQueue } from "./offline-today";
+import { chooseOfflineDay, onlineDestination, overlayQueue } from "./offline-today";
 import type { TodaySnapshot } from "./today-snapshot";
 import { WorkoutScreen } from "./workout-screen";
 
@@ -55,6 +55,13 @@ export function OfflineToday() {
 
   // Read again for each day shown, so sets logged on another day show when she returns to it.
   useEffect(() => {
+    // Opened directly while online: the server's Today, which needs her session (S8). Nothing of the
+    // copy is read or shown on the way.
+    const destination = onlineDestination(window.location, navigator.onLine);
+    if (destination) {
+      window.location.replace(destination);
+      return;
+    }
     let current = true;
     load().then(
       (next) => current && setLoaded(next),
