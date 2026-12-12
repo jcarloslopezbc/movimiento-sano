@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 
+import { OfflineLinkGuard } from "@/features/student-shell/ui/offline-link-guard";
 import { StudentBottomNav } from "@/features/student-shell/ui/student-bottom-nav";
 
 // The student app shell: every screen under /app gets the bottom tabs (hidden in onboarding and
 // the purchase). The tabs read the pathname, so they sit in Suspense for routes with a dynamic
-// param (the transfer reference) and the rest of each page still prerenders.
+// param (the transfer reference) and the rest of each page still prerenders. Offline, links to the
+// other screens show a notice instead (odd/tasks/e20-offline-today.md S5).
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
@@ -12,6 +14,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       <Suspense>
         <StudentBottomNav />
       </Suspense>
+      <OfflineLinkGuard />
     </>
   );
 }

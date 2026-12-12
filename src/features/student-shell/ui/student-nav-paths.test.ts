@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { currentTab, showsStudentNav, STUDENT_NAV } from "./student-nav-paths";
+import { currentTab, needsConnection, showsStudentNav, STUDENT_NAV } from "./student-nav-paths";
 
 describe("student bottom nav", () => {
   it("has the four Stitch tabs in order", () => {
@@ -32,5 +32,21 @@ describe("student bottom nav", () => {
     expect(showsStudentNav("/app/compra")).toBe(false);
     expect(showsStudentNav("/app/compra/transferencia/ABC123")).toBe(false);
     expect(showsStudentNav("/app/compras")).toBe(true);
+  });
+});
+
+// odd/tasks/e20-offline-today.md S5: offline, only Today opens (from the phone).
+describe("needsConnection", () => {
+  const origin = "https://app.example";
+
+  it("holds back the other screens of the app", () => {
+    for (const path of ["/app/progreso", "/app/biblioteca", "/app/cuenta", "/app/programas", "/app/check-in", "/app/bienvenida", "/app/revisiones"]) {
+      expect(needsConnection(new URL(path, origin), origin)).toBe(true);
+    }
+  });
+
+  it("lets Today and pages outside the app through", () => {
+    for (const path of ["/app", "/app?dia=2&modo=casa", "/~offline", "/"]) expect(needsConnection(new URL(path, origin), origin)).toBe(false);
+    expect(needsConnection(new URL("https://other.example/app/progreso"), origin)).toBe(false);
   });
 });

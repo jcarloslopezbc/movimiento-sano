@@ -5,6 +5,8 @@ import { defaultCache } from "@serwist/turbopack/worker";
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from "serwist";
 import { NetworkOnly, Serwist } from "serwist";
 
+import { offlineFallbackFor } from "../shared/infrastructure/offline-fallback";
+
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
     // Replaced with the precache manifest at build time.
@@ -34,12 +36,20 @@ const serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [...neverCache, ...defaultCache],
+  // A page that cannot load offline: Today opens from the phone's copy of her week, any other
+  // page shows the offline page (odd/tasks/e20-offline-today.md S3, S5).
   fallbacks: {
     entries: [
       {
+        url: "/~hoy",
+        matcher({ request }) {
+          return offlineFallbackFor(request) === "/~hoy";
+        },
+      },
+      {
         url: "/~offline",
         matcher({ request }) {
-          return request.destination === "document";
+          return offlineFallbackFor(request) === "/~offline";
         },
       },
     ],

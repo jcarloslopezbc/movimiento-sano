@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 import { createSerwistRoute } from "@serwist/turbopack";
 
-// Versions the precached offline page per build: its HTML references the build's CSS and
+// Versions the precached offline pages per build: their HTML references the build's CSS and
 // JS chunks, so an old copy would break after a deploy even if the page source is unchanged.
 const offlineRevision = createHash("sha256")
   .update(readFileSync(".next/BUILD_ID"))
@@ -19,7 +19,11 @@ const offlineRevision = createHash("sha256")
 const { GET } = createSerwistRoute({
   swSrc: "src/app/sw.ts",
   useNativeEsbuild: true,
-  additionalPrecacheEntries: [{ url: "/~offline", revision: offlineRevision }],
+  // `/~hoy` is Today offline (odd/tasks/e20-offline-today.md S3).
+  additionalPrecacheEntries: [
+    { url: "/~offline", revision: offlineRevision },
+    { url: "/~hoy", revision: offlineRevision },
+  ],
   // Do not precache the worker itself or its source map.
   globIgnores: ["public/sw.js", "public/sw.js.map"],
 });

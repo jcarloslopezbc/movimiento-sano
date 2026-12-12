@@ -14,9 +14,11 @@ const ICONS: Record<StudentTab, LucideIcon> = {
 };
 
 // Fixed bottom tabs (Stitch "Navegación principal"). The spacer keeps page content and sticky
-// bottom bars clear of it; its height is --student-nav-height (globals.css).
-export function StudentBottomNav() {
-  const pathname = usePathname();
+// bottom bars clear of it; its height is --student-nav-height (globals.css). `pathname`: the screen
+// it stands for when that is not the route (Today offline, odd/tasks/e20-offline-today.md S5).
+export function StudentBottomNav({ pathname: shownPath }: { pathname?: string } = {}) {
+  const routePath = usePathname();
+  const pathname = shownPath ?? routePath;
   if (!showsStudentNav(pathname)) return null;
   const active = currentTab(pathname);
   return (
