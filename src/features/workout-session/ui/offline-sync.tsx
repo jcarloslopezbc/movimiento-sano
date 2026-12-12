@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { enqueue, type FinishEntryInput, type FlushResult, flushQueue, type QueueEntry, type QueueStore, type SendOutcome, type SetEntryInput } from "../application/sync-queue";
 import { createIndexedDbQueueStore, deleteOfflineDatabase } from "../infrastructure/indexeddb-queue-store";
 import { createMemoryQueueStore } from "../infrastructure/memory-queue-store";
+import { snapshotWriter } from "./offline-snapshot-writer";
 import { SESSION_ENDED } from "./session-messages";
 import { finishSessionAction, saveSetAction } from "./workout-actions";
 
@@ -175,9 +176,12 @@ export function useOfflineSync(): OfflineSync {
   return sync;
 }
 
-// Sign-out on a shared phone: one last flush sends what can go (up to 3 s), then the queue is wiped.
+// Sign-out on a shared phone: one last flush sends what can go (up to 3 s), then the queue and the
+// copy of her week are wiped.
 // Away from the Today screen (no provider mounted) her own queue is flushed directly.
 export async function wipeOfflineData(userId: string): Promise<void> {
+  // No copy of her week may be written from here on, even one already on its way (odd/tasks/e20-offline-today.md S8).
+  snapshotWriter.stop(userId);
   const flush = activeFlush ?? (() => withLock(async () => flushQueue(await openStore(), userId, send(userId))));
   await Promise.race([flush().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 3000))]);
   if (typeof indexedDB !== "undefined") await deleteOfflineDatabase();
