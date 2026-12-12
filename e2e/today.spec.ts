@@ -261,7 +261,15 @@ test("Today keeps a copy of her week on the phone for offline use, only while sh
 // Network emulation for the service worker's target (Target.sendMessageToTarget: Playwright's CDP
 // sessions attach to pages only). Its navigation preload is turned off so it fetches by itself. The
 // emulation can also fire offline/online on the open page, whose SerwistProvider then reloads it
-// (`reloadOnOnline`) over the next navigation: that page ignores them, it is about to be left.
+// (`reloadOnOnline`) over the next navigation; so while the worker is offline the tab's pages ignore
+// those events (`holdOnlineEvents`, set before the app's own listeners), until `releaseOnlineEvents`.
+const holdOnlineEvents = (page: import("@playwright/test").Page) =>
+  page.addInitScript(() => {
+    for (const type of ["online", "offline"]) {
+      window.addEventListener(type, (event) => sessionStorage.getItem("e2e-hold-online") && event.stopImmediatePropagation(), true);
+    }
+  });
+const releaseOnlineEvents = (page: import("@playwright/test").Page) => page.evaluate(() => sessionStorage.removeItem("e2e-hold-online"));
 // Server Actions are POSTs, which the worker does not handle (its routes are GETs): without a
 // connection they fail in the page, so they are blocked there too.
 const blockServerActions = (page: import("@playwright/test").Page) => page.route("**/*", (route) => (route.request().headers()["next-action"] ? route.abort("internetdisconnected") : route.fallback()));
@@ -269,7 +277,7 @@ const blockServerActions = (page: import("@playwright/test").Page) => page.route
 // Returns how to give the worker its network back.
 async function takeServiceWorkerOffline(page: import("@playwright/test").Page): Promise<() => Promise<void>> {
   await page.evaluate(async () => {
-    for (const type of ["online", "offline"]) window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+    sessionStorage.setItem("e2e-hold-online", "1");
     await (await navigator.serviceWorker.ready).navigationPreload.disable();
   });
   // The worker of this page's browser context: earlier tests' contexts may still have theirs.
@@ -301,6 +309,7 @@ async function takeServiceWorkerOffline(page: import("@playwright/test").Page): 
 // odd/tasks/e20-offline-today.md S3, S4, S6: Today from the phone's copy of her week, served by the
 // worker for /app without a connection; what she logs stays on the phone.
 test("Today from the phone shows her week, keeps what she logged on the phone and switches days in place", async ({ page }) => {
+  await holdOnlineEvents(page);
   const email = uniqueEmail("hoy-telefono");
   await createUserWithPassword(email, PASSWORD);
   const { slug } = enrollWithHomeRoutine(email, "home", "basic");
@@ -346,6 +355,7 @@ test("Today from the phone shows her week, keeps what she logged on the phone an
 });
 
 test("Today from the phone without a copy of her week says there is no connection", async ({ page }) => {
+  await holdOnlineEvents(page);
   await page.goto("/");
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
   await takeServiceWorkerOffline(page);
@@ -378,6 +388,7 @@ test("Today from the phone opened while online needs her session", async ({ page
 // odd/tasks/e20-offline-today.md S7: when the connection returns, Today from the phone becomes the
 // server's Today for the same day, what she logged on the phone is sent, and the copy is refreshed.
 test("when the connection returns Today from the phone becomes the server's Today with her set sent", async ({ page }) => {
+  await holdOnlineEvents(page);
   const email = uniqueEmail("hoy-vuelve");
   await createUserWithPassword(email, PASSWORD);
   enrollWithHomeRoutine(email, "home", "basic");
@@ -400,6 +411,7 @@ test("when the connection returns Today from the phone becomes the server's Toda
   // The connection returns: the page reloads (SerwistProvider) into the server's Today.
   await goOnline();
   await page.unrouteAll();
+  await releaseOnlineEvents(page);
   await page.evaluate(() => window.dispatchEvent(new Event("online"))).catch(() => undefined);
   await expect(page.getByTitle("Rutina día 1")).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveURL("/app?dia=1&modo=casa");
@@ -448,6 +460,7 @@ test("without a connection the links to other screens say to go back to Today", 
 // setOffline does not reach the service worker (navigations fail before it), and routing requests can
 // bypass the worker; so the worker itself is taken offline through DevTools.
 test("without a connection Today opens from the phone, and another screen leads back to Today", async ({ page }) => {
+  await holdOnlineEvents(page);
   const email = uniqueEmail("hoy-sin-red");
   await createUserWithPassword(email, PASSWORD);
   enrollWithHomeRoutine(email, "home", "basic");
