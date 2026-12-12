@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { enqueue, type FinishEntryInput, type FlushResult, flushQueue, type QueueEntry, type QueueStore, type SendOutcome, type SetEntryInput } from "../application/sync-queue";
+import { enqueue, type FinishEntryInput, type FlushResult, flushQueue, type QueueEntry, type QueueStore, recordAccepted, type SendOutcome, type SetEntryInput } from "../application/sync-queue";
 import { createIndexedDbQueueStore, deleteOfflineDatabase } from "../infrastructure/indexeddb-queue-store";
 import { createMemoryQueueStore } from "../infrastructure/memory-queue-store";
 import { snapshotWriter } from "./offline-snapshot-writer";
@@ -106,11 +106,10 @@ export function OfflineSyncProvider({ userId, children }: { userId: string; chil
   const flush = useCallback(async (): Promise<FlushResult> => {
     const run = async () => {
       const queue = await getStore();
-      const before = await queue.list(userId);
-      const result = await flushQueue(queue, userId, send(userId));
+      const sending = recordAccepted(send(userId));
+      const result = await flushQueue(queue, userId, sending.send);
       // What the server accepted goes into the phone's copy of her week (odd/tasks/e20-offline-today.md S2).
-      const sent = before.filter((entry) => result.sent.includes(entry.id));
-      if (sent.length > 0) void snapshotWriter.recordSent(userId, sent);
+      if (sending.accepted.length > 0) void snapshotWriter.recordSent(userId, sending.accepted);
       const waiting = await queue.list(userId);
       setPending(result.pending);
       setNotice(result.waiting?.message ?? null);

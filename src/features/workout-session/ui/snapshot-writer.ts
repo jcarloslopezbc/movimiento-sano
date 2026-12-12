@@ -20,6 +20,10 @@ export function createSnapshotWriter(deps: {
   let running: Promise<void> | null = null;
   let next: SnapshotRequest | null = null;
   let settling: { request: SnapshotRequest; timer: ReturnType<typeof setTimeout> } | null = null;
+  // Entries the server accepted, numbered as they come: a week read that started before them does
+  // not hold them, so they are applied again over it (review R4-002 of T5). Pruned by each read.
+  let accepted = 0;
+  let recent: { at: number; userId: string; sent: StoredEntry[] }[] = [];
 
   function cancelSettling(): SnapshotRequest | null {
     if (!settling) return null;
@@ -31,12 +35,18 @@ export function createSnapshotWriter(deps: {
 
   async function write({ userId, modo }: SnapshotRequest): Promise<void> {
     if (stopped.has(userId)) return;
+    const startedAt = accepted;
     const week = await deps.fetchWeek(modo);
     // Another student signed in on this phone meanwhile: her week is not stored under this page's user.
     if (!week || week.days.some((day) => day.userId !== userId)) return;
     // She started signing out while the week was on its way.
     if (stopped.has(userId)) return;
-    await deps.store().update(userId, (previous) => mergeSnapshot(previous, userId, week, deps.now()));
+    const since = recent.filter((record) => record.at > startedAt && record.userId === userId).flatMap((record) => record.sent);
+    await deps.store().update(userId, (previous) => {
+      const merged = mergeSnapshot(previous, userId, week, deps.now());
+      return since.length > 0 ? applySent(merged, since) : merged;
+    });
+    recent = recent.filter((record) => record.at > startedAt);
   }
 
   function refresh(request: SnapshotRequest): Promise<void> {
@@ -67,6 +77,7 @@ export function createSnapshotWriter(deps: {
     // The server accepted these entries: they go into her copy now, with no week read (review R3-001).
     async recordSent(userId: string, sent: StoredEntry[]) {
       if (stopped.has(userId) || sent.length === 0) return;
+      recent.push({ at: ++accepted, userId, sent });
       await deps
         .store()
         .update(userId, (previous) => (previous ? applySent(previous, sent) : null))
@@ -80,6 +91,7 @@ export function createSnapshotWriter(deps: {
     // Sign-out: no more writes for her, including one already waiting for its week or to settle.
     stop(userId: string) {
       stopped.add(userId);
+      recent = recent.filter((record) => record.userId !== userId);
       if (settling?.request.userId === userId) cancelSettling();
     },
     // Today shown again for her (signed in again): her copy is kept up to date again.
