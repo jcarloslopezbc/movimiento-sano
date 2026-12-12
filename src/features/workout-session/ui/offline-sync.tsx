@@ -7,7 +7,7 @@ import { enqueue, type FinishEntryInput, type FlushResult, flushQueue, type Queu
 import { createIndexedDbQueueStore, deleteOfflineDatabase } from "../infrastructure/indexeddb-queue-store";
 import { createMemoryQueueStore } from "../infrastructure/memory-queue-store";
 import { snapshotWriter } from "./offline-snapshot-writer";
-import { SESSION_ENDED } from "./session-messages";
+import { PHONE_STORAGE_FAILED, SESSION_ENDED } from "./session-messages";
 import { finishSessionAction, saveSetAction } from "./workout-actions";
 
 // Offline logging on the Today screen (odd/tasks/e5-workout-session.md S5): every set and the
@@ -154,8 +154,15 @@ export function OfflineSyncProvider({ userId, children }: { userId: string; chil
 
   const submit = useCallback(
     async (entry: QueueEntry): Promise<SaveOutcome> => {
-      // Stored on the phone first: if anything below fails, the entry is still there.
-      await enqueue(await getStore(), entry, Date.now());
+      // Stored on the phone first: if anything below fails, the entry is still there. If the phone
+      // refuses it (an older version of the app, odd/tasks/e20-offline-today.md L25), she is told.
+      try {
+        await enqueue(await getStore(), entry, Date.now());
+      } catch {
+        const status = { state: "error", message: PHONE_STORAGE_FAILED } as const;
+        setStatuses((current) => ({ ...current, [entry.id]: status }));
+        return status;
+      }
       setStatuses((current) => ({ ...current, [entry.id]: { state: "queued" } }));
       const result = await flush();
       const rejected = result.rejected.find((item) => item.id === entry.id);

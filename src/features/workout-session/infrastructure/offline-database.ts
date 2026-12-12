@@ -34,21 +34,45 @@ export function openOfflineDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   return request(req);
 }
 
+// This page runs an older version of the app than the phone's database (another tab, after a
+// deploy, upgraded it): it can no longer store anything there until it reloads.
+export function createOutdatedSignal() {
+  let outdated = false;
+  const listeners = new Set<() => void>();
+  return {
+    isOutdated: () => outdated,
+    mark() {
+      if (outdated) return;
+      outdated = true;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+export const appOutdated = createOutdatedSignal();
+
 // A connection that reopens after the database is deleted or upgraded elsewhere (sign-out or a
-// newer version in another tab closes it), instead of failing on the closed one.
-export function offlineConnection(factory: IDBFactory): () => Promise<IDBDatabase> {
+// newer version in another tab closes it), instead of failing on the closed one. An upgrade to a
+// version this code does not know, or a database already newer, marks the app outdated.
+export function offlineConnection(factory: IDBFactory, outdated = appOutdated): () => Promise<IDBDatabase> {
   let current: Promise<IDBDatabase> | null = null;
   return () =>
     (current ??= openOfflineDatabase(factory).then(
       (db) => {
-        db.onversionchange = () => {
+        db.onversionchange = (event) => {
           db.close();
           current = null;
+          if (event.newVersion !== null && event.newVersion > DB_VERSION) outdated.mark();
         };
         return db;
       },
       (error: unknown) => {
         current = null;
+        if (error instanceof DOMException && error.name === "VersionError") outdated.mark();
         throw error;
       },
     ));

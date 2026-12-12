@@ -570,3 +570,37 @@ test("when the connection returns Today keeps the sets she typed and has not sav
   await expect.poll(weights).toBe("37.00");
 });
 
+// odd/tasks/e20-offline-today.md L25: after a deploy another tab upgrades the phone's database; this
+// tab, running the older app, says so and does not pretend a set was saved.
+test("a tab running an older version of the app says to update instead of failing to save in silence", async ({ page }) => {
+  const email = uniqueEmail("hoy-version");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "home", "basic");
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+
+  // A newer version of the app opens the database at a higher version.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("movimiento-sano", 99);
+        open.onsuccess = () => {
+          open.result.close();
+          resolve();
+        };
+        open.onerror = () => reject(open.error);
+        open.onblocked = () => reject(new Error("blocked"));
+      }),
+  );
+  await expect(page.getByRole("alert").filter({ hasText: "Hay una versión nueva de la app. Actualiza para seguir guardando tus series." })).toBeVisible();
+
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByRole("alert")).toHaveText("No pudimos guardar en el teléfono. Actualiza la página e inténtalo de nuevo.");
+  await expect(first.getByText("Guardada", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
+});
+
