@@ -46,7 +46,7 @@ describe("needsConnection", () => {
   });
 
   it("lets Today and pages outside the app through", () => {
-    for (const path of ["/app", "/app?dia=2&modo=casa", "/~offline", "/"]) expect(needsConnection(new URL(path, origin), origin)).toBe(false);
+    for (const path of ["/app", "/app/", "/app?dia=2&modo=casa", "/~offline", "/", "/applesauce"]) expect(needsConnection(new URL(path, origin), origin)).toBe(false);
     expect(needsConnection(new URL("https://other.example/app/progreso"), origin)).toBe(false);
   });
 });
