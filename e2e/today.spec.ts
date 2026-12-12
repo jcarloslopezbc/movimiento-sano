@@ -326,6 +326,8 @@ test("Today from the phone shows her week, keeps what she logged on the phone an
   await expect(page.getByText("Bloque 1 · Semana 1 · Día 1")).toBeVisible();
   await expect(page.getByRole("region", { name: "Video de la sesión" }).getByText("Video disponible con conexión")).toBeVisible();
   await expect(page.getByText("Demostración: Video disponible con conexión")).toBeVisible();
+  // This week's copy: no notice about its date.
+  await expect(page.getByRole("note")).toHaveCount(0);
 
   const squat = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0);
   const first = squat.getByRole("group", { name: "Serie 1" });
@@ -484,3 +486,45 @@ test("without a connection Today opens from the phone, and another screen leads 
   await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Video de la sesión" }).getByText("Video disponible con conexión")).toBeVisible();
 });
+
+// A copy past her program week is still shown without a connection, with the date it was saved, so
+// she knows it may not be this week's routine.
+test("Today from the phone says when its copy is from an earlier week", async ({ page }) => {
+  await holdOnlineEvents(page);
+  const email = uniqueEmail("hoy-vieja");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "home", "basic");
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+
+  // The copy is aged: saved on 2026-11-20 (noon in Mexico City), for a week that ended on 2026-11-26.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("movimiento-sano");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("today-snapshot", "readwrite");
+          const store = tx.objectStore("today-snapshot");
+          const all = store.getAll();
+          all.onsuccess = () => {
+            for (const record of all.result as { savedAt: number; weeks: Record<string, { endsOn?: string }> }[]) {
+              record.savedAt = Date.parse("2026-11-20T18:00:00Z");
+              for (const week of Object.values(record.weeks)) week.endsOn = "2026-11-26";
+              store.put(record);
+            }
+          };
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+
+  await takeServiceWorkerOffline(page);
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(page.getByRole("note")).toHaveText("Esta es tu rutina guardada el 20 de noviembre. Conéctate para ver la de esta semana.");
+});
+

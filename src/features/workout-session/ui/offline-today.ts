@@ -1,5 +1,6 @@
 import type { StoredEntry } from "../application/sync-queue";
 import type { LoggedSet } from "../domain/workout";
+import { accessToday, addDays } from "../domain/today";
 import { parseDayIndex, parseMode } from "./modes";
 import type { SnapshotDay, TodaySnapshot } from "./today-snapshot";
 
@@ -46,4 +47,13 @@ export function overlayQueue(day: SnapshotDay, entries: readonly StoredEntry[]):
 // it stays: there the server could not be reached, and going back would loop.
 export function onlineDestination(location: { pathname: string; search: string }, online: boolean): string | null {
   return online && (location.pathname === "/~hoy" || location.pathname === "/~hoy/") ? `/app${location.search}` : null;
+}
+
+// The date her copy was saved (YYYY-MM-DD, Mexico City) once her program week it holds is over, so
+// Today offline says it may not be this week's routine; null while it lasts. A copy saved before it
+// knew its week counts 7 days from the save.
+export function staleCopySavedOn(snapshot: TodaySnapshot, today: string): string | null {
+  const savedOn = accessToday(new Date(snapshot.savedAt));
+  const endsOn = Object.values(snapshot.weeks).find((week) => week?.endsOn)?.endsOn ?? addDays(savedOn, 6);
+  return today > endsOn ? savedOn : null;
 }

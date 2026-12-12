@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accessToday, currentPosition, nextDayIndex, routineWeek } from "./today";
+import { accessToday, currentPosition, nextDayIndex, programWeekEndsOn, routineWeek } from "./today";
 
 const WHOLE = { startsOn: "2026-12-01", unlockOffset: 0, blockFrom: null, blockTo: null, blockCount: 12 };
 
@@ -70,3 +70,15 @@ describe("accessToday", () => {
     expect(accessToday(new Date("2026-12-05T06:30:00Z"))).toBe("2026-12-05");
   });
 });
+
+// odd/tasks/e20-offline-today.md S2 (stale copy notice): her program weeks are 7-day windows from the
+// day she started, in Mexico City dates.
+describe("programWeekEndsOn", () => {
+  it("gives the last day of the program week that holds today", () => {
+    expect(programWeekEndsOn("2026-12-01", "2026-12-01")).toBe("2026-12-07");
+    expect(programWeekEndsOn("2026-12-01", "2026-12-07")).toBe("2026-12-07");
+    expect(programWeekEndsOn("2026-12-01", "2026-12-08")).toBe("2026-12-14");
+    expect(programWeekEndsOn("2026-11-28", "2026-12-31")).toBe("2027-01-01");
+  });
+});
+
