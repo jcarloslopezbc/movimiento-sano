@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { OfflineMessage } from "@/shared/ui/offline-message";
+import { ReloadWhenOnline } from "@/shared/ui/reload-when-online";
 
 import type { StoredEntry } from "../application/sync-queue";
 import { createIndexedDbQueueStore } from "../infrastructure/indexeddb-queue-store";
@@ -11,6 +12,7 @@ import { OfflineSyncProvider } from "./offline-sync";
 import { accessToday } from "../domain/today";
 import { chooseOfflineDay, onlineDestination, overlayQueue, staleCopySavedOn } from "./offline-today";
 import type { TodaySnapshot } from "./today-snapshot";
+import { useUnsavedSetCount } from "./unsaved-sets";
 import { WorkoutScreen } from "./workout-screen";
 
 // Today from the phone (odd/tasks/e20-offline-today.md S3, S4, S6): the copy of her week with the
@@ -55,6 +57,7 @@ function onClickCapture(event: React.MouseEvent) {
 export function OfflineToday() {
   const search = useSyncExternalStore(subscribeUrl, () => window.location.search, () => "");
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
+  const unsaved = useUnsavedSetCount();
 
   // Read again for each day shown, so sets logged on another day show when she returns to it.
   useEffect(() => {
@@ -77,14 +80,17 @@ export function OfflineToday() {
 
   const query = new URLSearchParams(search);
   const params = { dia: query.get("dia"), modo: query.get("modo") };
+  // Back online: the server's Today for the same day, once the sets she typed are saved (S7).
+  const reload = <ReloadWhenOnline pending={unsaved} waitingNotice="Volvió la conexión. Guarda tus series y la página se actualizará." />;
   if (loaded.status === "loading") return <p className="pt-8 text-center text-muted-foreground">Cargando tu rutina…</p>;
-  if (loaded.status === "none") return <OfflineMessage />;
+  if (loaded.status === "none") return <OfflineMessage>{reload}</OfflineMessage>;
   const chosen = chooseOfflineDay(loaded.snapshot, params);
-  if (!chosen) return <OfflineMessage />;
+  if (!chosen) return <OfflineMessage>{reload}</OfflineMessage>;
   const day = overlayQueue(chosen, loaded.entries);
   const savedOn = staleCopySavedOn(loaded.snapshot, accessToday());
   return (
     <div onClickCapture={onClickCapture} className="flex flex-col gap-4">
+      {reload}
       {savedOn ? (
         <p role="note" className="mt-4 rounded-xl bg-warning p-3 text-sm font-semibold text-warning-foreground">
           Esta es tu rutina guardada el {SAVED_ON.format(new Date(`${savedOn}T00:00:00Z`))}. Conéctate para ver la de esta semana.

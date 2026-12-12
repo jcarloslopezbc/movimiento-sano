@@ -15,6 +15,7 @@ import { useOfflineSync } from "./offline-sync";
 import { useStartRest } from "./rest-timer";
 import { setKey } from "./session-layout";
 import { useMarkSet } from "./session-progress";
+import { unsavedSets } from "./unsaved-sets";
 
 // Set logging on the Today screen (odd/tasks/e5-workout-session.md S3): one row per planned set,
 // prefilled with the sets she already saved or, failing that, her latest values of the exercise.
@@ -120,6 +121,13 @@ function SetRow({ row, dayId, sessionClientId, dayExerciseId, logged, prefill, r
   const message = invalid ? "Revisa los números de la serie." : status?.state === "error" ? status.message : null;
 
   useEffect(() => markSet(key, saved), [markSet, key, saved]);
+
+  // Typed and not saved yet: Today offline waits for it before reloading on reconnect.
+  const unsaved = touched && edited;
+  useEffect(() => {
+    unsavedSets.mark(key, unsaved);
+    return () => unsavedSets.mark(key, false);
+  }, [key, unsaved]);
 
   function edit(update: (value: string) => void) {
     return (event: React.ChangeEvent<HTMLInputElement>) => {

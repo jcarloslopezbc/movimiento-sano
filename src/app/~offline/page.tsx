@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { OfflineMessage } from "@/shared/ui/offline-message";
+import { ReloadWhenOnline } from "@/shared/ui/reload-when-online";
 
 export const metadata: Metadata = {
   title: "Sin conexión",
@@ -18,6 +19,8 @@ export default function Offline() {
           Volver a Hoy
         </a>
       </OfflineMessage>
+      {/* Back online: the page she asked for. */}
+      <ReloadWhenOnline />
     </main>
   );
 }

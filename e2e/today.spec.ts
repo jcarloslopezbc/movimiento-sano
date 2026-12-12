@@ -528,3 +528,45 @@ test("Today from the phone says when its copy is from an earlier week", async ({
   await expect(page.getByRole("note")).toHaveText("Esta es tu rutina guardada el 20 de noviembre. Conéctate para ver la de esta semana.");
 });
 
+// Sets she typed but did not save are not lost when the connection returns: Today from the phone waits
+// for her to save them, then becomes the server's Today; Today online no longer reloads at all.
+test("when the connection returns Today keeps the sets she typed and has not saved", async ({ page }) => {
+  await holdOnlineEvents(page);
+  const email = uniqueEmail("hoy-escrito");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "home", "basic");
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+
+  // Today online: an `online` event leaves what she typed in place.
+  await first.getByLabel("Peso (kg)").fill("31");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(first.getByLabel("Peso (kg)")).toHaveValue("31");
+  await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+
+  // Today from the phone: she types, the connection returns before she saves.
+  const goOnline = await takeServiceWorkerOffline(page);
+  await blockServerActions(page);
+  await page.goto("/app?dia=1&modo=casa");
+  await expect(page.getByRole("region", { name: "Video de la sesión" }).getByText("Video disponible con conexión")).toBeVisible();
+  await first.getByLabel("Peso (kg)").fill("37");
+  await first.getByLabel("Repeticiones").fill("11");
+  await goOnline();
+  await page.unrouteAll();
+  await releaseOnlineEvents(page);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByRole("status").filter({ hasText: "Volvió la conexión. Guarda tus series y la página se actualizará." })).toBeVisible();
+  await expect(first.getByLabel("Peso (kg)")).toHaveValue("37");
+  await expect(page.getByText("Video disponible con conexión").first()).toBeVisible();
+
+  // Saved: the page becomes the server's Today with her set.
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(page.getByTitle("Rutina día 1")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL("/app?dia=1&modo=casa");
+  await expect(first.getByLabel("Peso (kg)")).toHaveValue("37");
+  const weights = () => runSqlForEmail(`select string_agg(weight_kg::text, ',') from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim();
+  await expect.poll(weights).toBe("37.00");
+});
+
