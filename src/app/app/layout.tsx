@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { OfflineLinkGuard } from "@/features/student-shell/ui/offline-link-guard";
 import { StudentBottomNav } from "@/features/student-shell/ui/student-bottom-nav";
+import { AppOutdatedNotice } from "@/features/workout-session/ui/app-outdated-notice";
 
 // The student app shell: every screen under /app gets the bottom tabs (hidden in onboarding and
 // the purchase). The tabs read the pathname, so they sit in Suspense for routes with a dynamic
@@ -15,6 +16,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
         <StudentBottomNav />
       </Suspense>
       <OfflineLinkGuard />
+      <AppOutdatedNotice />
     </>
   );
 }

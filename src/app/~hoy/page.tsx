@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { OfflineLinkGuard } from "@/features/student-shell/ui/offline-link-guard";
 import { StudentBottomNav } from "@/features/student-shell/ui/student-bottom-nav";
+import { AppOutdatedNotice } from "@/features/workout-session/ui/app-outdated-notice";
 import { OfflineToday } from "@/features/workout-session/ui/offline-today-view";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function OfflineTodayPage() {
       </main>
       <StudentBottomNav pathname="/app" />
       <OfflineLinkGuard />
+      <AppOutdatedNotice />
     </>
   );
 }
