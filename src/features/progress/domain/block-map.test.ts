@@ -40,6 +40,14 @@ describe("blockMap", () => {
     expect(map[3]).toMatchObject({ position: 4, status: "locked", opensAfterBlock: 3 });
   });
 
+  // Review R3-001: purchases with a gap (a manual grant). The button never moves into a block she did not
+  // buy, so a block after the gap opens only when her coach moves her.
+  it("a bought block after a block she did not buy opens with her coach, not after that block", () => {
+    const gap = BLOCKS.map((block) => ({ ...block, purchased: block.position <= 3 || block.position === 6 }));
+    const map = blockMap(input({ blocks: gap }));
+    expect(map[5]).toEqual({ position: 6, title: "Bloque 6", status: "locked", opensAfterBlock: null });
+  });
+
   it("a block bought before her current one but skipped by the coach counts as completed", () => {
     const map = blockMap(input({ position: { blockPosition: 3, weekInBlock: 1 } }));
     expect(map.slice(0, 3).map((entry) => entry.status)).toEqual(["completed", "completed", "current"]);

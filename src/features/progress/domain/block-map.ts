@@ -8,7 +8,8 @@ import type { Position } from "@/features/workout-session/domain/today";
 export type BlockMapEntry = { position: number; title: string } & (
   | { status: "completed"; done: number; prescribed: number }
   | { status: "current"; weekInBlock: number; done: number; prescribed: number }
-  | { status: "locked"; opensAfterBlock: number }
+  // The block whose end opens it; null after a block she did not buy (only her coach moves her there).
+  | { status: "locked"; opensAfterBlock: number | null }
   | { status: "not_purchased" }
 );
 
@@ -22,6 +23,7 @@ export type BlockMapInput = {
 };
 
 export function blockMap({ position: current, blocks, done, prescribed }: BlockMapInput): BlockMapEntry[] {
+  const bought = new Set(blocks.filter((block) => block.purchased).map((block) => block.position));
   return [...blocks]
     .sort((a, b) => a.position - b.position)
     .map(({ position, title, purchased }): BlockMapEntry => {
@@ -30,6 +32,6 @@ export function blockMap({ position: current, blocks, done, prescribed }: BlockM
       if (position === current.blockPosition) {
         return { position, title, status: "current", weekInBlock: current.weekInBlock, done: done(position), prescribed: prescribed(position) };
       }
-      return { position, title, status: "locked", opensAfterBlock: position - 1 };
+      return { position, title, status: "locked", opensAfterBlock: bought.has(position - 1) ? position - 1 : null };
     });
 }

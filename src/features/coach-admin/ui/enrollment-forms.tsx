@@ -99,8 +99,8 @@ function AdvanceList({ advances }: { advances: WeekAdvance[] }) {
   if (advances.length === 0) return null;
   return (
     <ul aria-label="Avances de semana" className="flex flex-col gap-1 text-sm text-muted-foreground">
-      {advances.map((advance) => (
-        <li key={advance.at}>
+      {advances.map((advance, index) => (
+        <li key={`${advance.at}-${index}`}>
           {AT.format(new Date(advance.at))} · {advance.kind === "coach" ? "Movida por coach" : "Avanzó"}{" "}
           {advance.from ? `de ${positionLabel(advance.from)} ` : ""}a {positionLabel(advance.to)}
           {advance.missingDays.length > 0 ? ` · le faltaron los días ${advance.missingDays.join(", ")}` : ""}

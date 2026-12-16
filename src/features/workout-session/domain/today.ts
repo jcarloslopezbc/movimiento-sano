@@ -35,13 +35,6 @@ export function missingDays(dayIndexes: number[], completed: number[]): number[]
   return [...new Set(dayIndexes)].filter((index) => !completed.includes(index)).sort((a, b) => a - b);
 }
 
-// The last day of her program week that holds `today` (odd/tasks/e20-offline-today.md S2): weeks are
-// 7-day windows counted from the day she started. Dates are YYYY-MM-DD in Mexico City.
-export function programWeekEndsOn(startsOn: string, today: string): string {
-  const daysLeft = DAYS_PER_WEEK - 1 - (((daysBetween(startsOn, today) % DAYS_PER_WEEK) + DAYS_PER_WEEK) % DAYS_PER_WEEK);
-  return addDays(today, daysLeft);
-}
-
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }

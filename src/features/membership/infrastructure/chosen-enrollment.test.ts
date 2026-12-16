@@ -157,3 +157,21 @@ describe("the coach dashboard positions", () => {
     expect((await source.activeStudents(today))[0]).toMatchObject({ enrollmentId: "e0", position: null });
   });
 });
+
+// Review R3-002 (odd/tasks/e21-week-by-completion.md S2): Today's enrollment carries her stored position,
+// and its id is the enrollment holding her block (sessions and check-ins go there), not the chosen one.
+describe("Today's enrollment position", () => {
+  it("is the stored position, in the enrollment that holds her block", async () => {
+    const supabase = fakeSupabase([row("bought-later", "2026-12-05", null), row("holds-block", "2026-11-01", null)], () => [
+      { block_position: 1, week: 4, enrollment_id: "holds-block" },
+    ]);
+    const enrollment = await createSupabaseWorkoutRepository(supabase).activeEnrollment("u1", today);
+    expect(enrollment).toMatchObject({ id: "holds-block", position: { blockPosition: 1, weekInBlock: 4 } });
+    expect(supabase.rpc).toHaveBeenCalledWith("program_position", { target: "u1", program: "p-bought-later" });
+  });
+
+  it("keeps the chosen enrollment and has no position when the database gives none", async () => {
+    const enrollment = await createSupabaseWorkoutRepository(fakeSupabase([row("only", "2026-12-01", null)])).activeEnrollment("u1", today);
+    expect(enrollment).toMatchObject({ id: "only", position: null });
+  });
+});
