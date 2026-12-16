@@ -3,7 +3,7 @@
 -- the coach's selector, and every content gate reads it instead of the calendar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(39);
 
 -- Fixtures (as postgres): a 3-block program; enrollments that started 40 days ago (the calendar
 -- would say block 2, week 2).
@@ -166,6 +166,27 @@ select results_eq(
   $$select block_position::integer, week::integer from public.program_positions where user_id = '00000000-0000-0000-0000-000000002104'$$,
   $$values (3, 2)$$,
   'the coach override counts in the backfill');
+-- An enrollment that ended before the release seeds nothing: a new purchase starts at block 1.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000002106', 'ended@test.local');
+insert into public.enrollments (user_id, program_id, status, starts_on, ends_on, source) values
+  ('00000000-0000-0000-0000-000000002106', '00000000-0000-0000-0000-00000000a211', 'expired', public.access_today() - 200, public.access_today() - 100, 'manual');
+select public.seed_program_positions();
+select is((select count(*)::integer from public.program_positions where user_id = '00000000-0000-0000-0000-000000002106'), 0,
+  'an enrollment that is not valid today seeds no position');
+insert into public.enrollments (user_id, program_id, status, starts_on, source) values
+  ('00000000-0000-0000-0000-000000002106', '00000000-0000-0000-0000-00000000a211', 'active', public.access_today(), 'manual');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000002106", "role": "authenticated"}';
+select results_eq(
+  $$select block_position, week from public.program_position('00000000-0000-0000-0000-000000002106', '00000000-0000-0000-0000-00000000a211')$$,
+  $$values (1, 1)$$,
+  'buying again after it starts at block 1, week 1');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000021c0", "role": "authenticated"}';
+select throws_ok(
+  $$select public.set_program_position((select id from public.enrollments where user_id = '00000000-0000-0000-0000-000000002106' and status = 'expired'), 1, 2)$$,
+  '22023', null, 'the coach moves her only within an enrollment valid today');
+reset role;
 select is(
   (select has_function_privilege('authenticated', 'public.seed_program_positions()', 'execute')),
   false, 'only the migration runs the backfill');

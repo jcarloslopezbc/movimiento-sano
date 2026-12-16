@@ -182,8 +182,9 @@ $$;
 revoke execute on function public.advance_week(uuid, integer, integer, smallint[], text) from public, anon;
 grant execute on function public.advance_week(uuid, integer, integer, smallint[], text) to authenticated;
 
--- S7: the coach's "Mover a bloque X · semana Y" on one of her enrollments: any block that
--- enrollment bought (whatever its status), weeks 1-4. Staff only.
+-- S7: the coach's "Mover a bloque X · semana Y" on one of her enrollments valid today: any block
+-- that enrollment bought, weeks 1-4. Staff only. An ended or pending enrollment is refused: the
+-- position would be stored but `program_position` would not show it.
 create function public.set_program_position(enrollment uuid, block integer, target_week integer)
 returns table (block_position integer, week integer)
 language plpgsql
@@ -202,6 +203,9 @@ begin
   select * into e from public.enrollments where id = enrollment;
   if not found then
     raise exception 'enrollment not found' using errcode = 'P0002';
+  end if;
+  if not exists (select 1 from public.active_enrollments(e.user_id) a where a.id = e.id) then
+    raise exception 'the enrollment is not valid today' using errcode = '22023';
   end if;
   total := public.program_block_count(e.program_id);
   if target_week is null or target_week not between 1 and 4 then
@@ -277,9 +281,10 @@ as $$
 $$;
 
 -- S8: nobody moves on the release. Each student's position in each program starts where the
--- calendar had her: the drip of the enrollment the app shows (the one she chose, else the latest
--- started among the active ones; else her latest enrollment), with its unlock_offset. Students the
--- drip had not reached yet get no row (they start at their first bought block). Never overwrites.
+-- calendar had her: the drip of the enrollment the app shows (valid today; the one she chose, else
+-- the latest started), with its unlock_offset. Enrollments not valid today seed nothing (a new
+-- purchase starts at its first block, as before), nor do students the drip had not reached yet
+-- (they start at their first bought block). Never overwrites.
 -- Kept (not callable by users) until the contract migration so it can be tested.
 create function public.seed_program_positions()
 returns void
@@ -291,9 +296,10 @@ as $$
   from (
     select distinct on (e.user_id, e.program_id) e.*
     from public.enrollments e
+    where e.status = 'active'
+      and e.starts_on <= public.access_today()
+      and (e.ends_on is null or e.ends_on >= public.access_today())
     order by e.user_id, e.program_id,
-      (e.status = 'active' and e.starts_on <= public.access_today()
-        and (e.ends_on is null or e.ends_on >= public.access_today())) desc,
       e.selected_at desc nulls last,
       e.starts_on desc
   ) chosen
