@@ -20,8 +20,11 @@ export function readBunnyEmbedEnv(env: Record<string, string | undefined> = proc
 
 export function embedUrl(config: BunnyEmbedEnv, videoGuid: string, now: Date = new Date(), libraryId?: string | null): string {
   const url = `${EMBED_BASE}/${encodeURIComponent(libraryId || config.libraryId)}/${encodeURIComponent(videoGuid)}`;
-  if (!config.tokenKey) return url;
+  // Player option: download nothing until she presses play (a page shows several videos; with
+  // preloading each one fetched 1080p segments and Bunny's metrics on load).
+  const player = "preload=false";
+  if (!config.tokenKey) return `${url}?${player}`;
   const expires = Math.floor(now.getTime() / 1000) + TTL_SECONDS;
   const token = createHash("sha256").update(`${config.tokenKey}${videoGuid}${expires}`).digest("hex");
-  return `${url}?token=${token}&expires=${expires}`;
+  return `${url}?token=${token}&expires=${expires}&${player}`;
 }

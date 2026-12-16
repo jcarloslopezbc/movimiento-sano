@@ -107,7 +107,7 @@ test("a student sees today's day of her routine, its video and its exercises, an
   await expect(page).toHaveURL("/app");
   await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
   await expect(page.getByText("Bloque 1 · Semana 1 · Día 1")).toBeVisible();
-  await expect(page.getByTitle("Rutina día 1")).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${dayVideo}`);
+  await expect(page.getByTitle("Rutina día 1")).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${dayVideo}?preload=false`);
 
   const exercises = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem");
   await expect(exercises).toHaveCount(2);
@@ -118,7 +118,7 @@ test("a student sees today's day of her routine, its video and its exercises, an
   await expect(exercises.nth(0)).toContainText("Tempo 3-1-2-0");
   await expect(exercises.nth(1)).toContainText("30s×2");
   await exercises.nth(0).getByText("Ver demostración").click();
-  await expect(page.getByTitle("Sentadilla demo")).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${demoVideo}`);
+  await expect(page.getByTitle("Sentadilla demo")).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${demoVideo}?preload=false`);
   await page.getByRole("button", { name: "Cerrar demostración" }).click();
   await expect(page.getByTitle("Sentadilla demo")).toHaveCount(0);
   await expect(exercises.nth(1).getByText("Ver demostración")).toHaveCount(0);

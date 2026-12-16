@@ -148,11 +148,11 @@ test("a student browses the library, filters it and plays a video", async ({ pag
   // Opening a video shows the player; closing it removes the embed.
   await page.getByRole("searchbox", { name: "Buscar en la biblioteca" }).fill(tag);
   await card("Descarga lumbar").getByRole("button", { name: `Ver ${"Descarga lumbar"} ${tag}` }).click();
-  await expect(page.getByTitle(`Descarga lumbar ${tag}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${lumbar}`);
+  await expect(page.getByTitle(`Descarga lumbar ${tag}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${lumbar}?preload=false`);
   await page.getByRole("button", { name: "Cerrar video" }).click();
   await expect(page.getByTitle(`Descarga lumbar ${tag}`)).toHaveCount(0);
   await card("Hipopresivos base").getByRole("button", { name: `Ver Hipopresivos base ${tag}` }).click();
-  await expect(page.getByTitle(`Hipopresivos base ${tag}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${hypo}`);
+  await expect(page.getByTitle(`Hipopresivos base ${tag}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${hypo}?preload=false`);
 });
 
 test("a category shows its videos first and then its exercises, and an exercise opens its demo", async ({ page }) => {
@@ -176,7 +176,7 @@ test("a category shows its videos first and then its exercises, and an exercise 
 
   // The exercise card opens its demo video with the cues.
   await cards.nth(1).getByRole("button", { name: `Ver Puente ${tag}` }).click();
-  await expect(page.getByTitle(`Puente ${tag}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${demo}`);
+  await expect(page.getByTitle(`Puente ${tag}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${demo}?preload=false`);
   await expect(page.getByText(`Aprieta el glúteo ${tag}`)).toBeVisible();
 });
 

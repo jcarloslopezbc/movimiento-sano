@@ -70,7 +70,7 @@ test("the coach writes the welcome and the equipment, and an enrolled student re
   await student.getByRole("link", { name: /Bienvenida y lo que necesitas/ }).click();
   await expect(student).toHaveURL("/app/bienvenida");
   await expect(student.getByRole("heading", { level: 1, name: "Bienvenida" })).toBeVisible();
-  await expect(student.getByTitle(`Introducción ${slug}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${video}`);
+  await expect(student.getByTitle(`Introducción ${slug}`)).toHaveAttribute("src", `https://player.mediadelivery.net/embed/79941/${video}?preload=false`);
   await expect(student.getByText("Gracias", { exact: true })).toBeVisible();
   const items = student.getByRole("list", { name: "Lo que necesitas" }).getByRole("listitem");
   await expect(items).toHaveCount(2);
