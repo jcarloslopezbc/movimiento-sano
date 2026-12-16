@@ -1,4 +1,5 @@
 import type { SessionDiary, SessionDiaryRecord } from "../domain/session-diary";
+import type { Position } from "../domain/today";
 import type { ActiveEnrollment, BlockProgression, DaySummary, ExerciseSession, LoggedSet, OpenSession, Profile, RoutineVersion, SetValues, TodayExercise } from "../domain/workout";
 
 // Storage refused a write for good (a constraint or a permission): sending it again cannot succeed,
@@ -55,4 +56,10 @@ export interface WorkoutRepository {
   sessionDiary(key: { enrollmentId: string; blockPosition: number; week: number; dayIndex: number }): Promise<SessionDiaryRecord | null>;
   // Writes the diary of her session; RefusedWriteError when the session is not hers.
   saveDiary(sessionId: string, diary: SessionDiary): Promise<void>;
+  // The blocks of the program her active enrollments bought (odd/tasks/e21-week-by-completion.md S4).
+  purchasedBlocks(programId: string): Promise<number[]>;
+  // Her "next week" button (S3-S5): moves her from `from` to the next week, recording the days she left
+  // undone and her optional reason. `moved` is false when she was no longer on `from` (another tab
+  // moved her) or when week 4 has no bought block after it; `position` is where she is afterwards.
+  advanceWeek(request: { programId: string; from: Position; missingDays: number[]; reason: string | null }): Promise<{ position: Position; moved: boolean }>;
 }

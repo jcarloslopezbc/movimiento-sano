@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accessToday, nextDayIndex, programWeekEndsOn, routineWeek } from "./today";
+import { accessToday, missingDays, nextDayIndex, nextPosition, programWeekEndsOn, routineWeek } from "./today";
 
 describe("routineWeek", () => {
   it("adds the block's offset in the routine", () => {
@@ -40,3 +40,26 @@ describe("programWeekEndsOn", () => {
   });
 });
 
+
+// odd/tasks/e21-week-by-completion.md S4.
+describe("nextPosition", () => {
+  it("is the next week of the same block before week 4", () => {
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 1 }, [])).toEqual({ blockPosition: 2, weekInBlock: 2 });
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 3 }, [])).toEqual({ blockPosition: 2, weekInBlock: 4 });
+  });
+
+  it("is week 1 of the next block after week 4 only when she bought it", () => {
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2, 3])).toEqual({ blockPosition: 3, weekInBlock: 1 });
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2])).toBeNull();
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2, 4])).toBeNull();
+  });
+});
+
+// odd/tasks/e21-week-by-completion.md S5.
+describe("missingDays", () => {
+  it("lists the days of the week not completed, in order", () => {
+    expect(missingDays([3, 1, 2, 5], [2])).toEqual([1, 3, 5]);
+    expect(missingDays([1, 2], [1, 2])).toEqual([]);
+    expect(missingDays([], [1])).toEqual([]);
+  });
+});

@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { isWeekDone, NextWeekCard } from "@/features/next-week/ui/next-week-card";
+
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
@@ -63,12 +65,18 @@ export function TodayView({ today }: { today: TodayPage }) {
           <ProgramsLink />
         </Message>
       );
-    case "ready":
+    case "ready": {
+      // The next-week button (odd/tasks/e21-week-by-completion.md S3): above the workout once the week
+      // is done, so it is the first thing she sees; below it while days are pending.
+      const weekDone = isWeekDone(today.days, today.completedDays);
       return (
         <OfflineSyncProvider userId={today.userId}>
           <TodaySnapshotWriter userId={today.userId} modo={MODE_BY_ENVIRONMENT[today.environment]} />
+          {weekDone ? <NextWeekCard weekDone /> : null}
           <WorkoutScreen today={today} />
+          {weekDone ? null : <NextWeekCard weekDone={false} />}
         </OfflineSyncProvider>
       );
+    }
   }
 }

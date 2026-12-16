@@ -1,4 +1,5 @@
-import { routineWeek } from "@/features/workout-session/domain/today";
+import { weekDays } from "@/features/workout-session/application/week-days";
+import type { Position } from "@/features/workout-session/domain/today";
 import type { Video } from "@/features/workout-session/domain/workout";
 
 import { type CheckInErrors, type CheckInInput, type CheckInScope, parseCheckIn, type RawCheckIn, scopesFor, shouldPrompt, suggestVideo } from "../domain/check-in";
@@ -27,17 +28,9 @@ async function position(repository: CheckInRepository, request: { userId: string
 }
 
 // Every day of the routine week has a completed session ("la pantalla Hoy lo pide al completar la semana").
-async function weekCompleted(repository: CheckInRepository, request: { userId: string; enrollmentId: string; blockPosition: number; weekInBlock: number }, programId: string) {
-  const profile = await repository.profile(request.userId);
-  if (!profile) return false;
-  const block = await repository.block(programId, request.blockPosition);
-  // Every version of the block (video and machines): a day done in either counts (odd/tasks/e14-wix-parity.md S1).
-  const routines = block ? await repository.routinesForBlock(block.id, profile.level) : [];
-  const weeks = await Promise.all(routines.map((routine) => repository.days(routine.templateId, routineWeek(routine.weekOffset, request.weekInBlock))));
-  const dayIndexes = new Set(weeks.flat().map((day) => day.dayIndex));
-  if (dayIndexes.size === 0) return false;
-  const completed = await repository.completedDays(request.enrollmentId, request.blockPosition, request.weekInBlock);
-  return [...dayIndexes].every((dayIndex) => completed.includes(dayIndex));
+async function weekCompleted(repository: CheckInRepository, request: { userId: string; enrollmentId: string; programId: string; position: Position }) {
+  const { dayIndexes, completed } = await weekDays(repository, request);
+  return dayIndexes.length > 0 && dayIndexes.every((dayIndex) => completed.includes(dayIndex));
 }
 
 export async function readCheckIn(repository: CheckInRepository, request: { userId: string; today: string }): Promise<CheckInState> {
@@ -46,7 +39,7 @@ export async function readCheckIn(repository: CheckInRepository, request: { user
   const { enrollment, at } = found;
   const key = { enrollmentId: enrollment.id, blockPosition: at.blockPosition, week: at.weekInBlock };
   const existing = await repository.existing(key);
-  const completed = await weekCompleted(repository, { userId: request.userId, enrollmentId: enrollment.id, blockPosition: at.blockPosition, weekInBlock: at.weekInBlock }, enrollment.programId);
+  const completed = await weekCompleted(repository, { userId: request.userId, enrollmentId: enrollment.id, programId: enrollment.programId, position: at });
   const prompt = shouldPrompt({ weekCompleted: completed, answered: existing !== null });
   const suggested = existing?.pain ? (suggestVideo(existing.painZones, await repository.libraryItems())?.video ?? null) : null;
   return { status: "ready", blockPosition: at.blockPosition, week: at.weekInBlock, scopes: scopesFor(at.weekInBlock), prompt, existing, suggested };
