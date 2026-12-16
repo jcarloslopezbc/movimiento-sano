@@ -9,12 +9,12 @@ import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { readTodayWeek, readWeek } from "../application/read-week";
 import { accessToday } from "../domain/today";
-import type { Today, Video } from "../domain/workout";
+import type { Environment, Today, Video } from "../domain/workout";
 import { readBunnyEmbedEnv } from "../infrastructure/bunny-embed";
 import { createSupabaseWorkoutRepository } from "../infrastructure/supabase-workout-repository";
 import { playerUrl } from "../infrastructure/video-player";
 import { parseDayIndex, parseMode } from "./modes";
-import { type SnapshotWeek, toSnapshotDay } from "./today-snapshot";
+import { type SnapshotWeek, toSnapshotWeek } from "./today-snapshot";
 
 export type PlayableVideo = { title: string; url: string };
 
@@ -32,7 +32,10 @@ export type TodayPage =
 
 // The Today screen: why there is no workout, or the day she asked for and every day of its week, so the
 // phone switches days without asking the server again (odd/tasks/e22-instant-day-switch.md S2).
-export type TodayScreen = Exclude<TodayPage, { status: "ready" }> | { status: "ready"; shown: Extract<TodayPage, { status: "ready" }>; week: Extract<TodayPage, { status: "ready" }>[] };
+// `environment`: the version of the week (the one asked for, else Today's default).
+export type TodayScreen =
+  | Exclude<TodayPage, { status: "ready" }>
+  | { status: "ready"; shown: Extract<TodayPage, { status: "ready" }>; week: Extract<TodayPage, { status: "ready" }>[]; environment: Environment };
 
 export { MODE_BY_ENVIRONMENT, parseMode } from "./modes";
 
@@ -73,7 +76,8 @@ export async function loadToday(dia: string | string[] | undefined, modo?: strin
   });
   if (today.status !== "ready") return today;
   const pages = week.map((day) => toPage(day, userId));
-  return { status: "ready", shown: pages[week.indexOf(today)] ?? toPage(today, userId), week: pages };
+  const shown = pages[week.indexOf(today)] ?? toPage(today, userId);
+  return { status: "ready", shown, week: pages, environment: parseMode(modo) ?? today.environment };
 }
 
 // Her whole current week for the phone's offline copy (odd/tasks/e20-offline-today.md S2); null
@@ -83,7 +87,6 @@ export async function loadWeekSnapshot(modo: string | null): Promise<SnapshotWee
   if (!userId) return null;
 
   const week = await readWeek(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), environment: parseMode(modo ?? undefined) });
-  const days = week?.days.map((day) => toSnapshotDay(toPage(day, userId))) ?? [];
-  if (!week || days.length === 0) return null;
-  return { environment: week.environment, blockPosition: days[0]!.blockPosition, weekInBlock: days[0]!.weekInBlock, days };
+  if (!week || week.days.length === 0) return null;
+  return toSnapshotWeek(week.environment, week.days.map((day) => toPage(day, userId)));
 }

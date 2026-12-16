@@ -5,7 +5,6 @@ import { isWeekDone, NextWeekCard } from "@/features/next-week/ui/next-week-card
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
-import { MODE_BY_ENVIRONMENT } from "./modes";
 import { OfflineSyncProvider } from "./offline-sync";
 import type { TodayScreen } from "./today-data";
 import { TodayDays } from "./today-days-view";
@@ -73,7 +72,7 @@ export function TodayView({ today }: { today: TodayScreen }) {
       const weekDone = isWeekDone(shown.days, shown.completedDays);
       return (
         <OfflineSyncProvider userId={shown.userId}>
-          <TodaySnapshotWriter userId={shown.userId} modo={MODE_BY_ENVIRONMENT[shown.environment]} />
+          <TodaySnapshotWriter userId={shown.userId} environment={today.environment} pages={today.week} />
           {weekDone ? <NextWeekCard weekDone /> : null}
           <TodayDays week={today.week} renderedDayId={shown.day.id} />
           {weekDone ? null : <NextWeekCard weekDone={false} />}

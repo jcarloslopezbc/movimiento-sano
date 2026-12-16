@@ -36,6 +36,12 @@ export function toSnapshotDay(page: ReadyPage): SnapshotDay {
   };
 }
 
+// A week of Today's pages as the phone keeps it.
+export function toSnapshotWeek(environment: Environment, pages: readonly ReadyPage[]): SnapshotWeek {
+  const days = pages.map(toSnapshotDay);
+  return { environment, blockPosition: days[0]!.blockPosition, weekInBlock: days[0]!.weekInBlock, days };
+}
+
 // Her fresh week replaces the same version; the other version stays while it is the same block and
 // week, with the completed days she has now (a day counts as completed in either version).
 export function mergeSnapshot(previous: TodaySnapshot | null, userId: string, week: SnapshotWeek, savedAt: number): TodaySnapshot {

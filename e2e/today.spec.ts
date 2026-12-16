@@ -270,9 +270,15 @@ test("Today keeps a copy of her week on the phone for offline use, only while sh
   expect(anonymous.status()).toBeGreaterThanOrEqual(300);
   expect(anonymous.status()).toBeLessThan(400);
 
+  // The copy is written from the week Today loaded, without asking for it again (odd/tasks/e22-instant-day-switch.md S4).
+  const snapshotRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/app/today-snapshot") snapshotRequests.push(request.url());
+  });
   await signInWithPassword(page, email, PASSWORD);
   await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
   await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+  expect(snapshotRequests).toEqual([]);
   const [home] = await page.evaluate(readSnapshots);
   expect(home!.environment).toBe("home");
   expect(Object.keys(home!.weeks)).toEqual(["home"]);

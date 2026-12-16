@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 
 import { snapshotWriter } from "./offline-snapshot-writer";
 import { useOfflineSync } from "./offline-sync";
+import type { Environment } from "../domain/workout";
+import { MODE_BY_ENVIRONMENT } from "./modes";
+import type { TodayPage } from "./today-data";
+import { toSnapshotWeek } from "./today-snapshot";
 
-// Keeps the phone's copy of her week up to date (odd/tasks/e20-offline-today.md S2, S7): when Today
-// shows her workout, and once the sets or the finish she sends settle (or when she leaves Today
-// first). Best effort: offline, signed out or with storage blocked, the copy she has stays as it is.
-export function TodaySnapshotWriter({ userId, modo }: { userId: string; modo: string }) {
+// Keeps the phone's copy of her week up to date (odd/tasks/e20-offline-today.md S2, S7): with the week
+// Today loaded when it shows her workout (odd/tasks/e22-instant-day-switch.md S4), and once the sets
+// or the finish she sends settle (or when she leaves Today first), read from the server again. Best
+// effort: offline, signed out or with storage blocked, the copy she has stays as it is.
+export function TodaySnapshotWriter({ userId, environment, pages }: { userId: string; environment: Environment; pages: Extract<TodayPage, { status: "ready" }>[] }) {
+  const modo = MODE_BY_ENVIRONMENT[environment];
+  const week = useMemo(() => toSnapshotWeek(environment, pages), [environment, pages]);
   const { statuses } = useOfflineSync();
   const saved = Object.values(statuses).filter((status) => status.state === "saved").length;
 
@@ -18,9 +25,9 @@ export function TodaySnapshotWriter({ userId, modo }: { userId: string; modo: st
   }, [userId]);
 
   useEffect(() => {
-    if (!navigator.onLine || typeof indexedDB === "undefined") return;
-    void snapshotWriter.refresh({ userId, modo });
-  }, [userId, modo]);
+    if (typeof indexedDB === "undefined") return;
+    void snapshotWriter.refresh({ userId, modo, week });
+  }, [userId, modo, week]);
 
   useEffect(() => {
     if (saved === 0 || typeof indexedDB === "undefined") return;

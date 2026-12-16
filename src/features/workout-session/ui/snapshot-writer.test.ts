@@ -30,6 +30,22 @@ describe("createSnapshotWriter", () => {
     expect(next(null)).toMatchObject({ userId: "u-1", savedAt: 100, weeks: { home: week("u-1") } });
   });
 
+  // odd/tasks/e22-instant-day-switch.md S4: Today already loaded her week; the copy is written from it.
+  it("stores the week Today loaded without asking the server for it", async () => {
+    const { writer, fetchWeek, update } = setup();
+    await writer.refresh({ userId: "u-1", modo: "casa", week: week("u-1") });
+
+    expect(fetchWeek).not.toHaveBeenCalled();
+    expect(update.mock.calls[0]![1](null)).toMatchObject({ userId: "u-1", weeks: { home: week("u-1") } });
+  });
+
+  it("does not store a week Today loaded for another student", async () => {
+    const { writer, update } = setup();
+    await writer.refresh({ userId: "u-1", modo: "casa", week: week("u-2") });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("never writes a week that arrives after she started signing out", async () => {
     const { writer, update, pending } = setup();
     const done = writer.refresh({ userId: "u-1", modo: "casa" });
