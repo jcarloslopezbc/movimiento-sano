@@ -139,6 +139,22 @@ test("a student switches between the days of her week at once, and back shows th
   await expect(firstSet.getByLabel("Peso (kg)")).toHaveValue("20");
   await expect(firstSet.getByLabel("Repeticiones")).toHaveValue("12");
   await expect(firstSet.getByText("Guardada")).toBeVisible();
+
+  // Today without a day in the URL is her next day, also after the week was refreshed on another day.
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  const secondSet = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 2" });
+  await secondSet.getByLabel("Peso (kg)").fill("20");
+  await secondSet.getByLabel("Repeticiones").fill("12");
+  await secondSet.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(secondSet.getByText("Guardada")).toBeVisible();
+  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === "/app" && response.request().headers()["rsc"] === "1");
+  await days.getByRole("link", { name: "Día 2" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await refreshed;
+  await page.goBack();
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
 });
 
 test("a student sees today's day of her routine, its video and its exercises, and can open another day", async ({ page }) => {
