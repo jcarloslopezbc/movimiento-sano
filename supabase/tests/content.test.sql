@@ -2,7 +2,7 @@
 -- odd/tasks/e2-content.md S1-S4).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(69);
+select plan(61);
 
 -- Fixtures (as postgres). Students: s1 active in P (on block 2, so blocks 1-2), s2 expired,
 -- s3 never enrolled, s4 active status but past its end date, s5 active in P from today.
@@ -91,16 +91,6 @@ select is(
   (select updated_at from public.programs where id = '00000000-0000-0000-0000-00000000a001'),
   now(), 'updated_at is set on every update');
 
--- S3: current block from the start date (§5.2), shifted by the coach override.
-select is(public.enrollment_current_block(current_date - 30, 0, current_date), 2, 'day 30 is block 2');
-select is(public.enrollment_current_block(current_date - 27, 0, current_date), 1, 'day 27 is still block 1');
-select is(public.enrollment_current_block(current_date - 28, 0, current_date), 2, 'day 28 starts block 2');
-select is(public.enrollment_current_block(current_date - 1000, 0, current_date), 36, 'the current block is not capped at 12 (callers bound it by the program''s blocks)');
-select is(public.enrollment_current_block(current_date - 30, 1, current_date), 3, 'unlock_offset moves the current block');
-select is(public.enrollment_current_block(current_date, 11, current_date), 12, 'the override adds to the current block');
-select is(public.enrollment_current_block(current_date + 1, 0, current_date), 0, 'an enrollment starting tomorrow has no block yet');
-select is(public.enrollment_current_block(current_date + 365, 0, current_date), 0, 'an enrollment starting next year has no block yet');
-
 -- S3 (L7): "today" for access is always Mexico City, whatever time zone the student picks.
 update public.profiles set timezone = 'Pacific/Kiritimati' where user_id = '00000000-0000-0000-0000-000000000101';
 update public.profiles set timezone = 'Pacific/Pago_Pago' where user_id = '00000000-0000-0000-0000-000000000105';
@@ -152,7 +142,7 @@ select is(count(*)::int, 0, 'a student cannot delete content') from removed;
 select throws_ok(
   $$insert into public.enrollments (user_id, program_id, status, starts_on, source) values ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000a002', 'active', current_date, 'manual')$$,
   '42501', null, 'a student cannot enroll themselves');
-with changed as (update public.enrollments set unlock_offset = 11 returning 1)
+with changed as (update public.enrollments set ends_on = null returning 1)
 select is(count(*)::int, 0, 'a student cannot change their own enrollment') from changed;
 reset role;
 

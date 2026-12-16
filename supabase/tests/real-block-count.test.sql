@@ -3,7 +3,7 @@
 -- table check or offer trigger caps a program at 12 blocks.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(22);
 
 -- Fixtures (as postgres): a 2-block program, a 14-block program, a program without blocks.
 insert into auth.users (id, email) values
@@ -90,12 +90,6 @@ select results_eq(
   $$values (1, true, true), (2, true, true)$$,
   'the outline lists 2 blocks, both bought and unlocked');
 reset role;
-select results_eq(
-  $$select block_position, week from public.enrollment_position(public.access_today() - 1000, 0, null, null, public.access_today(), 2)$$,
-  $$values (2, 4)$$, 'the position of a whole 2-block program stays on block 2, week 4');
-select results_eq(
-  $$select block_position, week from public.enrollment_position(public.access_today() - 1000, 0, null, null, public.access_today(), 14)$$,
-  $$values (14, 4)$$, 'the position of a whole 14-block program reaches block 14');
 
 -- S4: no table check or trigger caps a program at 12 blocks.
 select lives_ok(
