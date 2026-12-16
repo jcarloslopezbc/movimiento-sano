@@ -1,45 +1,12 @@
-// Where a student is in her program today (odd/tasks/e5-workout-session.md S2, spec §5.2-§5.3).
-// Mirrors the database's drip (`enrollment_current_block` and `block_unlocked`): 28-day blocks
-// counted from her first block bought, shifted by the coach's `unlock_offset`, never past her last
-// block bought nor the program's last block. The week inside the block comes from the days since the start.
-
-export type EnrollmentClock = {
-  startsOn: string; // YYYY-MM-DD
-  unlockOffset: number;
-  blockFrom: number | null; // null with blockTo null = the whole program
-  blockTo: number | null;
-  // Blocks the program has (the database's `program_block_count`); the drip never goes past it.
-  // Left out only by callers that cannot read it: the drip then has no program ceiling.
-  blockCount?: number;
-};
+// Where a student is in her program (odd/tasks/e21-week-by-completion.md S2): stored per program in the
+// database and moved by her "next week" button or the coach, never by the calendar.
 
 export type Position = { blockPosition: number; weekInBlock: number };
 
-const DAYS_PER_BLOCK = 28;
 const DAYS_PER_WEEK = 7;
-const WEEKS_PER_BLOCK = 4;
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
-
-// `today` is the date in Mexico City (the database's `access_today()`), YYYY-MM-DD.
-export function currentPosition(enrollment: EnrollmentClock, today: string): Position | null {
-  // A program with no blocks yet has no last block: she still reaches block 1, so the onboarding and
-  // "Tu rutina se está preparando" show instead of "not started".
-  const lastBlock = enrollment.blockCount || Number.POSITIVE_INFINITY;
-  const days = daysBetween(enrollment.startsOn, today);
-  if (days < 0) return null;
-  const rawDrip = Math.floor(days / DAYS_PER_BLOCK) + 1 + enrollment.unlockOffset;
-  const drip = Math.min(Math.max(rawDrip, 0), lastBlock);
-  if (drip === 0) return null;
-  const first = enrollment.blockFrom ?? 1;
-  const last = Math.min(enrollment.blockTo ?? lastBlock, lastBlock);
-  const reached = first + drip - 1;
-  if (reached > last || rawDrip > drip) {
-    return { blockPosition: Math.min(reached, last), weekInBlock: WEEKS_PER_BLOCK };
-  }
-  return { blockPosition: reached, weekInBlock: Math.floor((days % DAYS_PER_BLOCK) / DAYS_PER_WEEK) + 1 };
 }
 
 // Week of the routine the block uses: block weeks 1-4 are routine weeks offset+1..offset+4.

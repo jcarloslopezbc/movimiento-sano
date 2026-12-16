@@ -9,10 +9,8 @@ const ENROLLMENT: ActiveEnrollment = {
   programId: "p-1",
   programTitle: "Guía anual",
   startsOn: "2026-12-01",
-  unlockOffset: 0,
-  blockFrom: null,
-  blockTo: null,
   blockCount: 12,
+  position: { blockPosition: 1, weekInBlock: 1 },
 };
 const HOME = { environment: "home", templateId: "t-home", title: "Casa básico", weekOffset: 0 } as const;
 const GYM = { environment: "gym", templateId: "t-gym", title: "Gimnasio básico", weekOffset: 0 } as const;

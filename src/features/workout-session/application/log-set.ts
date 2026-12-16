@@ -1,4 +1,3 @@
-import { currentPosition } from "../domain/today";
 import type { OpenSession, SetValues } from "../domain/workout";
 import { RefusedWriteError, type SessionKey, type WorkoutRepository } from "./ports";
 
@@ -24,7 +23,7 @@ type SessionRequest = { userId: string; today: string; dayId: string; sessionCli
 
 async function ensureSession(repository: WorkoutRepository, request: SessionRequest): Promise<OpenSession | null> {
   const enrollment = await repository.activeEnrollment(request.userId, request.today);
-  const position = enrollment ? currentPosition(enrollment, request.today) : null;
+  const position = enrollment?.position ?? null;
   if (!enrollment || !position) return null;
   const key: SessionKey = { enrollmentId: enrollment.id, dayId: request.dayId, blockPosition: position.blockPosition, week: position.weekInBlock };
   const open = await repository.openSession(key);

@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
+import { createSupabaseWorkoutRepository } from "@/features/workout-session/infrastructure/supabase-workout-repository";
 import type { BlockRoutine, ProgressRepository } from "../application/ports";
 import type { RoutineDay } from "../domain/adherence";
 import type { WeightedSet } from "../domain/records";
@@ -25,43 +26,11 @@ type SetRow = {
 
 // Blocks of the program. A student only reads the blocks she has unlocked (RLS), so the count comes
 // from the `program_block_count` function, never from counting `blocks` rows.
-async function blockCountOf(supabase: SupabaseClient, programId: string): Promise<number> {
-  const { data, error } = await supabase.rpc("program_block_count", { program: programId });
-  if (error) fail("the program block count", error);
-  return Number(data ?? 0);
-}
 
 export function createSupabaseProgressRepository(supabase: SupabaseClient): ProgressRepository {
   return {
-    // Same rule as the Today screen: the chosen, else the latest started among her active enrollments.
-    async activeEnrollment(userId, today) {
-      const { data, error } = await supabase
-        .from("enrollments")
-        .select("id, program_id, starts_on, unlock_offset, block_from, block_to, program:programs(title)")
-        .eq("user_id", userId)
-        .eq("status", "active")
-        .lte("starts_on", today)
-        .or(`ends_on.is.null,ends_on.gte.${today}`)
-        // The program she chose to continue, else the latest started.
-        .order("selected_at", { ascending: false, nullsFirst: false })
-        .order("starts_on", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) fail("the enrollment", error);
-      const program = data?.program as { title: string } | null | undefined;
-      if (!data || !program) return null;
-      const blockCount = await blockCountOf(supabase, data.program_id);
-      return {
-        id: data.id,
-        programId: data.program_id,
-        programTitle: program.title,
-        startsOn: data.starts_on,
-        unlockOffset: data.unlock_offset,
-        blockFrom: data.block_from,
-        blockTo: data.block_to,
-        blockCount,
-      };
-    },
+    // The Today screen's enrollment and position (odd/tasks/e21-week-by-completion.md S2).
+    activeEnrollment: createSupabaseWorkoutRepository(supabase).activeEnrollment,
 
     async profile(userId) {
       const { data, error } = await supabase.from("onboarding_answers").select("environment, level").eq("user_id", userId).maybeSingle();
@@ -69,11 +38,16 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
       return data ? { environment: data.environment, level: data.level } : null;
     },
 
-    // The outline lists every block title, bought or not (the blocks table only shows unlocked ones).
+    // The outline lists every block title, bought or not (the blocks table only shows unlocked ones), and
+    // whether any of her enrollments bought it.
     async blocks(programId) {
       const { data, error } = await supabase.rpc("program_outline", { program: programId });
       if (error) fail("the program outline", error);
-      return ((data ?? []) as { block_position: number; block_title: string }[]).map((row) => ({ position: row.block_position, title: row.block_title }));
+      return ((data ?? []) as { block_position: number; block_title: string; purchased: boolean }[]).map((row) => ({
+        position: row.block_position,
+        title: row.block_title,
+        purchased: row.purchased,
+      }));
     },
 
     async routines(programId, level) {

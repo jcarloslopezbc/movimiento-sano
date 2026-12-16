@@ -14,7 +14,7 @@ export interface ProgressRepository {
   // Her onboarding environment and level; null before she answers.
   profile(userId: string): Promise<Profile | null>;
   // The blocks of the program she can read titles of.
-  blocks(programId: string): Promise<{ position: number; title: string }[]>;
+  blocks(programId: string): Promise<{ position: number; title: string; purchased: boolean }[]>;
   // The routines of her level per block position, one per environment (video and machines,
   // odd/tasks/e14-wix-parity.md S1); blocks without one are left out.
   routines(programId: string, level: Profile["level"]): Promise<BlockRoutine[]>;

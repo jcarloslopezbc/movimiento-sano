@@ -6,6 +6,7 @@ import { DAY_EXERCISE_COLUMNS, type DayExerciseRow, toDayExercises } from "@/fea
 import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
 
 import { RefusedWriteError, type WorkoutRepository } from "../application/ports";
+import type { Position } from "../domain/today";
 import type { ExerciseSession, LoggedSet, RoutineVersion, SetValues, Video } from "../domain/workout";
 import { writeError } from "./write-error";
 
@@ -38,12 +39,25 @@ async function blockCountOf(supabase: SupabaseClient, programId: string): Promis
   return Number(data ?? 0);
 }
 
+// Where she is in a program and the enrollment holding that block (odd/tasks/e21-week-by-completion.md
+// S2): the database's `program_position`, the same rule its content gates use.
+export async function programPosition(
+  supabase: SupabaseClient,
+  userId: string,
+  programId: string,
+): Promise<{ position: Position; enrollmentId: string } | null> {
+  const { data, error } = await supabase.rpc("program_position", { target: userId, program: programId });
+  if (error) fail("the program position", error);
+  const row = ((data ?? []) as { block_position: number; week: number; enrollment_id: string }[])[0];
+  return row ? { position: { blockPosition: row.block_position, weekInBlock: row.week }, enrollmentId: row.enrollment_id } : null;
+}
+
 export function createSupabaseWorkoutRepository(supabase: SupabaseClient): WorkoutRepository {
   return {
     async activeEnrollment(userId, today) {
       const { data, error } = await supabase
         .from("enrollments")
-        .select("id, program_id, starts_on, unlock_offset, block_from, block_to, program:programs(title)")
+        .select("id, program_id, starts_on, program:programs(title)")
         .eq("user_id", userId)
         .eq("status", "active")
         .lte("starts_on", today)
@@ -56,16 +70,14 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       if (error) fail("the enrollment", error);
       const program = data?.program as { title: string } | null | undefined;
       if (!data || !program) return null;
-      const blockCount = await blockCountOf(supabase, data.program_id);
+      const [blockCount, at] = await Promise.all([blockCountOf(supabase, data.program_id), programPosition(supabase, userId, data.program_id)]);
       return {
-        id: data.id,
+        id: at?.enrollmentId ?? data.id,
         programId: data.program_id,
         programTitle: program.title,
         startsOn: data.starts_on,
-        unlockOffset: data.unlock_offset,
-        blockFrom: data.block_from,
-        blockTo: data.block_to,
         blockCount,
+        position: at?.position ?? null,
       };
     },
 

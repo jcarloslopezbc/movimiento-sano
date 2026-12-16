@@ -19,8 +19,8 @@ function answerOnboarding(email: string) {
   );
 }
 
-// A program of 12 blocks; she bought blocks 1-3 and started 35 days ago, so block 2 (week 2) is
-// current and block 3 opens in 21 days. The routine prescribes day 1 (squat) and day 2 (press) in
+// A program of 12 blocks; she bought blocks 1-3, started 35 days ago and is on block 2, week 2 (stored,
+// odd/tasks/e21-week-by-completion.md S2), so block 3 opens when she finishes block 2. The routine prescribes day 1 (squat) and day 2 (press) in
 // every week. Block 1: 6 of 8 days done. Block 2: 3 days done (adherence 3 of the 4 elapsed).
 // Squat sets: 60 x 10 (30 days ago, block 1), 50 x 8 (20 days ago), 55 x 10 (3 days ago).
 // Press set: 20 x 12 (13 days ago, block 2).
@@ -49,6 +49,8 @@ function enrollWithHistory(email: string): string {
      insert into public.enrollments (user_id, program_id, status, starts_on, source, block_from, block_to)
      select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date - 35, 'manual', 1, 3
        from auth.users u, public.programs p where u.email = :'email' and p.slug = '${slug}';
+     insert into public.program_positions (user_id, program_id, block_position, week)
+     select u.id, p.id, 2, 2 from auth.users u, public.programs p where u.email = :'email' and p.slug = '${slug}';
      insert into public.workout_sessions (user_id, enrollment_id, workout_day_id, block_position, week, day_index, started_at, completed_at, client_id)
      select u.id, en.id, d.id, v.b, v.w, v.d, ${ago(0)} - make_interval(days => v.ago), ${ago(0)} - make_interval(days => v.ago), gen_random_uuid()
        from (values (1,1,1,30),(1,1,2,29),(1,2,1,28),(1,2,2,27),(1,3,1,26),(1,3,2,25),(2,1,1,20),(2,1,2,13),(2,2,1,3)) v(b,w,d,ago)
@@ -133,7 +135,7 @@ test("a student sees her adherence, records, load chart and block map", async ({
   await expect(current.getByText("Semana 2 de 4 · En curso")).toBeVisible();
   await expect(current.getByText("Actual")).toBeVisible();
   const locked = blocks.filter({ hasText: "Título del bloque 3" }).first();
-  await expect(locked.getByText("Se abre en 21 días")).toBeVisible();
+  await expect(locked.getByText("Se abre al terminar el bloque 2")).toBeVisible();
   const buy = page.getByRole("link", { name: "Comprar más bloques" });
   await expect(buy).toHaveAttribute("href", "/app/compra");
   await expect(page.getByText("Título del bloque 4")).toHaveCount(0);

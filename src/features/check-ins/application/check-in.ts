@@ -1,7 +1,7 @@
-import { currentPosition, routineWeek } from "@/features/workout-session/domain/today";
+import { routineWeek } from "@/features/workout-session/domain/today";
 import type { Video } from "@/features/workout-session/domain/workout";
 
-import { type CheckInErrors, type CheckInInput, type CheckInScope, isLastDayOfBlockWeek, parseCheckIn, type RawCheckIn, scopesFor, shouldPrompt, suggestVideo } from "../domain/check-in";
+import { type CheckInErrors, type CheckInInput, type CheckInScope, parseCheckIn, type RawCheckIn, scopesFor, shouldPrompt, suggestVideo } from "../domain/check-in";
 import type { CheckInRepository } from "./ports";
 
 export type CheckInState =
@@ -18,11 +18,11 @@ export type CheckInState =
       suggested: Video | null;
     };
 
-// Where she is (the Today screen's enrollment and clock) and what the check-in of this week needs.
+// Where she is (the Today screen's enrollment and stored position) and what the check-in of this week needs.
 async function position(repository: CheckInRepository, request: { userId: string; today: string }) {
   const enrollment = await repository.activeEnrollment(request.userId, request.today);
   if (!enrollment) return null;
-  const at = currentPosition(enrollment, request.today);
+  const at = enrollment.position;
   return at ? { enrollment, at } : null;
 }
 
@@ -47,7 +47,7 @@ export async function readCheckIn(repository: CheckInRepository, request: { user
   const key = { enrollmentId: enrollment.id, blockPosition: at.blockPosition, week: at.weekInBlock };
   const existing = await repository.existing(key);
   const completed = await weekCompleted(repository, { userId: request.userId, enrollmentId: enrollment.id, blockPosition: at.blockPosition, weekInBlock: at.weekInBlock }, enrollment.programId);
-  const prompt = shouldPrompt({ weekCompleted: completed, lastDayOfWeek: isLastDayOfBlockWeek(enrollment.startsOn, request.today), answered: existing !== null });
+  const prompt = shouldPrompt({ weekCompleted: completed, answered: existing !== null });
   const suggested = existing?.pain ? (suggestVideo(existing.painZones, await repository.libraryItems())?.video ?? null) : null;
   return { status: "ready", blockPosition: at.blockPosition, week: at.weekInBlock, scopes: scopesFor(at.weekInBlock), prompt, existing, suggested };
 }

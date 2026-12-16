@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { WelcomeRepository } from "./ports";
 import { addEquipment, readWelcome, saveWelcomeText } from "./welcome";
 
-const ENROLLMENT = { id: "e-1", programId: "p-1", programTitle: "Mujer Fuerte", startsOn: "2026-12-01", unlockOffset: 0, blockFrom: null, blockTo: null, blockCount: 12 };
+const ENROLLMENT = { id: "e-1", programId: "p-1", programTitle: "Mujer Fuerte", startsOn: "2026-12-01", blockCount: 12, position: { blockPosition: 1, weekInBlock: 1 } };
 
 function repository(overrides: Partial<WelcomeRepository> = {}): WelcomeRepository {
   return {

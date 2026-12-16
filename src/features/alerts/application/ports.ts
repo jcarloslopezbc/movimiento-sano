@@ -1,3 +1,4 @@
+import type { Position } from "@/features/workout-session/domain/today";
 import type { AlertRecord, AlertStatus } from "../domain/alerts";
 import type { AlertSettings } from "../domain/settings";
 
@@ -21,11 +22,9 @@ export type ActiveStudent = {
   programId: string;
   programTitle: string;
   startsOn: string;
-  unlockOffset: number;
-  blockFrom: number | null;
-  blockTo: number | null;
-  // Blocks the program has: a whole-program enrollment (null range) and the drip stop at its last block.
-  blockCount: number;
+  // Her stored block and week (odd/tasks/e21-week-by-completion.md S2); `enrollmentId` is the
+  // enrollment holding that block.
+  position: Position | null;
 };
 
 export interface DashboardSource {

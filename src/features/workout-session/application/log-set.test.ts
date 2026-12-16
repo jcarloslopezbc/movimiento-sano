@@ -9,10 +9,8 @@ const ENROLLMENT: ActiveEnrollment = {
   programId: "p-1",
   programTitle: "Guía anual",
   startsOn: "2027-01-01",
-  unlockOffset: 0,
-  blockFrom: null,
-  blockTo: null,
   blockCount: 12,
+  position: { blockPosition: 1, weekInBlock: 2 },
 };
 const SESSION = { id: "s-1", clientId: "c-session" };
 

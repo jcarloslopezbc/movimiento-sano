@@ -1,6 +1,5 @@
 import { adherence, prescribedDaysAcross } from "@/features/progress/domain/adherence";
 import type { ProgressRepository } from "@/features/progress/application/ports";
-import { currentPosition } from "@/features/workout-session/domain/today";
 
 import { type AlertKind, type AlertRecord, isUnresolved, summarizeUnresolved, type UnresolvedSummary } from "../domain/alerts";
 import { averageAdherence, studentAlertStatus, type StatusTone } from "../domain/dashboard";
@@ -41,12 +40,9 @@ const RECENT_LIMIT = 8;
 
 // Adherence of the current block, with the E8 rules (`adherence` and `prescribedDays` of the progress
 // feature): sessions completed over the days prescribed in the weeks elapsed. The Today and Progress
-// screens use the same `currentPosition`, so the coach and the student see the same block and week.
-async function studentFigures(progress: Dependencies["progress"], student: ActiveStudent, today: string) {
-  const position = currentPosition(
-    { startsOn: student.startsOn, unlockOffset: student.unlockOffset, blockFrom: student.blockFrom, blockTo: student.blockTo, blockCount: student.blockCount },
-    today,
-  );
+// screens read the same stored position, so the coach and the student see the same block and week.
+async function studentFigures(progress: Dependencies["progress"], student: ActiveStudent) {
+  const position = student.position;
   const profile = await progress.profile(student.userId);
   if (!position) return { position: null, profile, percent: null };
   const [routines, sessions] = await Promise.all([
@@ -70,7 +66,7 @@ export async function readCoachDashboard(dependencies: Dependencies, today: stri
     dependencies.source.pendingTransfers(),
     dependencies.alerts.list(),
   ]);
-  const figures = await Promise.all(students.map((student) => studentFigures(dependencies.progress, student, today)));
+  const figures = await Promise.all(students.map((student) => studentFigures(dependencies.progress, student)));
   const shown = students.slice(0, RECENT_LIMIT);
   const [emails, lastSessions] = await Promise.all([
     dependencies.source.emails(shown.map((student) => student.userId)),
