@@ -323,5 +323,25 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       // RLS hides other students' sessions: nothing updated means it is not hers.
       if (!data || data.length === 0) throw new RefusedWriteError("the diary");
     },
+
+    async purchasedBlocks(programId) {
+      const { data, error } = await supabase.rpc("program_outline", { program: programId });
+      if (error) fail("the program outline", error);
+      return ((data ?? []) as { block_position: number; purchased: boolean }[]).filter((row) => row.purchased).map((row) => row.block_position);
+    },
+
+    async advanceWeek({ programId, from, missingDays, reason }) {
+      const { data, error } = await supabase.rpc("advance_week", {
+        program: programId,
+        from_block: from.blockPosition,
+        from_week: from.weekInBlock,
+        missing_days: missingDays,
+        reason,
+      });
+      if (error) throw new Error(`Could not advance the week: ${error.message}`, { cause: error });
+      const row = ((data ?? []) as { block_position: number; week: number; moved: boolean }[])[0];
+      if (!row) throw new Error("Could not advance the week: no answer");
+      return { position: { blockPosition: row.block_position, weekInBlock: row.week }, moved: row.moved };
+    },
   };
 }

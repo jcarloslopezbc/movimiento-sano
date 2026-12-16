@@ -4,7 +4,8 @@ import { expect, test } from "@playwright/test";
 
 import { createUserWithPassword, runSqlForEmail, SECRET_KEY, signInWithPassword, uniqueEmail } from "./support";
 
-// The weekly check-in screen, the Today prompt and the suggested library video
+// The weekly check-in screen and the suggested library video. Today no longer prompts for it: the
+// check-in is asked by the next-week button (odd/tasks/e21-week-by-completion.md S6, e2e/next-week.spec.ts).
 // (odd/tasks/e7-check-ins.md S3).
 test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run check-in e2e tests");
 
@@ -78,11 +79,10 @@ test("she completes the week, answers the check-in, sees the suggested video and
   const slug = seed(email, 2, 2, { libraryItem: true });
   await signInWithPassword(page, email, PASSWORD);
 
-  // Every day is completed: Today asks for the check-in.
-  const prompt = page.getByRole("region", { name: "Check-in semanal" });
-  await expect(prompt.getByRole("heading", { name: "Cierra tu semana" })).toBeVisible();
-  await prompt.getByRole("link", { name: "Hacer mi check-in" }).click();
-  await expect(page).toHaveURL(/\/app\/check-in$/);
+  // Every day is completed: Today leads with the next-week button, not a separate check-in prompt.
+  await expect(page.getByRole("heading", { name: "¡Semana completada!" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Check-in semanal" })).toHaveCount(0);
+  await page.goto("/app/check-in");
   await expect(page.getByRole("heading", { level: 1, name: "Check-in semanal" })).toBeVisible();
 
   // Fatigue, progress and pain are required.
@@ -114,7 +114,7 @@ test("she completes the week, answers the check-in, sees the suggested video and
   // The pain also opened the coach's alert (T1).
   expect(runSqlForEmail(`select count(*) from public.alerts a join auth.users u on u.id = a.user_id where u.email = :'email' and a.kind = 'pain_reported';`, email).trim()).toBe("1");
 
-  // Today no longer asks; she can still edit this week's check-in.
+  // Today never asks; she can still edit this week's check-in.
   await page.goto("/app");
   await expect(page.getByRole("region", { name: "Check-in semanal" })).toHaveCount(0);
   await page.goto("/app/check-in");

@@ -46,6 +46,8 @@ function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutReposito
     completeSession: vi.fn(async () => undefined),
     sessionDiary: vi.fn(async () => null),
     saveDiary: vi.fn(async () => undefined),
+    purchasedBlocks: vi.fn(async () => []),
+    advanceWeek: vi.fn(async () => ({ position: { blockPosition: 1, weekInBlock: 1 }, moved: false })),
     ...overrides,
   };
 }

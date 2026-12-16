@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { CheckInPrompt } from "@/features/check-ins/ui/check-in-prompt";
 import { loadHabitWeek } from "@/features/habits/ui/habit-data";
 import { loadWelcome } from "@/features/welcome/ui/welcome-data";
 import { WelcomeLink } from "@/features/welcome/ui/welcome-view";
@@ -70,9 +69,6 @@ export default function AppHome(props: PageProps<"/app">) {
       </Suspense>
       <Suspense>
         <Today {...props} />
-      </Suspense>
-      <Suspense>
-        <CheckInPrompt />
       </Suspense>
       <Suspense>
         <Habits />
