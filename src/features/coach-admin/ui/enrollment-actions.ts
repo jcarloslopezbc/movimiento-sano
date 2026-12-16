@@ -5,12 +5,12 @@ import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/features/profiles/ui/require-staff";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
-import { parseEnrollmentEdit, parseManualGrant } from "./enrollment-validation";
+import { parseEnrollmentEdit, parseManualGrant, parsePosition } from "./enrollment-validation";
 import type { FormState } from "./form-state";
 import { isUuid } from "./staff-content";
 
 // Server Actions of /admin/inscripciones (odd/tasks/e3-payments.md S5): manual grants and the
-// status, end date and drip override of an enrollment. Each one checks the staff role first; the
+// status and end date of an enrollment, and the student's place in its program (odd/tasks/e21-week-by-completion.md S7). Each one checks the staff role first; the
 // "enrollments: staff manage" RLS policy checks again.
 
 const ENROLLMENTS_PATH = "/admin/inscripciones";
@@ -37,7 +37,6 @@ export async function grantEnrollmentAction(_previous: FormState, formData: Form
     blockTo: text(formData, "blockTo"),
     startsOn: text(formData, "startsOn"),
     endsOn: text(formData, "endsOn"),
-    unlockOffset: text(formData, "unlockOffset"),
   };
   const parsed = parseManualGrant(values, today());
   if (!parsed.ok) return { status: "error", message: "Revisa los campos marcados.", fieldErrors: parsed.errors, values };
@@ -60,7 +59,6 @@ export async function grantEnrollmentAction(_previous: FormState, formData: Form
     ends_on: parsed.value.endsOn,
     block_from: parsed.value.blockFrom,
     block_to: parsed.value.blockTo,
-    unlock_offset: parsed.value.unlockOffset,
   });
   if (error) {
     if (error.code === "23503") {
@@ -75,7 +73,7 @@ export async function grantEnrollmentAction(_previous: FormState, formData: Form
 
 export async function updateEnrollmentAction(enrollmentId: string, startsOn: string, _previous: FormState, formData: FormData): Promise<FormState> {
   await requireStaff();
-  const values = { status: text(formData, "status"), endsOn: text(formData, "endsOn"), unlockOffset: text(formData, "unlockOffset") };
+  const values = { status: text(formData, "status"), endsOn: text(formData, "endsOn") };
   if (!isUuid(enrollmentId)) return { status: "error", message: "Ya no existe esa inscripción. Recarga la página.", values };
   const parsed = parseEnrollmentEdit(values, startsOn);
   if (!parsed.ok) return { status: "error", message: "Revisa los campos marcados.", fieldErrors: parsed.errors, values };
@@ -83,11 +81,35 @@ export async function updateEnrollmentAction(enrollmentId: string, startsOn: str
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("enrollments")
-    .update({ status: parsed.value.status, ends_on: parsed.value.endsOn, unlock_offset: parsed.value.unlockOffset })
+    .update({ status: parsed.value.status, ends_on: parsed.value.endsOn })
     .eq("id", enrollmentId)
     .select("id");
   if (error) return { ...GENERIC, values };
   if (!data || data.length === 0) return { status: "error", message: "Ya no existe esa inscripción. Recarga la página.", values };
   revalidatePath(ENROLLMENTS_PATH);
   return { status: "saved", message: "Guardado." };
+}
+
+// "Mover a bloque X · semana Y" (odd/tasks/e21-week-by-completion.md S7): `set_program_position` checks
+// the staff role, that the enrollment is valid today and that it bought the block.
+export async function moveStudentAction(enrollmentId: string, range: { first: number; last: number }, _previous: FormState, formData: FormData): Promise<FormState> {
+  await requireStaff();
+  const values = { block: text(formData, "block"), week: text(formData, "week") };
+  if (!isUuid(enrollmentId)) return { status: "error", message: "Ya no existe esa inscripción. Recarga la página.", values };
+  const parsed = parsePosition(values, range);
+  if (!parsed.ok) return { status: "error", message: "Revisa los campos marcados.", fieldErrors: parsed.errors, values };
+
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("set_program_position", {
+    enrollment: enrollmentId,
+    block: parsed.value.blockPosition,
+    target_week: parsed.value.weekInBlock,
+  });
+  if (error) {
+    if (error.code === "22023") return { status: "error", message: "Esa inscripción no está vigente hoy o no incluye ese bloque.", values };
+    if (error.code === "P0002") return { status: "error", message: "Ya no existe esa inscripción. Recarga la página.", values };
+    return { ...GENERIC, values };
+  }
+  revalidatePath(ENROLLMENTS_PATH);
+  return { status: "saved", message: `Movida al bloque ${parsed.value.blockPosition}, semana ${parsed.value.weekInBlock}.` };
 }

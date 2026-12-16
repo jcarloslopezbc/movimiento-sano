@@ -142,3 +142,34 @@ test("after week 4 of her last bought block there is nowhere to go", async ({ pa
   expect(position(email)).toBe("1:4");
   expect(advances(email)).toBe("");
 });
+
+test("the coach sees why she skipped days and moves her with the selector", async ({ page }) => {
+  const student = uniqueEmail("nw-coached");
+  await createUserWithPassword(student, PASSWORD);
+  seed(student, { days: 3, completed: 1, blocks: 2, position: [1, 2] });
+  runSqlForEmail(
+    `insert into public.week_advances (user_id, program_id, from_block, from_week, to_block, to_week, missing_days, reason, kind, advanced_by)
+     select pp.user_id, pp.program_id, 1, 1, 1, 2, '{2,3}', 'Me enfermé de gripa', 'student', pp.user_id
+       from public.program_positions pp join auth.users u on u.id = pp.user_id where u.email = :'email';`,
+    student,
+  );
+  const coach = uniqueEmail("nw-coach");
+  await createUserWithPassword(coach, PASSWORD);
+  runSqlForEmail(`update public.profiles set role = 'coach' where user_id = (select id from auth.users where email = :'email');`, coach);
+  await signInWithPassword(page, coach, PASSWORD);
+  await expect(page).toHaveURL("/app");
+
+  await page.goto("/admin/inscripciones");
+  const row = page.getByRole("listitem").filter({ hasText: student });
+  await expect(row.getByRole("paragraph").filter({ hasText: student })).toContainText("· bloque 1 · semana 2");
+  await expect(row.getByText("Avanzó de bloque 1 · semana 1 a bloque 1 · semana 2 · le faltaron los días 2, 3 · “Me enfermé de gripa”", { exact: false })).toBeVisible();
+
+  await row.getByText(`Editar inscripción de ${student}`).click();
+  const form = row.getByRole("form", { name: `Mover a ${student}` });
+  await form.getByLabel("Bloque").selectOption("2");
+  await form.getByLabel("Semana").selectOption("3");
+  await form.getByRole("button", { name: "Mover" }).click();
+  await expect(form.getByText("Movida al bloque 2, semana 3.")).toBeVisible();
+  expect(position(student)).toBe("2:3");
+  await expect(row.getByRole("list", { name: "Avances de semana" })).toContainText("Movida por coach de bloque 1 · semana 2 a bloque 2 · semana 3");
+});
