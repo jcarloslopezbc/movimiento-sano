@@ -7,8 +7,7 @@ import { redirect } from "next/navigation";
 import { LOGIN_PATH } from "@/features/auth/domain/route-guard";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
-import { readToday } from "../application/read-today";
-import { readWeek } from "../application/read-week";
+import { readTodayWeek, readWeek } from "../application/read-week";
 import { accessToday } from "../domain/today";
 import type { Today, Video } from "../domain/workout";
 import { readBunnyEmbedEnv } from "../infrastructure/bunny-embed";
@@ -30,6 +29,10 @@ export type TodayPage =
       userId: string;
       exercises: (Omit<Extract<Today, { status: "ready" }>["exercises"][number], "demoVideo"> & { demoVideo: PlayableVideo | null })[];
     });
+
+// The Today screen: why there is no workout, or the day she asked for and every day of its week, so the
+// phone switches days without asking the server again (odd/tasks/e22-instant-day-switch.md S2).
+export type TodayScreen = Exclude<TodayPage, { status: "ready" }> | { status: "ready"; shown: Extract<TodayPage, { status: "ready" }>; week: Extract<TodayPage, { status: "ready" }>[] };
 
 export { MODE_BY_ENVIRONMENT, parseMode } from "./modes";
 
@@ -57,13 +60,20 @@ async function signedInStudent() {
   return { supabase, userId: typeof userId === "string" ? userId : null };
 }
 
-// The Today screen's data (odd/tasks/e5-workout-session.md S1, S2, S6).
-export async function loadToday(dia: string | string[] | undefined, modo?: string | string[]): Promise<TodayPage> {
+// The Today screen's data (odd/tasks/e5-workout-session.md S1, S2, S6; odd/tasks/e22-instant-day-switch.md S2).
+export async function loadToday(dia: string | string[] | undefined, modo?: string | string[]): Promise<TodayScreen> {
   const { supabase, userId } = await signedInStudent();
   if (!userId) redirect(LOGIN_PATH);
 
-  const today = await readToday(createSupabaseWorkoutRepository(supabase), { userId, today: accessToday(), dayIndex: parseDayIndex(dia), environment: parseMode(modo) });
-  return today.status === "ready" ? toPage(today, userId) : today;
+  const { today, week } = await readTodayWeek(createSupabaseWorkoutRepository(supabase), {
+    userId,
+    today: accessToday(),
+    dayIndex: parseDayIndex(dia),
+    environment: parseMode(modo),
+  });
+  if (today.status !== "ready") return today;
+  const pages = week.map((day) => toPage(day, userId));
+  return { status: "ready", shown: pages[week.indexOf(today)] ?? toPage(today, userId), week: pages };
 }
 
 // Her whole current week for the phone's offline copy (odd/tasks/e20-offline-today.md S2); null

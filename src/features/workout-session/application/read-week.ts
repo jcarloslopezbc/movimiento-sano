@@ -39,17 +39,33 @@ function memoizeReads(repository: WorkoutRepository): WorkoutRepository {
   return memoized;
 }
 
+// Today's day she asked for and every day of its week, in the version shown (odd/tasks/e22-instant-day-switch.md
+// S2): the phone switches between them without asking the server again. The day asked for is the
+// same object in the week. A day only the other version has comes in that version, like Today. No
+// week when Today has no workout.
+export async function readTodayWeek(
+  repository: WorkoutRepository,
+  request: { userId: string; today: string; dayIndex: number | null; environment: Environment | null },
+): Promise<{ today: Today; week: ReadyToday[] }> {
+  const reads = memoizeReads(repository);
+  const today = await readToday(reads, request);
+  if (today.status !== "ready") return { today, week: [] };
+  const environment = request.environment ?? today.environment;
+  const days = await Promise.all(
+    today.days.map((day) =>
+      // The day asked for was already read in the version asked for (or Today's default, the same one).
+      day.dayIndex === today.day.dayIndex ? today : readToday(reads, { ...request, environment, dayIndex: day.dayIndex }),
+    ),
+  );
+  return { today, week: days.filter((day): day is ReadyToday => day.status === "ready") };
+}
+
 // Every day of her current week as Today would show it (odd/tasks/e20-offline-today.md S2): the
 // phone keeps this copy to open Today offline. The days open in the version she switched to
 // (`environment`), else the one Today opens by default; a day only the other version has comes in
 // that version, like Today. Null when Today has no workout.
 export async function readWeek(repository: WorkoutRepository, request: { userId: string; today: string; environment: Environment | null }): Promise<Week | null> {
-  const reads = memoizeReads(repository);
-  const first = await readToday(reads, { ...request, dayIndex: null });
-  if (first.status !== "ready") return null;
-  const environment = request.environment ?? first.environment;
-  const days = await Promise.all(
-    first.days.map((day) => (day.dayIndex === first.day.dayIndex && first.environment === environment ? first : readToday(reads, { ...request, environment, dayIndex: day.dayIndex }))),
-  );
-  return { environment, days: days.filter((day): day is ReadyToday => day.status === "ready") };
+  const { today, week } = await readTodayWeek(repository, { ...request, dayIndex: null });
+  if (today.status !== "ready") return null;
+  return { environment: request.environment ?? today.environment, days: week };
 }

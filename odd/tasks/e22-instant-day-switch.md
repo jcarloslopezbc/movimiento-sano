@@ -1,0 +1,25 @@
+# E22 Instant day switch
+
+Objective: on Today, tapping another day of the week shows it at once on the phone instead of a server render per tap; the week Today loads also feeds the offline copy.
+Branch: `feat/e22-instant-day-switch`. Delivery: ask-on-risk (forecast ~400-600 authored lines). Test runners: vitest (unit), Playwright (e2e, production build).
+
+## Specs
+
+- S1 Problem (user, verbatim): "cuando se carga de una dia a hotro me da la sensacion que hay un demora, es decir, pulso sobre algun otro dia y tarda en responder". Measured on staging: 962-1479 ms from tap to the new day, with no feedback; every tap re-renders the whole Today page on the server. Decision (user): "en realidad cual seria la mejor practica?" → "sí, hazlo así" (option 2: switch days on the client).
+- S2 Week loaded once: Today's server render loads every day of her current week in the version shown (`readWeek`, with signed video URLs) and sends them to the page. Same content per day as today (exercises, logged sets, prefill, suggestion, diary, completed days, versions).
+- S3 Instant switch: tapping "Día N" shows that day without a request to the server; the URL becomes `/app?dia=N&modo=…` (`history.pushState`), so back/forward and a direct link open the same day. The day's client state (typed sets, session progress, rest timer) starts fresh per day, as with a server render. Switching the version (casa/máquinas), finishing a day, the next-week card and the diary keep going to the server as today.
+- S4 One week for the offline copy (assumption): the offline copy is written from the week Today already loaded; the separate `/app/today-snapshot` request on every Today load goes away. The route stays for refreshing the copy after sets are saved.
+- S5 Checks: unit tests for choosing the day from the URL; e2e: switching days makes no server request and shows the day (URL, heading, video); back returns to the previous day; logging and finishing still work after a switch; the offline copy is written without the snapshot request. Measure on staging: tap-to-day time and first load. Docs: `docs/technical-spec.md` Today section, workout-session README.
+
+## Tasks
+
+- [x] T1 S2,S3 Server loads the week; client day switcher (`useSearchParams` + `pushState`, `key` remount per day); e2e. Route: inline. Risk: item 4 (background refresh after saves races with typing; SetRow keeps what she typed).
+- [ ] T2 S4 Offline copy written from the loaded week, no snapshot request on load; e2e. Route: inline.
+- [ ] T3 S5 Docs, staging measurement, feature close. Route: inline.
+
+## Log
+
+- L1 (2026-12-15) user request, verbatim: "Ya veo gran mejora en la carga, cuando se carga de una dia a hotro me da la sensacion que hay un demora, es decir, pulso sobre algun otro dia y tarda en responder" · "entiendo que la 1 es mas sencilla, pero en realidad cual seria la mejor practica?" · "sí, hazlo así".
+- L2 (2026-12-15) map (explorer): `Today` (page.tsx:23) → `TodayView` (server) → `WorkoutScreen` (server, also bundled client-side by `OfflineToday`); `toPage` adds signed `video`/`demoVideo`, `userId`, `sessionClientId` (random per render when no session). `readWeek` (read-week.ts:46) builds every day of one version with memoized reads. `TodaySnapshotWriter` fetches `/app/today-snapshot` on every mount. Offline view switches days with `pushState` + `key={environment:dayId}` remount (offline-today-view.tsx:47-101). Day-keyed client state (SetRow, SessionProgressProvider, unsavedSets, RestTimer) needs the remount. Next 16 integrates `history.pushState` with `useSearchParams` (docs linking-and-navigating §pushState). `finishSessionAction`/`saveDiaryAction` revalidate `/app`; finish pushes `completedHref`.
+- L3 (2026-12-15) design: the version switch stays a server navigation (`readWeek` holds one version); only day links whose `modo` is the shown version switch on the client.
+- L4 (2026-12-15): T1. `readTodayWeek` (application/read-week.ts) reads the asked day and every other day of its week in the version asked for (else Today's default) with memoized reads; the asked day is the same object in the week; `readWeek` now builds on it. `loadToday` returns `TodayScreen` (`shown` + `week` pages with signed URLs). Client `TodayDays` (ui/today-days-view.tsx) picks the day from `useSearchParams` (`shownDay`/`dayInWeek` in ui/today-days.ts), intercepts clicks on links to a day of the week (`pushState`), remounts `WorkoutScreen` by `environment:dayId`; links the week lacks (other version) go to the server. Freshness: once something was saved since the week loaded (`useOfflineSync().statuses` count), a switch also runs `router.refresh()` in a transition, so a day she returns to shows what she logged (SetRow's refresh reconcile). RED: unit `readTodayWeek` (4) and `today-days` (missing module); e2e "switches between the days of her week at once" failed on main with 4 `/app` requests on switches. GREEN: unit 1343 pass, tsc/eslint clean, build ok, e2e today/workout-log/next-week/progression/pwa/welcome/habits/check-ins 41 pass. Two transient local `fetch failed` server logs in one run; 0 in two reruns.
