@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { parseEnrollmentEdit, parseManualGrant } from "./enrollment-validation";
+import { parseEnrollmentEdit, parseManualGrant, parsePosition } from "./enrollment-validation";
 
 const PROGRAM = "00000000-0000-0000-0000-00000000a701";
 const TODAY = "2026-12-04";
-const BASE = { email: "Ana@Test.local ", programId: PROGRAM, scope: "whole", blockFrom: "", blockTo: "", startsOn: "", endsOn: "", unlockOffset: "" };
+const BASE = { email: "Ana@Test.local ", programId: PROGRAM, scope: "whole", blockFrom: "", blockTo: "", startsOn: "", endsOn: "" };
 
 describe("parseManualGrant", () => {
-  it("grants the whole program from today with no end and no drip override by default", () => {
+  it("grants the whole program from today with no end by default", () => {
     expect(parseManualGrant(BASE, TODAY)).toEqual({
       ok: true,
-      value: { email: "ana@test.local", programId: PROGRAM, blockFrom: null, blockTo: null, startsOn: TODAY, endsOn: null, unlockOffset: 0 },
+      value: { email: "ana@test.local", programId: PROGRAM, blockFrom: null, blockTo: null, startsOn: TODAY, endsOn: null },
     });
   });
 
   it("accepts a block range, an end date and an offset", () => {
-    const result = parseManualGrant({ ...BASE, scope: "range", blockFrom: "3", blockTo: "6", startsOn: "2026-12-10", endsOn: "2027-06-10", unlockOffset: "-2" }, TODAY);
+    const result = parseManualGrant({ ...BASE, scope: "range", blockFrom: "3", blockTo: "6", startsOn: "2026-12-10", endsOn: "2027-06-10" }, TODAY);
     expect(result).toEqual({
       ok: true,
-      value: { email: "ana@test.local", programId: PROGRAM, blockFrom: 3, blockTo: 6, startsOn: "2026-12-10", endsOn: "2027-06-10", unlockOffset: -2 },
+      value: { email: "ana@test.local", programId: PROGRAM, blockFrom: 3, blockTo: 6, startsOn: "2026-12-10", endsOn: "2027-06-10" },
     });
   });
 
@@ -42,14 +42,6 @@ describe("parseManualGrant", () => {
     }
   });
 
-  it("rejects offsets outside -11 to 11 and non-integers", () => {
-    for (const unlockOffset of ["12", "-12", "1.5", "x"]) {
-      expect(parseManualGrant({ ...BASE, unlockOffset }, TODAY)).toMatchObject({ ok: false, errors: { unlockOffset: expect.any(String) } });
-    }
-    expect(parseManualGrant({ ...BASE, unlockOffset: "11" }, TODAY)).toMatchObject({ ok: true });
-    expect(parseManualGrant({ ...BASE, unlockOffset: "-11" }, TODAY)).toMatchObject({ ok: true });
-  });
-
   it("rejects impossible dates and an end before the start", () => {
     expect(parseManualGrant({ ...BASE, startsOn: "2026-02-31" }, TODAY)).toMatchObject({ ok: false, errors: { startsOn: expect.any(String) } });
     expect(parseManualGrant({ ...BASE, endsOn: "2026-12-03" }, TODAY)).toMatchObject({ ok: false, errors: { endsOn: expect.any(String) } });
@@ -58,10 +50,10 @@ describe("parseManualGrant", () => {
 });
 
 describe("parseEnrollmentEdit", () => {
-  const edit = { status: "paused", endsOn: "", unlockOffset: "3" };
+  const edit = { status: "paused", endsOn: "" };
 
-  it("accepts a status, an optional end and an offset", () => {
-    expect(parseEnrollmentEdit(edit, "2026-12-01")).toEqual({ ok: true, value: { status: "paused", endsOn: null, unlockOffset: 3 } });
+  it("accepts a status and an optional end", () => {
+    expect(parseEnrollmentEdit(edit, "2026-12-01")).toEqual({ ok: true, value: { status: "paused", endsOn: null } });
   });
 
   it("accepts every enrollment status and refuses others", () => {
@@ -71,8 +63,24 @@ describe("parseEnrollmentEdit", () => {
     expect(parseEnrollmentEdit({ ...edit, status: "deleted" }, "2026-12-01")).toMatchObject({ ok: false, errors: { status: expect.any(String) } });
   });
 
-  it("keeps the offset within -11 and 11 and the end on or after the start", () => {
-    expect(parseEnrollmentEdit({ ...edit, unlockOffset: "12" }, "2026-12-01")).toMatchObject({ ok: false, errors: { unlockOffset: expect.any(String) } });
+  it("keeps the end on or after the start", () => {
     expect(parseEnrollmentEdit({ ...edit, endsOn: "2026-11-30" }, "2026-12-01")).toMatchObject({ ok: false, errors: { endsOn: expect.any(String) } });
+  });
+});
+
+// odd/tasks/e21-week-by-completion.md S7: "Mover a bloque X · semana Y" within the enrollment's blocks.
+describe("parsePosition", () => {
+  it("accepts a block of the enrollment and a week 1-4", () => {
+    expect(parsePosition({ block: "3", week: "2" }, { first: 2, last: 4 })).toEqual({ ok: true, value: { blockPosition: 3, weekInBlock: 2 } });
+    expect(parsePosition({ block: "4", week: "4" }, { first: 2, last: 4 })).toEqual({ ok: true, value: { blockPosition: 4, weekInBlock: 4 } });
+  });
+
+  it("refuses a block outside the enrollment and weeks outside 1-4", () => {
+    for (const block of ["1", "5", "x", "", "2.5"]) {
+      expect(parsePosition({ block, week: "1" }, { first: 2, last: 4 })).toMatchObject({ ok: false, errors: { block: expect.any(String) } });
+    }
+    for (const week of ["0", "5", "", "x"]) {
+      expect(parsePosition({ block: "2", week }, { first: 2, last: 4 })).toMatchObject({ ok: false, errors: { week: expect.any(String) } });
+    }
   });
 });

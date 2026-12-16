@@ -1,12 +1,11 @@
 // Pure rules of the manual grant and enrollment forms (odd/tasks/e3-payments.md S5). The database
-// checks the same ranges (`enrollments_block_range`, unlock_offset between -11 and 11).
+// checks the same ranges (`enrollments_block_range`).
 
 export const ENROLLMENT_STATUSES = ["pending", "active", "paused", "expired", "refunded"] as const;
 export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const OFFSET_MESSAGE = "Usa un número entero entre -11 y 11.";
 
 type Errors = Record<string, string>;
 
@@ -18,14 +17,6 @@ function parseDate(value: string): string | null {
 
 function parseInteger(value: string): number | null {
   return /^-?\d+$/.test(value) ? Number(value) : null;
-}
-
-// Empty = no override. Returns the offset, or a message.
-function parseOffset(raw: string): number | string {
-  const text = raw.trim();
-  if (text === "") return 0;
-  const offset = parseInteger(text);
-  return offset === null || offset < -11 || offset > 11 ? OFFSET_MESSAGE : offset;
 }
 
 // Empty = no end date.
@@ -46,7 +37,6 @@ export type ManualGrantInput = {
   blockTo: string;
   startsOn: string;
   endsOn: string;
-  unlockOffset: string;
 };
 export type ManualGrant = {
   email: string;
@@ -55,7 +45,6 @@ export type ManualGrant = {
   blockTo: number | null;
   startsOn: string;
   endsOn: string | null;
-  unlockOffset: number;
 };
 
 export function parseManualGrant(input: ManualGrantInput, today: string): { ok: true; value: ManualGrant } | { ok: false; errors: Errors } {
@@ -80,23 +69,34 @@ export function parseManualGrant(input: ManualGrantInput, today: string): { ok: 
   const startsOn = startText === "" ? today : parseDate(startText);
   if (startsOn === null) errors.startsOn = "Usa una fecha válida.";
   const endsOn = parseEnd(input.endsOn, startsOn, errors);
-  const unlockOffset = parseOffset(input.unlockOffset);
-  if (typeof unlockOffset === "string") errors.unlockOffset = unlockOffset;
 
-  if (Object.keys(errors).length > 0 || startsOn === null || typeof unlockOffset === "string") return { ok: false, errors };
-  return { ok: true, value: { email, programId: input.programId, blockFrom, blockTo, startsOn, endsOn, unlockOffset } };
+  if (Object.keys(errors).length > 0 || startsOn === null) return { ok: false, errors };
+  return { ok: true, value: { email, programId: input.programId, blockFrom, blockTo, startsOn, endsOn } };
 }
 
-export type EnrollmentEditInput = { status: string; endsOn: string; unlockOffset: string };
-export type EnrollmentEdit = { status: EnrollmentStatus; endsOn: string | null; unlockOffset: number };
+export type EnrollmentEditInput = { status: string; endsOn: string };
+export type EnrollmentEdit = { status: EnrollmentStatus; endsOn: string | null };
 
 export function parseEnrollmentEdit(input: EnrollmentEditInput, startsOn: string): { ok: true; value: EnrollmentEdit } | { ok: false; errors: Errors } {
   const errors: Errors = {};
   const status = ENROLLMENT_STATUSES.find((candidate) => candidate === input.status);
   if (!status) errors.status = "Elige un estado de la lista.";
   const endsOn = parseEnd(input.endsOn, startsOn, errors);
-  const unlockOffset = parseOffset(input.unlockOffset);
-  if (typeof unlockOffset === "string") errors.unlockOffset = unlockOffset;
-  if (Object.keys(errors).length > 0 || !status || typeof unlockOffset === "string") return { ok: false, errors };
-  return { ok: true, value: { status, endsOn, unlockOffset } };
+  if (Object.keys(errors).length > 0 || !status) return { ok: false, errors };
+  return { ok: true, value: { status, endsOn } };
+}
+
+// The coach's "Mover a bloque X · semana Y" (odd/tasks/e21-week-by-completion.md S7): a block the
+// enrollment bought (`first`..`last`) and a week 1-4. The database checks it again.
+export function parsePosition(
+  input: { block: string; week: string },
+  range: { first: number; last: number },
+): { ok: true; value: { blockPosition: number; weekInBlock: number } } | { ok: false; errors: Errors } {
+  const errors: Errors = {};
+  const block = parseInteger(input.block.trim());
+  const week = parseInteger(input.week.trim());
+  if (block === null || block < range.first || block > range.last) errors.block = `Elige un bloque del ${range.first} al ${range.last}.`;
+  if (week === null || week < 1 || week > 4) errors.week = "Elige una semana del 1 al 4.";
+  if (Object.keys(errors).length > 0 || block === null || week === null) return { ok: false, errors };
+  return { ok: true, value: { blockPosition: block, weekInBlock: week } };
 }
