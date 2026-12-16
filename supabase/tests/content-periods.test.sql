@@ -88,12 +88,17 @@ insert into public.enrollments (user_id, program_id, status, starts_on, ends_on,
   ('00000000-0000-0000-0000-000000000503', '00000000-0000-0000-0000-00000000a501', 'active', public.access_today() - 30, null, 'manual', null, null),
   ('00000000-0000-0000-0000-000000000505', '00000000-0000-0000-0000-00000000a501', 'refunded', public.access_today() - 200, null, 'manual', 1, 2),
   ('00000000-0000-0000-0000-000000000505', '00000000-0000-0000-0000-00000000a501', 'expired', public.access_today() - 100, null, 'manual', 3, 4);
+-- Where they are (odd/tasks/e21-week-by-completion.md S2): 501 and 503 reached the second block of
+-- their range; 502 has no stored position (her first bought block, week 1).
+insert into public.program_positions (user_id, program_id, block_position, week) values
+  ('00000000-0000-0000-0000-000000000501', '00000000-0000-0000-0000-00000000a501', 4, 1),
+  ('00000000-0000-0000-0000-000000000503', '00000000-0000-0000-0000-00000000a501', 2, 1);
 
--- S3: content only of the bought blocks, monthly drip from the start of the range.
+-- S3: content only of the bought blocks, up to the block she reached in her range.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000501", "role": "authenticated"}';
 select results_eq($$select position::int from public.blocks order by position$$, $$values (3), (4)$$,
-  'a bimester buyer reads blocks 3-4 once her second month started, and no other block');
+  'a bimester buyer reads blocks 3-4 once she reached block 4, and no other block');
 select is((select count(*)::int from public.weeks w join public.blocks b on b.id = w.block_id where b.position not in (3, 4)), 0,
   'she reads no week of a block she did not buy');
 select is((select count(*)::int from public.workout_days where id = '00000000-0000-0000-0000-00000000d501'), 1,
@@ -125,17 +130,17 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000502", "role": "authenticated"}';
 select results_eq($$select position::int from public.blocks order by position$$, $$values (1)$$,
-  'a semester buyer who started today reads only block 1');
+  'a semester buyer who has not advanced reads only block 1');
 select is(public.next_purchasable_block('00000000-0000-0000-0000-00000000a501'), 7, 'after the first semester the next purchase starts at block 7');
 reset role;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000503", "role": "authenticated"}';
 select results_eq($$select position::int from public.blocks order by position$$, $$values (1), (2)$$,
-  'a whole-year buyer keeps the program drip (blocks 1-2 in her second month)');
+  'a whole-year buyer on block 2 reads blocks 1-2');
 select is(public.next_purchasable_block('00000000-0000-0000-0000-00000000a501'), null::integer, 'nothing is left to buy after the whole year');
 select is((select count(*)::int from public.workout_templates), 0,
-  'a whole-year buyer in her second month reads no routine of a block still locked');
+  'a whole-year buyer on block 2 reads no routine of a block still locked');
 select is((select count(*)::int from public.videos where provider_id = 'periods-locked-day'), 0,
   'nor the video of a locked day');
 select is((select bool_and(purchased) from public.program_outline('00000000-0000-0000-0000-00000000a501')), true,

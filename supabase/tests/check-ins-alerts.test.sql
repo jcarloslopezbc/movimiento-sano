@@ -47,6 +47,15 @@ insert into public.enrollments (id, user_id, program_id, status, starts_on, sour
   ('00000000-0000-0000-0000-000000027a09', '00000000-0000-0000-0000-000000007a09', '00000000-0000-0000-0000-00000000a701', 'active', public.access_today() - 20, 'manual'),
   ('00000000-0000-0000-0000-000000027a0b', '00000000-0000-0000-0000-000000007a0b', '00000000-0000-0000-0000-00000000a701', 'active', public.access_today() - 30, 'manual'),
   ('00000000-0000-0000-0000-000000027a0c', '00000000-0000-0000-0000-000000007a0c', '00000000-0000-0000-0000-00000000a701', 'pending', public.access_today() - 30, 'manual');
+-- Where each one is in the program (odd/tasks/e21-week-by-completion.md S2: stored, not the calendar).
+insert into public.program_positions (user_id, program_id, block_position, week) values
+  ('00000000-0000-0000-0000-000000007a01', '00000000-0000-0000-0000-00000000a701', 1, 2),
+  ('00000000-0000-0000-0000-000000007a04', '00000000-0000-0000-0000-00000000a701', 1, 4),
+  ('00000000-0000-0000-0000-000000007a05', '00000000-0000-0000-0000-00000000a701', 1, 2),
+  ('00000000-0000-0000-0000-000000007a07', '00000000-0000-0000-0000-00000000a701', 1, 3),
+  ('00000000-0000-0000-0000-000000007a08', '00000000-0000-0000-0000-00000000a701', 1, 3),
+  ('00000000-0000-0000-0000-000000007a09', '00000000-0000-0000-0000-00000000a701', 1, 3),
+  ('00000000-0000-0000-0000-000000007a0b', '00000000-0000-0000-0000-00000000a701', 1, 4);
 -- A completed session 3 days ago keeps student "trained" active.
 insert into public.workout_sessions (user_id, enrollment_id, workout_day_id, block_position, week, day_index, completed_at, client_id) values
   ('00000000-0000-0000-0000-000000007a0b', '00000000-0000-0000-0000-000000027a0b', '00000000-0000-0000-0000-00000000e701', 1, 1, 1,
@@ -113,8 +122,8 @@ select is((select count(*)::int from public.alerts), 0, 'a student never reads a
 select is((select count(*)::int from public.alert_settings), 0, 'a student does not read alert settings');
 reset role;
 
--- The week moves on: the old check-in is locked.
-update public.enrollments set starts_on = public.access_today() - 15 where id = '00000000-0000-0000-0000-000000027a01';
+-- The week moves on (she pressed "next week"): the old check-in is locked.
+update public.program_positions set week = 3 where user_id = '00000000-0000-0000-0000-000000007a01';
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000007a01", "role": "authenticated"}';
 select is(
