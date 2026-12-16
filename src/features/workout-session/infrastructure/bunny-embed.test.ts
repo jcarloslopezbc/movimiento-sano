@@ -15,10 +15,16 @@ describe("embedUrl", () => {
     expect(url.origin + url.pathname).toBe(`https://player.mediadelivery.net/embed/79941/${GUID}`);
     expect(url.searchParams.get("expires")).toBe(String(expires));
     expect(url.searchParams.get("token")).toBe(createHash("sha256").update(`secret-key${GUID}${expires}`).digest("hex"));
+    expect(url.searchParams.get("preload")).toBe("false");
   });
 
   it("is unsigned while no token key is configured", () => {
-    expect(embedUrl({ libraryId: "79941", tokenKey: null }, GUID, new Date())).toBe(`https://player.mediadelivery.net/embed/79941/${GUID}`);
+    expect(embedUrl({ libraryId: "79941", tokenKey: null }, GUID, new Date())).toBe(`https://player.mediadelivery.net/embed/79941/${GUID}?preload=false`);
+  });
+
+  it("does not preload the video: the player downloads nothing until she presses play", () => {
+    const url = new URL(embedUrl({ libraryId: "79941", tokenKey: null }, GUID, new Date()));
+    expect(url.searchParams.get("preload")).toBe("false");
   });
 });
 
