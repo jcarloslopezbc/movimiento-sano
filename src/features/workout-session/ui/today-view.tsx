@@ -5,11 +5,11 @@ import { isWeekDone, NextWeekCard } from "@/features/next-week/ui/next-week-card
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
-import { MODE_BY_ENVIRONMENT } from "./modes";
 import { OfflineSyncProvider } from "./offline-sync";
-import type { TodayPage } from "./today-data";
+import type { TodayScreen } from "./today-data";
+import { TodayDays } from "./today-days-view";
 import { TodaySnapshotWriter } from "./today-snapshot-writer";
-import { ProgramsLink, WorkoutScreen } from "./workout-screen";
+import { ProgramsLink } from "./workout-screen";
 
 // The Today screen (odd/tasks/e5-workout-session.md S1-S3): her workout, or why there is none.
 
@@ -26,7 +26,7 @@ function Message({ title, children }: { title: string; children: React.ReactNode
 
 const DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export function TodayView({ today }: { today: TodayPage }) {
+export function TodayView({ today }: { today: TodayScreen }) {
   switch (today.status) {
     case "no_enrollment":
       return (
@@ -68,12 +68,13 @@ export function TodayView({ today }: { today: TodayPage }) {
     case "ready": {
       // The next-week button (odd/tasks/e21-week-by-completion.md S3): above the workout once the week
       // is done, so it is the first thing she sees; below it while days are pending.
-      const weekDone = isWeekDone(today.days, today.completedDays);
+      const { shown } = today;
+      const weekDone = isWeekDone(shown.days, shown.completedDays);
       return (
-        <OfflineSyncProvider userId={today.userId}>
-          <TodaySnapshotWriter userId={today.userId} modo={MODE_BY_ENVIRONMENT[today.environment]} />
+        <OfflineSyncProvider userId={shown.userId}>
+          <TodaySnapshotWriter userId={shown.userId} environment={today.environment} pages={today.week} />
           {weekDone ? <NextWeekCard weekDone /> : null}
-          <WorkoutScreen today={today} />
+          <TodayDays shown={shown} week={today.week} />
           {weekDone ? null : <NextWeekCard weekDone={false} />}
         </OfflineSyncProvider>
       );

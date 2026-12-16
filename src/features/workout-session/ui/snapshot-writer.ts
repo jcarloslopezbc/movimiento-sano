@@ -8,7 +8,9 @@ import { applySent, mergeSnapshot, type SnapshotWeek, type TodaySnapshot } from 
 // sets are sent, the refresh waits until the sends settle (`settleMs` without another), so a workout
 // costs one week read, not one per set (S7, review R4-002).
 
-export type SnapshotRequest = { userId: string; modo: string };
+// `week`: her week Today already loaded (odd/tasks/e22-instant-day-switch.md S4); without it the
+// writer asks the server for it.
+export type SnapshotRequest = { userId: string; modo: string; week?: SnapshotWeek };
 
 export function createSnapshotWriter(deps: {
   fetchWeek: (modo: string) => Promise<SnapshotWeek | null>;
@@ -33,10 +35,10 @@ export function createSnapshotWriter(deps: {
     return request;
   }
 
-  async function write({ userId, modo }: SnapshotRequest): Promise<void> {
+  async function write({ userId, modo, week: loaded }: SnapshotRequest): Promise<void> {
     if (stopped.has(userId)) return;
     const startedAt = accepted;
-    const week = await deps.fetchWeek(modo);
+    const week = loaded ?? (await deps.fetchWeek(modo));
     // Another student signed in on this phone meanwhile: her week is not stored under this page's user.
     if (!week || week.days.some((day) => day.userId !== userId)) return;
     // She started signing out while the week was on its way.

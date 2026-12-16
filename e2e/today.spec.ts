@@ -98,6 +98,68 @@ test("an intermediate student follows the routines for every level, unless one i
   await expect(page.getByRole("heading", { level: 1, name: "Pierna intermedio" })).toBeVisible();
 });
 
+// odd/tasks/e22-instant-day-switch.md S3: the phone has her week; another day shows without asking the
+// server, the URL follows (back and forward too), and a day she logged in shows it when she returns.
+test("a student switches between the days of her week at once, and back shows the day she left", async ({ page }) => {
+  const email = uniqueEmail("hoy-dias");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "home", "basic");
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  // The rest of her week arrives after the day.
+  await expect(page.locator('[data-week="loaded"]')).toHaveCount(1);
+
+  // Pages of Today asked for while she switches (prefetches of a link aside).
+  const todayRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/app" && !request.headers()["next-router-prefetch"]) todayRequests.push(request.url());
+  });
+  const days = page.getByRole("navigation", { name: "Días de la semana" });
+  await days.getByRole("link", { name: "Día 2" }).click();
+  await expect(page).toHaveURL("/app?dia=2&modo=casa");
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await expect(days.getByRole("link", { name: "Día 2" })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await days.getByRole("link", { name: "Día 1 · hoy" }).click();
+  await expect(page).toHaveURL("/app?dia=1&modo=casa");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  expect(todayRequests).toEqual([]);
+
+  // A set saved on day 1 is there when she comes back from day 2.
+  const firstSet = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await firstSet.getByLabel("Peso (kg)").fill("20");
+  await firstSet.getByLabel("Repeticiones").fill("12");
+  await firstSet.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(firstSet.getByText("Guardada")).toBeVisible();
+  await days.getByRole("link", { name: "Día 2" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await days.getByRole("link", { name: "Día 1 · hoy" }).click();
+  await expect(firstSet.getByLabel("Peso (kg)")).toHaveValue("20");
+  await expect(firstSet.getByLabel("Repeticiones")).toHaveValue("12");
+  await expect(firstSet.getByText("Guardada")).toBeVisible();
+
+  // Today without a day in the URL is her next day, also after the week was refreshed on another day.
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(page.locator('[data-week="loaded"]')).toHaveCount(1);
+  const secondSet = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 2" });
+  await secondSet.getByLabel("Peso (kg)").fill("20");
+  await secondSet.getByLabel("Repeticiones").fill("12");
+  await secondSet.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(secondSet.getByText("Guardada")).toBeVisible();
+  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === "/app" && response.request().headers()["rsc"] === "1");
+  await days.getByRole("link", { name: "Día 2" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
+  await refreshed;
+  await page.goBack();
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+});
+
 test("a student sees today's day of her routine, its video and its exercises, and can open another day", async ({ page }) => {
   const email = uniqueEmail("hoy-casa");
   await createUserWithPassword(email, PASSWORD);
@@ -227,9 +289,15 @@ test("Today keeps a copy of her week on the phone for offline use, only while sh
   expect(anonymous.status()).toBeGreaterThanOrEqual(300);
   expect(anonymous.status()).toBeLessThan(400);
 
+  // The copy is written from the week Today loaded, without asking for it again (odd/tasks/e22-instant-day-switch.md S4).
+  const snapshotRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/app/today-snapshot") snapshotRequests.push(request.url());
+  });
   await signInWithPassword(page, email, PASSWORD);
   await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
   await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+  expect(snapshotRequests).toEqual([]);
   const [home] = await page.evaluate(readSnapshots);
   expect(home!.environment).toBe("home");
   expect(Object.keys(home!.weeks)).toEqual(["home"]);
