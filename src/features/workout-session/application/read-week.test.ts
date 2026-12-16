@@ -102,7 +102,8 @@ describe("readWeek", () => {
 // in the same version, so the phone switches days without asking the server again.
 describe("readTodayWeek", () => {
   it("reads the day she asks for and every day of the week in the version shown", async () => {
-    const { today, week } = await readTodayWeek(repository(), { userId: "u-1", today: "2026-12-01", dayIndex: 2, environment: "gym" });
+    const { today, week: read } = await readTodayWeek(repository(), { userId: "u-1", today: "2026-12-01", dayIndex: 2, environment: "gym" });
+    const week = await read;
 
     expect(today).toMatchObject({ status: "ready", environment: "gym", day: { id: "g-2" } });
     expect(week.map((day) => day.day.id)).toEqual(["g-1", "g-2", "g-3"]);
@@ -110,7 +111,7 @@ describe("readTodayWeek", () => {
   });
 
   it("uses the version Today opens by default when she did not choose one", async () => {
-    const { week } = await readTodayWeek(repository(), { userId: "u-1", today: "2026-12-01", dayIndex: null, environment: null });
+    const week = await (await readTodayWeek(repository(), { userId: "u-1", today: "2026-12-01", dayIndex: null, environment: null })).week;
 
     expect(week.map((day) => [day.day.id, day.environment])).toEqual([
       ["h-1", "home"],
@@ -121,7 +122,7 @@ describe("readTodayWeek", () => {
 
   it("reads what the days share once", async () => {
     const repo = repository();
-    await readTodayWeek(repo, { userId: "u-1", today: "2026-12-01", dayIndex: 1, environment: "gym" });
+    await (await readTodayWeek(repo, { userId: "u-1", today: "2026-12-01", dayIndex: 1, environment: "gym" })).week;
 
     expect(repo.activeEnrollment).toHaveBeenCalledTimes(1);
     expect(repo.routinesForBlock).toHaveBeenCalledTimes(1);
@@ -132,6 +133,25 @@ describe("readTodayWeek", () => {
     const { today, week } = await readTodayWeek(repository({ activeEnrollment: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01", dayIndex: null, environment: null });
 
     expect(today).toEqual({ status: "no_enrollment" });
-    expect(week).toEqual([]);
+    expect(await week).toEqual([]);
+  });
+
+  it("has the day before the rest of the week is read", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const repo = repository({ exercises: vi.fn(async (dayId: string) => (dayId === "g-1" ? [] : (await held, []))) });
+    const { today, week } = await readTodayWeek(repo, { userId: "u-1", today: "2026-12-01", dayIndex: 1, environment: "gym" });
+
+    expect(today).toMatchObject({ status: "ready", day: { id: "g-1" } });
+    release();
+    expect((await week).map((day) => day.day.id)).toEqual(["g-1", "g-2", "g-3"]);
+  });
+
+  it("fails only the week when a read of another day fails", async () => {
+    const repo = repository({ exercises: vi.fn(async (dayId: string) => (dayId === "g-1" ? [] : Promise.reject(new Error("exercises down")))) });
+    const { today, week } = await readTodayWeek(repo, { userId: "u-1", today: "2026-12-01", dayIndex: 1, environment: "gym" });
+
+    expect(today).toMatchObject({ status: "ready" });
+    await expect(week).rejects.toThrow("exercises down");
   });
 });

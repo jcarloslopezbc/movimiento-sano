@@ -32,10 +32,11 @@ export type TodayPage =
 
 // The Today screen: why there is no workout, or the day she asked for and every day of its week, so the
 // phone switches days without asking the server again (odd/tasks/e22-instant-day-switch.md S2).
-// `environment`: the version of the week (the one asked for, else Today's default).
+// `week` comes after `shown`, streamed to the page; `environment`: the version of the week (the one
+// asked for, else Today's default).
 export type TodayScreen =
   | Exclude<TodayPage, { status: "ready" }>
-  | { status: "ready"; shown: Extract<TodayPage, { status: "ready" }>; week: Extract<TodayPage, { status: "ready" }>[]; environment: Environment };
+  | { status: "ready"; shown: Extract<TodayPage, { status: "ready" }>; week: Promise<Extract<TodayPage, { status: "ready" }>[]>; environment: Environment };
 
 export { MODE_BY_ENVIRONMENT, parseMode } from "./modes";
 
@@ -75,8 +76,10 @@ export async function loadToday(dia: string | string[] | undefined, modo?: strin
     environment: parseMode(modo),
   });
   if (today.status !== "ready") return today;
-  const pages = week.map((day) => toPage(day, userId));
-  const shown = pages[week.indexOf(today)] ?? toPage(today, userId);
+  const shown = toPage(today, userId);
+  // The day shown keeps its page (and its session client id) in the week.
+  const pages = week.then((days) => days.map((day) => (day === today ? shown : toPage(day, userId))));
+  pages.catch(() => undefined);
   return { status: "ready", shown, week: pages, environment: parseMode(modo) ?? today.environment };
 }
 

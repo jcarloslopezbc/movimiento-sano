@@ -7,15 +7,17 @@ import { useOfflineSync } from "./offline-sync";
 import type { Environment } from "../domain/workout";
 import { MODE_BY_ENVIRONMENT } from "./modes";
 import type { TodayPage } from "./today-data";
+import { useStreamedWeek } from "./today-days-view";
 import { toSnapshotWeek } from "./today-snapshot";
 
 // Keeps the phone's copy of her week up to date (odd/tasks/e20-offline-today.md S2, S7): with the week
 // Today loaded when it shows her workout (odd/tasks/e22-instant-day-switch.md S4), and once the sets
 // or the finish she sends settle (or when she leaves Today first), read from the server again. Best
 // effort: offline, signed out or with storage blocked, the copy she has stays as it is.
-export function TodaySnapshotWriter({ userId, environment, pages }: { userId: string; environment: Environment; pages: Extract<TodayPage, { status: "ready" }>[] }) {
+export function TodaySnapshotWriter({ userId, environment, pages }: { userId: string; environment: Environment; pages: Promise<Extract<TodayPage, { status: "ready" }>[]> }) {
   const modo = MODE_BY_ENVIRONMENT[environment];
-  const week = useMemo(() => toSnapshotWeek(environment, pages), [environment, pages]);
+  const streamed = useStreamedWeek(pages);
+  const week = useMemo(() => (streamed && streamed.length > 0 ? toSnapshotWeek(environment, streamed) : null), [environment, streamed]);
   const { statuses } = useOfflineSync();
   const saved = Object.values(statuses).filter((status) => status.state === "saved").length;
 
@@ -25,7 +27,7 @@ export function TodaySnapshotWriter({ userId, environment, pages }: { userId: st
   }, [userId]);
 
   useEffect(() => {
-    if (typeof indexedDB === "undefined") return;
+    if (!week || typeof indexedDB === "undefined") return;
     void snapshotWriter.refresh({ userId, modo, week });
   }, [userId, modo, week]);
 

@@ -106,6 +106,8 @@ test("a student switches between the days of her week at once, and back shows th
   enrollWithHomeRoutine(email, "home", "basic");
   await signInWithPassword(page, email, PASSWORD);
   await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  // The rest of her week arrives after the day.
+  await expect(page.locator('[data-week="loaded"]')).toHaveCount(1);
 
   // Pages of Today asked for while she switches (prefetches of a link aside).
   const todayRequests: string[] = [];
@@ -143,6 +145,7 @@ test("a student switches between the days of her week at once, and back shows th
   // Today without a day in the URL is her next day, also after the week was refreshed on another day.
   await page.goto("/app");
   await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(page.locator('[data-week="loaded"]')).toHaveCount(1);
   const secondSet = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 2" });
   await secondSet.getByLabel("Peso (kg)").fill("20");
   await secondSet.getByLabel("Repeticiones").fill("12");

@@ -74,7 +74,7 @@ export function TodayView({ today }: { today: TodayScreen }) {
         <OfflineSyncProvider userId={shown.userId}>
           <TodaySnapshotWriter userId={shown.userId} environment={today.environment} pages={today.week} />
           {weekDone ? <NextWeekCard weekDone /> : null}
-          <TodayDays week={today.week} renderedDayId={shown.day.id} />
+          <TodayDays shown={shown} week={today.week} />
           {weekDone ? null : <NextWeekCard weekDone={false} />}
         </OfflineSyncProvider>
       );
