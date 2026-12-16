@@ -3,7 +3,7 @@
 -- the coach's selector, and every content gate reads it instead of the calendar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(43);
 
 -- Fixtures (as postgres): a 3-block program; enrollments that started 40 days ago (the calendar
 -- would say block 2, week 2).
@@ -76,6 +76,15 @@ select throws_ok(
 select throws_ok(
   $$select public.advance_week('00000000-0000-0000-0000-00000000a211', 2, 1, '{}', repeat('x', 1001))$$,
   '22023', null, 'the reason has at most 1000 characters');
+select throws_ok(
+  $$select public.advance_week('00000000-0000-0000-0000-00000000a211', 2, 1, '{2,2}', null)$$,
+  '22023', null, 'a missing day is listed once');
+select throws_ok(
+  $$select public.advance_week('00000000-0000-0000-0000-00000000a211', 2, 1, array[1, null]::smallint[], null)$$,
+  '22023', null, 'a missing day is never empty');
+select throws_ok(
+  $$insert into public.week_advances (user_id, program_id, to_block, to_week, kind) values ('00000000-0000-0000-0000-000000002101', '00000000-0000-0000-0000-00000000a211', 3, 1, 'student')$$,
+  '42501', null, 'she cannot write an advance directly');
 select results_eq(
   $$select count(*)::integer from public.program_position('00000000-0000-0000-0000-000000002102', '00000000-0000-0000-0000-00000000a211')$$,
   $$values (0)$$,
@@ -97,6 +106,8 @@ select results_eq(
   $$values (1, 4, false)$$,
   'week 4 of her last bought block does not move');
 select is((select count(*)::integer from public.week_advances where user_id = '00000000-0000-0000-0000-000000002102'), 3, 'a press that does not move records nothing');
+select is((select count(*)::integer from public.week_advances where user_id = '00000000-0000-0000-0000-000000002101'), 0,
+  'she reads none of another student''s advances (nor their reasons)');
 
 -- S4: buying the next block (a new enrollment) neither moves her nor skips the rest of her block.
 reset role;
