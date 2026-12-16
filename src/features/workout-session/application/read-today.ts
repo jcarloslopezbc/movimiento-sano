@@ -1,6 +1,6 @@
 import { suggestProgression } from "@/features/progression/domain/progression";
 
-import { currentPosition, nextDayIndex, routineWeek } from "../domain/today";
+import { nextDayIndex, routineWeek } from "../domain/today";
 import type { DaySummary, Environment, RoutineVersion, Today } from "../domain/workout";
 import type { WorkoutRepository } from "./ports";
 
@@ -15,7 +15,7 @@ export async function readToday(
 ): Promise<Today> {
   const enrollment = await repository.activeEnrollment(request.userId, request.today);
   if (!enrollment) return { status: "no_enrollment" };
-  const position = currentPosition(enrollment, request.today);
+  const position = enrollment.position;
   if (!position) return { status: "not_started", programTitle: enrollment.programTitle, startsOn: enrollment.startsOn };
   const profile = await repository.profile(request.userId);
   if (!profile) return { status: "no_onboarding" };

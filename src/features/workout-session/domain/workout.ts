@@ -3,13 +3,16 @@ import type { DayExercise } from "@/features/program/domain/day-exercise";
 import type { BlockRule, ExerciseSession, Suggestion } from "@/features/progression/domain/progression";
 
 import type { SessionDiaryRecord } from "./session-diary";
-import type { EnrollmentClock } from "./today";
+import type { Position } from "./today";
 
 // What the Today screen shows (odd/tasks/e5-workout-session.md S1, S2, S6).
 
 export type Video = { provider: "bunny" | "youtube" | "loom"; providerId: string; libraryId: string | null; title: string };
 
-export type ActiveEnrollment = EnrollmentClock & { id: string; programId: string; programTitle: string; blockCount: number };
+// The enrollment the app shows and where she is in its program (odd/tasks/e21-week-by-completion.md S2):
+// the position is stored in the database (`program_position`), never computed from dates; `id` is the
+// enrollment that holds her current block, where her sessions and check-ins go.
+export type ActiveEnrollment = { id: string; programId: string; programTitle: string; startsOn: string; blockCount: number; position: Position | null };
 export type Environment = "gym" | "home";
 export type Profile = { environment: Environment; level: "basic" | "intermediate" | "advanced" };
 export type Routine = { templateId: string; title: string; weekOffset: number };

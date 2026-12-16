@@ -14,11 +14,8 @@ function student(id: string, overrides: Partial<ActiveStudent> = {}): ActiveStud
     enrollmentId: `e-${id}`,
     programId: "p1",
     programTitle: "Guía Anual",
-    startsOn: "2026-12-01", // block 1, week 1 today
-    unlockOffset: 0,
-    blockFrom: null,
-    blockTo: null,
-    blockCount: 12,
+    startsOn: "2026-12-01",
+    position: { blockPosition: 1, weekInBlock: 1 },
     ...overrides,
   };
 }
@@ -107,14 +104,14 @@ describe("readCoachDashboard", () => {
     expect(result.kpis.activeStudents).toBe(11);
   });
 
-  it("never places a student past the last block of her program", async () => {
-    const longAgo = student("a", { startsOn: "2026-08-01", blockCount: 2 }); // drip would be block 5
+  it("shows her stored position, not one from dates", async () => {
+    const longAgo = student("a", { startsOn: "2026-08-01", position: { blockPosition: 2, weekInBlock: 4 } });
     const result = await readCoachDashboard({ source: source([longAgo]), progress: progress({}), alerts: alerts([]) }, TODAY);
     expect(result.recent[0]).toMatchObject({ blockPosition: 2, week: 4 });
   });
 
-  it("has no adherence for a student whose block has not started, and none to average with nobody", async () => {
-    const notStarted = student("a", { unlockOffset: -5 });
+  it("has no adherence for a student without a position, and none to average with nobody", async () => {
+    const notStarted = student("a", { position: null });
     const result = await readCoachDashboard({ source: source([notStarted]), progress: progress({}), alerts: alerts([]) }, TODAY);
     expect(result.recent[0]).toMatchObject({ blockPosition: null, week: null, adherence: null });
     expect(result.kpis.averageAdherence).toBeNull();

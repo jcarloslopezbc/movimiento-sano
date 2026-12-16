@@ -78,8 +78,11 @@ reset role;
 -- S3: a whole-program enrollment never goes past the program's last block.
 insert into public.enrollments (user_id, program_id, status, starts_on, source) values
   ('00000000-0000-0000-0000-000000001703', '00000000-0000-0000-0000-00000000a171', 'active', public.access_today() - 1000, 'manual');
+-- A stored position past the program's blocks (odd/tasks/e21-week-by-completion.md S2).
+insert into public.program_positions (user_id, program_id, block_position, week) values
+  ('00000000-0000-0000-0000-000000001703', '00000000-0000-0000-0000-00000000a171', 5, 1);
 select is(public.block_unlocked('00000000-0000-0000-0000-000000001703', '00000000-0000-0000-0000-00000000b102'), true,
-  'block 2 of a 2-block program is unlocked long after the start');
+  'block 2 of a 2-block program is unlocked when her position is past it');
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000001703", "role": "authenticated"}';
 select results_eq(

@@ -4,7 +4,7 @@ import type { CheckInInput } from "../domain/check-in";
 import type { CheckInRepository } from "./ports";
 import { readCheckIn, saveCheckIn } from "./check-in";
 
-const ENROLLMENT = { id: "e-1", programId: "p-1", programTitle: "Guía", startsOn: "2026-12-01", unlockOffset: 0, blockFrom: null, blockTo: null, blockCount: 12 };
+const ENROLLMENT = { id: "e-1", programId: "p-1", programTitle: "Guía", startsOn: "2026-12-01", blockCount: 12, position: { blockPosition: 1, weekInBlock: 1 } };
 const DAYS = [
   { id: "d-1", dayIndex: 1, title: "Pierna", video: null },
   { id: "d-2", dayIndex: 2, title: "Torso", video: null },
@@ -28,9 +28,9 @@ function repository(overrides: Partial<CheckInRepository> = {}): CheckInReposito
 }
 
 describe("readCheckIn", () => {
-  it("has nothing without an active enrollment or before it starts", async () => {
+  it("has nothing without an active enrollment or a position", async () => {
     expect(await readCheckIn(repository({ activeEnrollment: vi.fn(async () => null) }), { userId: "u", today: "2026-12-03" })).toEqual({ status: "none" });
-    expect(await readCheckIn(repository(), { userId: "u", today: "2026-11-30" })).toEqual({ status: "none" });
+    expect(await readCheckIn(repository({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: null })) }), { userId: "u", today: "2026-12-03" })).toEqual({ status: "none" });
   });
 
   it("does not prompt mid-week with sessions pending", async () => {
@@ -57,9 +57,9 @@ describe("readCheckIn", () => {
     expect(done).toMatchObject({ prompt: true });
   });
 
-  it("prompts on the week's last day without a check-in", async () => {
+  it("never prompts because of a calendar day (odd/tasks/e21-week-by-completion.md S6)", async () => {
     const result = await readCheckIn(repository(), { userId: "u", today: "2026-12-07" });
-    expect(result).toMatchObject({ prompt: true });
+    expect(result).toMatchObject({ prompt: false });
   });
 
   it("does not prompt once answered, and suggests the library video for her pain zones", async () => {
@@ -68,7 +68,7 @@ describe("readCheckIn", () => {
   });
 
   it("closes the month at week 4 and still works without a published routine", async () => {
-    const week4 = await readCheckIn(repository(), { userId: "u", today: "2026-12-23" });
+    const week4 = await readCheckIn(repository({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: { blockPosition: 1, weekInBlock: 4 } })) }), { userId: "u", today: "2026-12-03" });
     expect(week4).toMatchObject({ week: 4, scopes: ["week", "month"] });
     const noRoutine = await readCheckIn(repository({ routinesForBlock: vi.fn(async () => []) }), { userId: "u", today: "2026-12-03" });
     expect(noRoutine).toMatchObject({ status: "ready", prompt: false });
@@ -86,8 +86,8 @@ describe("saveCheckIn", () => {
   });
 
   it("saves the monthly close with the same answers at week 4", async () => {
-    const repo = repository();
-    await saveCheckIn(repo, { userId: "u", today: "2026-12-23", raw });
+    const repo = repository({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: { blockPosition: 1, weekInBlock: 4 } })) });
+    await saveCheckIn(repo, { userId: "u", today: "2026-12-03", raw });
     expect(vi.mocked(repo.save).mock.calls.map(([key]) => [key.scope, key.week])).toEqual([["week", 4], ["month", 4]]);
   });
 

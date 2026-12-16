@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isLastDayOfBlockWeek, PAIN_ZONES, parseCheckIn, scopesFor, shouldPrompt, suggestVideo } from "./check-in";
+import { PAIN_ZONES, parseCheckIn, scopesFor, shouldPrompt, suggestVideo } from "./check-in";
 
 describe("parseCheckIn", () => {
   it("accepts fatigue, progress and no pain, dropping any zones", () => {
@@ -53,22 +53,10 @@ describe("scopesFor", () => {
 });
 
 describe("shouldPrompt", () => {
-  it("asks when the week is completed or ended, and she has not answered", () => {
-    expect(shouldPrompt({ weekCompleted: true, lastDayOfWeek: false, answered: false })).toBe(true);
-    expect(shouldPrompt({ weekCompleted: false, lastDayOfWeek: true, answered: false })).toBe(true);
-    expect(shouldPrompt({ weekCompleted: false, lastDayOfWeek: false, answered: false })).toBe(false);
-    expect(shouldPrompt({ weekCompleted: true, lastDayOfWeek: true, answered: true })).toBe(false);
-  });
-});
-
-describe("isLastDayOfBlockWeek", () => {
-  it("is the seventh day of each 7-day week of the block", () => {
-    expect(isLastDayOfBlockWeek("2026-12-01", "2026-12-06")).toBe(false);
-    expect(isLastDayOfBlockWeek("2026-12-01", "2026-12-07")).toBe(true);
-    expect(isLastDayOfBlockWeek("2026-12-01", "2026-12-14")).toBe(true);
-    expect(isLastDayOfBlockWeek("2026-12-01", "2026-12-28")).toBe(true);
-    expect(isLastDayOfBlockWeek("2026-12-01", "2026-12-29")).toBe(false);
-    expect(isLastDayOfBlockWeek("2026-12-10", "2026-12-01")).toBe(false);
+  it("asks when the week is completed and she has not answered", () => {
+    expect(shouldPrompt({ weekCompleted: true, answered: false })).toBe(true);
+    expect(shouldPrompt({ weekCompleted: false, answered: false })).toBe(false);
+    expect(shouldPrompt({ weekCompleted: true, answered: true })).toBe(false);
   });
 });
 

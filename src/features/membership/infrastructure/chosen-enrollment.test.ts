@@ -17,7 +17,7 @@ type Row = {
   program: { title: string; is_published: boolean };
 };
 
-const base = { unlock_offset: 0, block_from: null, block_to: null };
+const base = {};
 
 function row(id: string, startsOn: string, selectedAt: string | null): Row {
   return {
@@ -34,7 +34,7 @@ function row(id: string, startsOn: string, selectedAt: string | null): Row {
 
 // A tiny stand-in for the PostgREST builder: it keeps the rows, applies every `.order()` like Postgres
 // does (nulls last on a descending order unless told otherwise) and honours `.limit()`.
-function fakeSupabase(rows: Row[]): SupabaseClient {
+function fakeSupabase(rows: Row[], position: (target: string, program: string) => unknown[] = () => []): SupabaseClient {
   const orders: { column: string; ascending: boolean; nullsFirst: boolean }[] = [];
   let limit = Infinity;
   const result = () => {
@@ -69,8 +69,15 @@ function fakeSupabase(rows: Row[]): SupabaseClient {
     maybeSingle: async () => ({ data: result()[0] ?? null, error: null }),
     then: (resolve: (value: unknown) => unknown) => resolve({ data: result(), error: null }),
   };
-  const rpc = async (name: string, args: { programs?: string[] }) =>
-    name === "program_block_counts" ? { data: (args.programs ?? []).map((program_id) => ({ program_id, block_count: 8 })), error: null } : { data: 8, error: null };
+  const rpc = async (name: string, args: { programs?: string[]; targets?: string[]; target?: string; program?: string }) => {
+    if (name === "program_block_counts") return { data: (args.programs ?? []).map((program_id) => ({ program_id, block_count: 8 })), error: null };
+    if (name === "program_position") return { data: position(args.target!, args.program!), error: null };
+    if (name === "program_positions_of") {
+      const rows = (args.targets ?? []).flatMap((target, index) => position(target, args.programs![index]!).map((row) => ({ user_id: target, ...(row as object) })));
+      return { data: rows, error: null };
+    }
+    return { data: 8, error: null };
+  };
   return { from: () => builder, rpc: vi.fn(rpc) } as unknown as SupabaseClient;
 }
 
@@ -127,14 +134,26 @@ describe("the coach dashboard list", () => {
   });
 });
 
-describe("the coach dashboard block counts", () => {
-  it("are read with one call however many programs the students follow", async () => {
-    const rows = Array.from({ length: 30 }, (_, index) => ({ ...row(`e${index}`, "2026-12-01", null), user_id: `u${index}` }));
-    const supabase = fakeSupabase(rows);
+// odd/tasks/e21-week-by-completion.md S2: the coach sees the stored position the student sees.
+describe("the coach dashboard positions", () => {
+  it("are each student's stored position, in the enrollment that holds her block, read in one call", async () => {
+    const rows = Array.from({ length: 3 }, (_, index) => ({ ...row(`e${index}`, "2026-12-01", null), user_id: `u${index}` }));
+    const supabase = fakeSupabase(rows, (target) => [{ block_position: 2, week: 3, enrollment_id: `held-${target}` }]);
     const source = createSupabaseDashboardSource(supabase, { emails: async () => new Map(), pendingTransfers: async () => [] as never });
     const students = await source.activeStudents(today);
-    expect(students).toHaveLength(30);
-    expect(students.every((student) => student.blockCount === 8)).toBe(true);
+    expect(students.map((student) => [student.userId, student.enrollmentId, student.position])).toEqual(
+      expect.arrayContaining([
+        ["u0", "held-u0", { blockPosition: 2, weekInBlock: 3 }],
+        ["u1", "held-u1", { blockPosition: 2, weekInBlock: 3 }],
+        ["u2", "held-u2", { blockPosition: 2, weekInBlock: 3 }],
+      ]),
+    );
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    expect(supabase.rpc).toHaveBeenCalledWith("program_positions_of", { targets: expect.arrayContaining(["u0", "u1", "u2"]), programs: expect.arrayContaining(["p-e0", "p-e1", "p-e2"]) });
+  });
+
+  it("are none for a student without a position", async () => {
+    const source = createSupabaseDashboardSource(fakeSupabase([row("e0", "2026-12-01", null)]), { emails: async () => new Map(), pendingTransfers: async () => [] as never });
+    expect((await source.activeStudents(today))[0]).toMatchObject({ enrollmentId: "e0", position: null });
   });
 });

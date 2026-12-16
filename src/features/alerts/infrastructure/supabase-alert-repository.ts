@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+
 import type { ActiveStudent, AlertRepository, DashboardSource } from "../application/ports";
 import type { AlertKind, AlertRecord, AlertStatus } from "../domain/alerts";
 import type { AlertSettings } from "../domain/settings";
@@ -100,23 +101,11 @@ type EnrollmentRow = {
   user_id: string;
   program_id: string;
   starts_on: string;
-  unlock_offset: number;
-  block_from: number | null;
-  block_to: number | null;
   program: { title: string } | null;
   created_at: string;
 };
 
 const ENROLLMENT_LIMIT = 1000;
-
-// Blocks of each program in one call (`program_block_counts`, the same count the SQL grant and drip
-// use): one call per program exhausts connections when students follow hundreds of programs.
-async function readBlockCounts(supabase: SupabaseClient, programIds: string[]): Promise<Map<string, number>> {
-  if (programIds.length === 0) return new Map();
-  const { data, error } = await supabase.rpc("program_block_counts", { programs: programIds });
-  if (error) fail("count the blocks of the programs", error);
-  return new Map((data as { program_id: string; block_count: number }[]).map((row) => [row.program_id, row.block_count]));
-}
 
 // Same rule as `generate_alerts()` for who counts as active: status active, started, not ended, program
 // published. A student with several enrollments counts once, by the one she chose, else the latest
@@ -129,7 +118,7 @@ export function createSupabaseDashboardSource(
     async activeStudents(today) {
       const { data, error } = await supabase
         .from("enrollments")
-        .select("id, user_id, program_id, starts_on, unlock_offset, block_from, block_to, created_at, program:programs!inner(title)")
+        .select("id, user_id, program_id, starts_on, created_at, program:programs!inner(title)")
         .eq("status", "active")
         .eq("program.is_published", true)
         .lte("starts_on", today)
@@ -142,7 +131,6 @@ export function createSupabaseDashboardSource(
         .limit(ENROLLMENT_LIMIT);
       if (error) fail("list the active enrollments", error);
       const rows = (data as unknown as EnrollmentRow[]).filter((row) => row.program);
-      const blockCounts = await readBlockCounts(supabase, [...new Set(rows.map((row) => row.program_id))]);
       const seen = new Set<string>();
       const students: ActiveStudent[] = [];
       for (const row of rows) {
@@ -154,16 +142,32 @@ export function createSupabaseDashboardSource(
           programId: row.program_id,
           programTitle: row.program.title,
           startsOn: row.starts_on,
-          unlockOffset: row.unlock_offset,
-          blockFrom: row.block_from,
-          blockTo: row.block_to,
-          blockCount: blockCounts.get(row.program_id) ?? 0,
+          position: null,
         });
       }
       // The query picks each student's program (chosen first); the list itself stays most recently
       // started first, newest enrollment first on the same day, as the dashboard shows it.
       const started = new Map(rows.map((row) => [row.id, `${row.starts_on}|${row.created_at}`]));
-      return students.sort((a, b) => started.get(b.enrollmentId)!.localeCompare(started.get(a.enrollmentId)!));
+      students.sort((a, b) => started.get(b.enrollmentId)!.localeCompare(started.get(a.enrollmentId)!));
+      // Her stored position and the enrollment holding it, as the Today screen reads them, for every
+      // student in one call (odd/tasks/e21-week-by-completion.md S2).
+      if (students.length > 0) {
+        const { data: positions, error: positionError } = await supabase.rpc("program_positions_of", {
+          targets: students.map((student) => student.userId),
+          programs: students.map((student) => student.programId),
+        });
+        if (positionError) fail("read the program positions", positionError);
+        const byStudent = new Map(
+          ((positions ?? []) as { user_id: string; block_position: number; week: number; enrollment_id: string }[]).map((row) => [row.user_id, row]),
+        );
+        for (const student of students) {
+          const at = byStudent.get(student.userId);
+          if (!at) continue;
+          student.position = { blockPosition: at.block_position, weekInBlock: at.week };
+          student.enrollmentId = at.enrollment_id;
+        }
+      }
+      return students;
     },
 
     pendingTransfers: collaborators.pendingTransfers,

@@ -2,7 +2,6 @@
 // Fatigue, progress and pain are required; the zones are required when there was pain. The zones
 // are the Stitch list and also the library's zones. Pure rules, no I/O.
 
-import { daysBetween } from "@/features/progress/domain/dates";
 
 export const PAIN_ZONES = ["Lumbar", "Rodilla", "Cadera", "Suelo pélvico", "Hombro", "Tobillo", "Cuello", "Muñeca"] as const;
 
@@ -16,8 +15,6 @@ export type ParsedCheckIn = { ok: true; value: CheckInInput } | { ok: false; err
 
 const MAX_NOTES = 2000;
 const WEEKS_PER_BLOCK = 4;
-const DAYS_PER_BLOCK = 28;
-const DAYS_PER_WEEK = 7;
 
 function yesNo(raw: unknown): boolean | null {
   return raw === "yes" ? true : raw === "no" ? false : null;
@@ -58,16 +55,10 @@ export function scopesFor(weekInBlock: number): CheckInScope[] {
   return weekInBlock >= WEEKS_PER_BLOCK ? ["week", "month"] : ["week"];
 }
 
-// Today asks for it when she completed the week's sessions or the week's last day came, unless she
-// already answered this week.
-export function shouldPrompt(state: { weekCompleted: boolean; lastDayOfWeek: boolean; answered: boolean }): boolean {
-  return !state.answered && (state.weekCompleted || state.lastDayOfWeek);
-}
-
-// The seventh day of a week of the 28-day block counted from the enrollment start.
-export function isLastDayOfBlockWeek(startsOn: string, today: string): boolean {
-  const days = daysBetween(startsOn, today);
-  return days >= 0 && ((days % DAYS_PER_BLOCK) % DAYS_PER_WEEK) === DAYS_PER_WEEK - 1;
+// Today asks for it when she completed the week's sessions, unless she already answered this week. No
+// calendar day asks for it (odd/tasks/e21-week-by-completion.md S6: weeks are not dates any more).
+export function shouldPrompt(state: { weekCompleted: boolean; answered: boolean }): boolean {
+  return !state.answered && state.weekCompleted;
 }
 
 function normalize(zone: string): string {

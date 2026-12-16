@@ -11,12 +11,10 @@ const ENROLLMENT: ActiveEnrollment = {
   programId: "p-1",
   programTitle: "Guía anual",
   startsOn: "2026-12-01",
-  unlockOffset: 0,
-  blockFrom: null,
-  blockTo: 3,
   blockCount: 12,
+  position: { blockPosition: 2, weekInBlock: 1 },
 };
-const BLOCKS = Array.from({ length: 12 }, (_, index) => ({ position: index + 1, title: `Bloque ${index + 1}` }));
+const BLOCKS = Array.from({ length: 12 }, (_, index) => ({ position: index + 1, title: `Bloque ${index + 1}`, purchased: index < 3 }));
 const DAYS = [
   { weekFrom: 1, weekTo: 8, dayIndex: 1 },
   { weekFrom: 1, weekTo: 8, dayIndex: 2 },
@@ -42,8 +40,8 @@ describe("readProgress", () => {
     expect(repo.completedSessions).not.toHaveBeenCalled();
   });
 
-  it("says the program has not started yet", async () => {
-    const repo = repository({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, startsOn: "2027-02-01" })) });
+  it("says the program has not started yet when she has no position", async () => {
+    const repo = repository({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, startsOn: "2027-02-01", position: null })) });
     expect(await readProgress(repo, { userId: "u-1", today: "2027-01-04" })).toEqual({ status: "not_started", programTitle: "Guía anual", startsOn: "2027-02-01" });
   });
 
@@ -82,7 +80,7 @@ describe("readProgress", () => {
     expect(progress.blocks).toHaveLength(12);
     expect(progress.blocks[0]).toEqual({ position: 1, title: "Bloque 1", status: "completed", done: 2, prescribed: 8 });
     expect(progress.blocks[1]).toEqual({ position: 2, title: "Bloque 2", status: "current", weekInBlock: 1, done: 2, prescribed: 8 });
-    expect(progress.blocks[2]).toMatchObject({ status: "locked", unlocksOn: "2027-01-26", daysUntilUnlock: 22 });
+    expect(progress.blocks[2]).toEqual({ position: 3, title: "Bloque 3", status: "locked", opensAfterBlock: 2 });
     expect(progress.blocks[3]).toEqual({ position: 4, title: "Bloque 4", status: "not_purchased" });
   });
 

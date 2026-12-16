@@ -9,10 +9,8 @@ const ENROLLMENT: ActiveEnrollment = {
   programId: "p-1",
   programTitle: "Guía anual",
   startsOn: "2026-12-01",
-  unlockOffset: 0,
-  blockFrom: null,
-  blockTo: null,
   blockCount: 12,
+  position: { blockPosition: 1, weekInBlock: 1 },
 };
 const DAYS: DaySummary[] = [
   { id: "d-1", dayIndex: 1, title: "Pierna", video: null },
@@ -53,9 +51,9 @@ function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutReposito
 }
 
 describe("readToday", () => {
-  it("resolves her block, the routine of her environment and level, the routine week and the next day", async () => {
-    const repo = repository();
-    const today = await readToday(repo, { userId: "u-1", today: "2027-01-12" });
+  it("resolves her block from her stored position, the routine of her environment and level, the routine week and the next day", async () => {
+    const repo = repository({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: { blockPosition: 2, weekInBlock: 3 } })) });
+    const today = await readToday(repo, { userId: "u-1", today: "2026-12-01" });
     expect(today).toMatchObject({ status: "ready", blockPosition: 2, weekInBlock: 3, routineTitle: "Casa básico", nextDayIndex: 1, day: DAYS[0] });
     expect(repo.block).toHaveBeenCalledWith("p-1", 2);
     expect(repo.routinesForBlock).toHaveBeenCalledWith("b-2", "basic");
@@ -68,8 +66,8 @@ describe("readToday", () => {
   });
 
   it("skips the days she completed in this block week for the next one", async () => {
-    const repo = repository({ completedDays: vi.fn(async () => [1]) });
-    expect(await readToday(repo, { userId: "u-1", today: "2027-01-12" })).toMatchObject({ day: DAYS[1], nextDayIndex: 2, completedDays: [1] });
+    const repo = repository({ completedDays: vi.fn(async () => [1]), activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: { blockPosition: 2, weekInBlock: 3 } })) });
+    expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toMatchObject({ day: DAYS[1], nextDayIndex: 2, completedDays: [1] });
     expect(repo.completedDays).toHaveBeenCalledWith("e-1", 2, 3);
   });
 
@@ -101,7 +99,11 @@ describe("readToday", () => {
 
   it("says why there is no workout: no enrollment, not started, no onboarding, no routine", async () => {
     expect(await readToday(repository({ activeEnrollment: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual({ status: "no_enrollment" });
-    expect(await readToday(repository(), { userId: "u-1", today: "2026-11-30" })).toEqual({ status: "not_started", programTitle: "Guía anual", startsOn: "2026-12-01" });
+    expect(await readToday(repository({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: null })) }), { userId: "u-1", today: "2026-12-01" })).toEqual({
+      status: "not_started",
+      programTitle: "Guía anual",
+      startsOn: "2026-12-01",
+    });
     expect(await readToday(repository({ profile: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual({ status: "no_onboarding" });
     const noRoutine = { status: "no_routine", programTitle: "Guía anual", blockPosition: 1, blockTitle: "Bloque 2" };
     expect(await readToday(repository({ routinesForBlock: vi.fn(async () => []) }), { userId: "u-1", today: "2026-12-01" })).toEqual(noRoutine);

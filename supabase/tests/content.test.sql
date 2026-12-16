@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(69);
 
--- Fixtures (as postgres). Students: s1 active in P (day 30, so blocks 1-2), s2 expired,
+-- Fixtures (as postgres). Students: s1 active in P (on block 2, so blocks 1-2), s2 expired,
 -- s3 never enrolled, s4 active status but past its end date, s5 active in P from today.
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000101', 's1@test.local'),
@@ -55,6 +55,9 @@ insert into public.enrollments (user_id, program_id, status, starts_on, ends_on,
   ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-00000000a001', 'expired', (now() at time zone 'America/Mexico_City')::date - 30, null, 'stripe'),
   ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-00000000a001', 'active', (now() at time zone 'America/Mexico_City')::date - 400, (now() at time zone 'America/Mexico_City')::date - 1, 'stripe'),
   ('00000000-0000-0000-0000-000000000105', '00000000-0000-0000-0000-00000000a001', 'active', (now() at time zone 'America/Mexico_City')::date, null, 'manual');
+-- s1 reached block 2 of P (odd/tasks/e21-week-by-completion.md S2: stored, not the calendar).
+insert into public.program_positions (user_id, program_id, block_position, week) values
+  ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000a001', 2, 1);
 
 -- S1: the content tables exist.
 select has_table('public', t, 'table ' || t || ' exists') from unnest(array[
@@ -120,9 +123,9 @@ set constraints all deferred;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000101", "role": "authenticated"}';
 select is((select count(*)::int from public.programs), 1, 'a student sees only the published program they are enrolled in');
-select is((select count(*)::int from public.blocks), 2, 'a student on day 30 sees blocks 1 and 2 of published programs');
-select ok(not public.block_unlocked('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000b003'), 'block 3 is locked on day 30');
-select ok(public.block_unlocked('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000b002'), 'block 2 is unlocked on day 30');
+select is((select count(*)::int from public.blocks), 2, 'a student on block 2 sees blocks 1 and 2 of published programs');
+select ok(not public.block_unlocked('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000b003'), 'block 3 is locked on block 2');
+select ok(public.block_unlocked('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000b002'), 'block 2 is unlocked on block 2');
 select is((select count(*)::int from public.weeks), 1, 'weeks of locked blocks are hidden');
 select results_eq($$select title from public.workout_templates order by title$$, $$values ('Gym A')$$, 'only routines that an unlocked block uses are visible (Gym B is on locked block 3)');
 select set_eq(
@@ -192,11 +195,10 @@ select is((select count(*)::int from public.blocks
 select lives_ok(
   $$insert into public.blocks (program_id, position, title) values ('00000000-0000-0000-0000-00000000a002', 2, 'Core 2')$$,
   'a coach creates content');
-with changed as (
-    update public.enrollments set unlock_offset = 1
-    where user_id = '00000000-0000-0000-0000-000000000101' and program_id = '00000000-0000-0000-0000-00000000a001'
-    returning 1)
-select is(count(*)::int, 1, 'a coach overrides the unlock of an enrollment') from changed;
+select is(
+  (select block_position from public.set_program_position(
+    (select id from public.enrollments where user_id = '00000000-0000-0000-0000-000000000101' and program_id = '00000000-0000-0000-0000-00000000a001'), 3, 1)),
+  3, 'a coach moves a student to block 3');
 select ok(public.block_unlocked('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000b003'), 'staff can check a student''s access');
 select lives_ok(
   $$insert into public.enrollments (user_id, program_id, status, starts_on, source) values ('00000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-00000000a001', 'active', current_date, 'manual')$$,
@@ -204,7 +206,7 @@ select lives_ok(
 reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000101", "role": "authenticated"}';
-select is((select count(*)::int from public.blocks), 3, 'the override unlocks block 3 at once');
+select is((select count(*)::int from public.blocks), 3, 'the coach selector unlocks block 3 at once');
 reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000001ad", "role": "authenticated"}';

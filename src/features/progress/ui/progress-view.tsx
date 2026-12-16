@@ -116,10 +116,7 @@ function BlockCard({ block }: { block: Exclude<BlockMapEntry, { status: "not_pur
               {title}
               <div className="flex shrink-0 items-center gap-2 text-right">
                 <LockKeyholeIcon aria-hidden="true" className="size-5 text-muted-foreground" />
-                <div className="flex flex-col">
-                  <p className="text-sm font-medium">{block.daysUntilUnlock === 1 ? "Se abre en 1 día" : `Se abre en ${block.daysUntilUnlock} días`}</p>
-                  <p className="text-sm text-muted-foreground">{formatDate(block.unlocksOn)}</p>
-                </div>
+                <p className="text-sm font-medium">Se abre al terminar el bloque {block.opensAfterBlock}</p>
               </div>
             </CardContent>
           </Card>
