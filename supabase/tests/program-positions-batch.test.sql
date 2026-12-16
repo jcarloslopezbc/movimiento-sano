@@ -2,7 +2,7 @@
 -- S2): the same rule as program_position, staff only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(4);
+select plan(5);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000002201', 'batch-a@test.local'),
@@ -39,6 +39,19 @@ select throws_ok(
   '42501', null, 'a student cannot read positions in bulk');
 reset role;
 select is(has_function_privilege('anon', 'public.program_positions_of(uuid[], uuid[])', 'execute'), false, 'anon cannot call it');
+
+-- Review R3-003: a program without blocks still places her on block 1, week 1, so Today says her
+-- routine is being prepared instead of "not started".
+insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a222', 'positions-empty', 'Vacío', 'annual_guide', 4, true);
+insert into public.enrollments (user_id, program_id, status, starts_on, source) values
+  ('00000000-0000-0000-0000-000000002202', '00000000-0000-0000-0000-00000000a222', 'active', public.access_today(), 'manual');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000002202", "role": "authenticated"}';
+select results_eq(
+  $$select block_position, week from public.program_position('00000000-0000-0000-0000-000000002202', '00000000-0000-0000-0000-00000000a222')$$,
+  $$values (1, 1)$$,
+  'a program without blocks gives block 1, week 1');
 
 select * from finish();
 rollback;

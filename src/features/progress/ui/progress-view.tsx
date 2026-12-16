@@ -116,7 +116,9 @@ function BlockCard({ block }: { block: Exclude<BlockMapEntry, { status: "not_pur
               {title}
               <div className="flex shrink-0 items-center gap-2 text-right">
                 <LockKeyholeIcon aria-hidden="true" className="size-5 text-muted-foreground" />
-                <p className="text-sm font-medium">Se abre al terminar el bloque {block.opensAfterBlock}</p>
+                <p className="text-sm font-medium">
+                  {block.opensAfterBlock === null ? "Tu coach te lo abrirá" : `Se abre al terminar el bloque ${block.opensAfterBlock}`}
+                </p>
               </div>
             </CardContent>
           </Card>
