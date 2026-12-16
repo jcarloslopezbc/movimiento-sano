@@ -49,11 +49,10 @@ export function onlineDestination(location: { pathname: string; search: string }
   return online && (location.pathname === "/~hoy" || location.pathname === "/~hoy/") ? `/app${location.search}` : null;
 }
 
-// The date her copy was saved (YYYY-MM-DD, Mexico City) once her program week it holds is over, so
-// Today offline says it may not be this week's routine; null while it lasts. A copy saved before it
-// knew its week counts 7 days from the save.
+// The date her copy was saved (YYYY-MM-DD, Mexico City) once it is more than 7 days old, so Today
+// offline says it may not be her current routine; null before. Weeks no longer end on a date
+// (odd/tasks/e21-week-by-completion.md S9): the week end older copies kept is ignored.
 export function staleCopySavedOn(snapshot: TodaySnapshot, today: string): string | null {
   const savedOn = accessToday(new Date(snapshot.savedAt));
-  const endsOn = Object.values(snapshot.weeks).find((week) => week?.endsOn)?.endsOn ?? addDays(savedOn, 6);
-  return today > endsOn ? savedOn : null;
+  return today > addDays(savedOn, 6) ? savedOn : null;
 }

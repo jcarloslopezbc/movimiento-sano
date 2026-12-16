@@ -128,7 +128,8 @@ describe("onlineDestination", () => {
   });
 });
 
-// A copy past her program week is shown with the date it was saved (stale copy notice).
+// A copy saved more than a week ago is shown with the date it was saved (stale copy notice). Weeks no
+// longer end on a date (odd/tasks/e21-week-by-completion.md S9): only the age of the copy counts.
 describe("staleCopySavedOn", () => {
   // 2026-12-03 12:00 in Mexico City.
   const savedAt = Date.parse("2026-12-03T18:00:00Z");
@@ -138,18 +139,18 @@ describe("staleCopySavedOn", () => {
     weeks: { home: { ...SNAPSHOT.weeks.home!, ...(endsOn ? { endsOn } : {}) } },
   });
 
-  it("says nothing while the copy's week lasts", () => {
-    expect(staleCopySavedOn(copy("2026-12-07"), "2026-12-03")).toBeNull();
-    expect(staleCopySavedOn(copy("2026-12-07"), "2026-12-07")).toBeNull();
-  });
-
-  it("gives the date the copy was saved once its week is over", () => {
-    expect(staleCopySavedOn(copy("2026-12-07"), "2026-12-08")).toBe("2026-12-03");
-  });
-
-  it("counts 7 days from the save for a copy saved before it knew its week", () => {
+  it("says nothing during the 7 days after the save", () => {
+    expect(staleCopySavedOn(copy(), "2026-12-03")).toBeNull();
     expect(staleCopySavedOn(copy(), "2026-12-09")).toBeNull();
+  });
+
+  it("gives the date the copy was saved after 7 days", () => {
     expect(staleCopySavedOn(copy(), "2026-12-10")).toBe("2026-12-03");
+  });
+
+  it("ignores the calendar week end older copies kept", () => {
+    expect(staleCopySavedOn(copy("2026-12-04"), "2026-12-06")).toBeNull();
+    expect(staleCopySavedOn(copy("2026-12-04"), "2026-12-10")).toBe("2026-12-03");
   });
 });
 

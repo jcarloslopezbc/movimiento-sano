@@ -1,12 +1,10 @@
-import { programWeekEndsOn } from "../domain/today";
 import type { Environment, Today } from "../domain/workout";
 import type { WorkoutRepository } from "./ports";
 import { readToday } from "./read-today";
 
 type ReadyToday = Extract<Today, { status: "ready" }>;
 
-// `endsOn`: the last day of her program week (YYYY-MM-DD), after which this week is out of date.
-export type Week = { environment: Environment; endsOn: string; days: ReadyToday[] };
+export type Week = { environment: Environment; days: ReadyToday[] };
 
 const READS = [
   "activeEnrollment",
@@ -53,7 +51,5 @@ export async function readWeek(repository: WorkoutRepository, request: { userId:
   const days = await Promise.all(
     first.days.map((day) => (day.dayIndex === first.day.dayIndex && first.environment === environment ? first : readToday(reads, { ...request, environment, dayIndex: day.dayIndex }))),
   );
-  const enrollment = await reads.activeEnrollment(request.userId, request.today);
-  const endsOn = programWeekEndsOn(enrollment!.startsOn, request.today);
-  return { environment, endsOn, days: days.filter((day): day is ReadyToday => day.status === "ready") };
+  return { environment, days: days.filter((day): day is ReadyToday => day.status === "ready") };
 }

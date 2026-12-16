@@ -18,8 +18,8 @@ export type SnapshotDay = Omit<ReadyPage, "day" | "exercises" | "diary"> & {
   diary: null;
 };
 
-// Every day of one version of her week, by day index. `endsOn`: the last day of her program week
-// (YYYY-MM-DD, Mexico City); missing in copies saved before it was kept.
+// Every day of one version of her week, by day index. `endsOn`: the calendar week end copies saved
+// before odd/tasks/e21-week-by-completion.md kept; no longer written nor read.
 export type SnapshotWeek = { environment: Environment; blockPosition: number; weekInBlock: number; endsOn?: string; days: SnapshotDay[] };
 
 // One per phone user, keyed by `userId`; `environment` is the version she used last.
