@@ -61,19 +61,25 @@ async function Reviews() {
   return (await loadReviewLink()) ? <ReviewLink /> : null;
 }
 
+// Shown while Today's sections load, with roughly the height of the workout card.
+function TodaySkeleton() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-6">
+      <div className="h-12 animate-pulse rounded-2xl bg-muted" />
+      <div className="h-[28rem] animate-pulse rounded-2xl bg-muted" />
+    </div>
+  );
+}
+
+// One boundary: the sections appear together and in order. With one boundary each, the faster
+// habits and reviews cards painted first and the workout then pushed them down (layout shift).
 export default function AppHome(props: PageProps<"/app">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10">
-      <Suspense>
+      <Suspense fallback={<TodaySkeleton />}>
         <Welcome />
-      </Suspense>
-      <Suspense>
         <Today {...props} />
-      </Suspense>
-      <Suspense>
         <Habits />
-      </Suspense>
-      <Suspense>
         <Reviews />
       </Suspense>
     </main>

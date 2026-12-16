@@ -1,6 +1,7 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
 import { LOGIN_PATH } from "@/features/auth/domain/route-guard";
 import { isStaff } from "@/features/profiles/domain/role";
@@ -32,14 +33,15 @@ export async function canAnswerOnboarding(): Promise<boolean> {
 }
 
 // S1: whether the signed-in user must answer the onboarding now. Sends a visitor without a
-// session to login. Storage failures throw, so nobody skips it silently.
-export async function isOnboardingDue(): Promise<boolean> {
+// session to login. Storage failures throw, so nobody skips it silently. Memoized per request:
+// a page calls `requireOnboarded` from each of its sections (the four sections of Today).
+export const isOnboardingDue = cache(async (): Promise<boolean> => {
   const { supabase, userId } = await signedInUser();
   const role = await readOwnRole(supabase, userId);
   if (role && isStaff(role)) return false;
   const status = await createSupabaseOnboardingRepository(supabase).readStatus(userId);
   return needsOnboarding({ isStaff: false, ...status });
-}
+});
 
 // For student pages other than the purchase flow and the onboarding itself: sends her to the
 // onboarding while it is due. Call it in each page (layouts do not rerun on navigation).
