@@ -99,6 +99,69 @@ describe("readToday", () => {
     expect(repo.latestSetValues).toHaveBeenCalledWith(["x-1", "x-2"], "s-9");
   });
 
+  // Each read is a round trip to the database: reads that do not depend on each other go together.
+  describe("independent reads go together", () => {
+    function gate<T>(value: T) {
+      let open: () => void = () => undefined;
+      const opened = new Promise<void>((resolve) => (open = resolve));
+      return { read: vi.fn(async () => (await opened, value)), open };
+    }
+
+    it("asks for her profile while her enrollment is on its way", async () => {
+      const enrollment = gate(ENROLLMENT);
+      const repo = repository({ activeEnrollment: enrollment.read });
+      const today = readToday(repo, { userId: "u-1", today: "2026-12-01" });
+      await vi.waitFor(() => expect(repo.profile).toHaveBeenCalledWith("u-1"));
+      enrollment.open();
+      expect(await today).toMatchObject({ status: "ready" });
+    });
+
+    it("asks for the completed days while her block and routine are on their way", async () => {
+      const block = gate(BLOCK);
+      const repo = repository({ block: block.read });
+      const today = readToday(repo, { userId: "u-1", today: "2026-12-01" });
+      await vi.waitFor(() => expect(repo.completedDays).toHaveBeenCalledWith("e-1", 1, 1));
+      block.open();
+      expect(await today).toMatchObject({ status: "ready" });
+    });
+
+    it("asks for the day's open session, diary and exercises together", async () => {
+      const session = gate(null);
+      const repo = repository({ openSession: session.read, completedDays: vi.fn(async () => [1]) });
+      const today = readToday(repo, { userId: "u-1", today: "2026-12-01", dayIndex: 1 });
+      await vi.waitFor(() => {
+        expect(repo.exercises).toHaveBeenCalledWith("d-1");
+        expect(repo.sessionDiary).toHaveBeenCalledWith({ enrollmentId: "e-1", blockPosition: 1, week: 1, dayIndex: 1 });
+      });
+      session.open();
+      expect(await today).toMatchObject({ status: "ready" });
+    });
+
+    it("still says no enrollment when reading her profile fails, as before", async () => {
+      const repo = repository({ activeEnrollment: vi.fn(async () => null), profile: vi.fn(async () => Promise.reject(new Error("profile down"))) });
+      expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toEqual({ status: "no_enrollment" });
+    });
+
+    it("still says no onboarding when the completed days read, started early, fails, and leaves no unhandled rejection", async () => {
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      try {
+        // A plain function: a vi.fn spy subscribes to the promise it returns, which hides an unhandled rejection.
+        const repo = repository({ profile: vi.fn(async () => null), completedDays: () => Promise.reject(new Error("sessions down")) });
+        expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toEqual({ status: "no_onboarding" });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off("unhandledRejection", unhandled);
+      }
+    });
+
+    it("still fails when a read it needs fails", async () => {
+      const repo = repository({ completedDays: vi.fn(async () => Promise.reject(new Error("sessions down"))) });
+      await expect(readToday(repo, { userId: "u-1", today: "2026-12-01" })).rejects.toThrow("sessions down");
+    });
+  });
+
   it("says why there is no workout: no enrollment, not started, no onboarding, no routine", async () => {
     expect(await readToday(repository({ activeEnrollment: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual({ status: "no_enrollment" });
     expect(await readToday(repository({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: null })) }), { userId: "u-1", today: "2026-12-01" })).toEqual({

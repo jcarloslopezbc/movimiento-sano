@@ -13,11 +13,15 @@ export async function readToday(
   repository: WorkoutRepository,
   request: { userId: string; today: string; dayIndex?: number | null; environment?: Environment | null },
 ): Promise<Today> {
+  // Every read is a round trip to the database: reads that do not depend on each other start
+  // together. A read started early but not needed (she has no enrollment) may fail unnoticed, as before.
+  const profileRead = settledLater(repository.profile(request.userId));
   const enrollment = await repository.activeEnrollment(request.userId, request.today);
   if (!enrollment) return { status: "no_enrollment" };
   const position = enrollment.position;
   if (!position) return { status: "not_started", programTitle: enrollment.programTitle, startsOn: enrollment.startsOn };
-  const profile = await repository.profile(request.userId);
+  const completedRead = settledLater(repository.completedDays(enrollment.id, position.blockPosition, position.weekInBlock));
+  const profile = await profileRead;
   if (!profile) return { status: "no_onboarding" };
 
   const block = await repository.block(enrollment.programId, position.blockPosition);
@@ -31,7 +35,7 @@ export async function readToday(
     routines.map(async (routine) => ({ routine, days: await repository.days(routine.templateId, routineWeek(routine.weekOffset, position.weekInBlock)) })),
   );
   const dayIndexes = [...new Set(weeks.flatMap((week) => week.days.map((day) => day.dayIndex)))].sort((a, b) => a - b);
-  const completedDays = await repository.completedDays(enrollment.id, position.blockPosition, position.weekInBlock);
+  const completedDays = await completedRead;
   const next = nextDayIndex(dayIndexes, completedDays);
   if (next === null) return notReady;
   const dayIndex = request.dayIndex && dayIndexes.includes(request.dayIndex) ? request.dayIndex : next;
@@ -42,9 +46,11 @@ export async function readToday(
   const days = dayIndexes.map((index) => (index === dayIndex ? day : weeks.flatMap((week) => week.days).find((candidate) => candidate.dayIndex === index)!));
 
   const key = { enrollmentId: enrollment.id, dayId: day.id, blockPosition: position.blockPosition, week: position.weekInBlock };
-  const session = await repository.openSession(key);
-  const diary = completedDays.includes(day.dayIndex) ? await repository.sessionDiary({ enrollmentId: enrollment.id, blockPosition: position.blockPosition, week: position.weekInBlock, dayIndex: day.dayIndex }) : null;
-  const exercises = await repository.exercises(day.id);
+  const [session, diary, exercises] = await Promise.all([
+    repository.openSession(key),
+    completedDays.includes(day.dayIndex) ? repository.sessionDiary({ enrollmentId: enrollment.id, blockPosition: position.blockPosition, week: position.weekInBlock, dayIndex: day.dayIndex }) : null,
+    repository.exercises(day.id),
+  ]);
   const exerciseIds = [...new Set(exercises.map((exercise) => exercise.exerciseId))];
   const [loggedSets, prefill, history, latestFatigue, rule] = await Promise.all([
     session ? repository.loggedSets(session.id) : [],
@@ -85,4 +91,11 @@ export async function readToday(
         : null,
     })),
   };
+}
+
+// A read started before it is awaited: marks its failure as handled so that returning early (without
+// awaiting it) raises no unhandled rejection. Awaiting the returned promise still throws the failure.
+function settledLater<T>(read: Promise<T>): Promise<T> {
+  read.catch(() => undefined);
+  return read;
 }
