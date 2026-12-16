@@ -139,6 +139,9 @@ test("after week 4 of her last bought block there is nowhere to go", async ({ pa
   await page.getByRole("link", { name: "Pasar a la siguiente semana" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Terminaste tus semanas" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Mis programas" })).toBeVisible();
+  // Her last week's monthly close-out is still one tap away.
+  await page.getByRole("link", { name: "Hacer el cierre del mes" }).click();
+  await expect(page).toHaveURL(/\/app\/check-in$/);
   expect(position(email)).toBe("1:4");
   expect(advances(email)).toBe("");
 });

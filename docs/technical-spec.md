@@ -357,7 +357,7 @@ The engine suggests only; it never changes the prescription automatically.
 
 ## 10. Testing strategy
 
-- **Domain** (progression engine, drip calculation, check-in rules): unit tests with Vitest, TDD, table-driven from the guide's rules.
+- **Domain** (progression engine, next-week position rules, check-in rules): unit tests with Vitest, TDD, table-driven from the guide's rules.
 - **Application/infrastructure**: integration tests against local Supabase (RLS policies, webhooks with Stripe CLI fixtures, idempotency).
 - **E2E**: Playwright on purchase → onboarding → log a workout offline → sync → coach sees alert.
 - **Visual/UX**: pilot group of 10–20 students for one full block before general launch.

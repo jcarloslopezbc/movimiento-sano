@@ -27,6 +27,11 @@ async function NextWeek() {
         <p className="text-muted-foreground">
           Completaste la última semana de los bloques que compraste. Para seguir, compra el siguiente bloque de tu programa.
         </p>
+        {page.askCheckIn ? (
+          <Link href="/app/check-in" className={buttonVariants({ size: "lg", variant: "secondary" })}>
+            {page.monthly ? "Hacer el cierre del mes" : "Hacer mi check-in"}
+          </Link>
+        ) : null}
         <Link href="/app/programas" className={buttonVariants({ size: "lg" })}>
           Mis programas
         </Link>
