@@ -43,7 +43,7 @@ export const CONDITIONS = [
 
 // Version of the health disclaimer and privacy notice drafts (pending legal review). Change it
 // whenever their text changes, so each row tells which version the student accepted.
-export const LEGAL_VERSION = "draft-2026-12-04";
+export const LEGAL_VERSION = "draft-2026-12-16";
 
 export type Goal = (typeof GOALS)[number]["value"];
 export type Environment = (typeof ENVIRONMENTS)[number]["value"];

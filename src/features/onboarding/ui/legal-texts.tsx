@@ -56,10 +56,10 @@ export function PrivacyNotice() {
       </p>
       <h2 className="text-lg font-bold">Para qué los usamos</h2>
       <p>
-        Para darte acceso a los programas que compras, adaptar tu entrenamiento a tu objetivo,
-        nivel, lugar de entrenamiento y condiciones, dar seguimiento a tu progreso, procesar tus
-        pagos y comunicarnos contigo sobre tu cuenta. No vendemos tus datos ni los usamos para
-        publicidad de terceros.
+        Para darte acceso a los programas que compras, mostrarte primero la versión de la rutina
+        para tu lugar de entrenamiento y tu nivel, conocer tu objetivo y tus condiciones, dar
+        seguimiento a tu progreso, procesar tus pagos y comunicarnos contigo sobre tu cuenta. No vendemos
+        tus datos ni los usamos para publicidad de terceros.
       </p>
       <h2 className="text-lg font-bold">Con quién los compartimos</h2>
       <p>

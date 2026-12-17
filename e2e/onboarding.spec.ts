@@ -79,7 +79,7 @@ test("after her first purchase a student answers the onboarding once, and the pu
 
   await expect(page).toHaveURL("/app");
   await expect(page.getByRole("heading", { level: 1, name: "Tu rutina se está preparando" })).toBeVisible();
-  expect(storedAnswers(email)).toBe("fat_loss|home|basic|under_6_months|Dolor lumbar,Rodilla|draft-2026-12-04|true|true");
+  expect(storedAnswers(email)).toBe("fat_loss|home|basic|under_6_months|Dolor lumbar,Rodilla|draft-2026-12-16|true|true");
 
   // Answered: the onboarding is no longer offered and the other pages open.
   await page.goto("/app/onboarding");

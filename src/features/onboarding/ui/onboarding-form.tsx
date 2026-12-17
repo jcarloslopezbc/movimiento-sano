@@ -148,7 +148,7 @@ export function OnboardingForm({ disclaimer }: { disclaimer: ReactNode }) {
       <SingleChoice name="goal" legend="Objetivo" hint="Lo que más quieres lograr este año." options={GOALS} state={state} />
       <SingleChoice name="environment" legend="Dónde entrenas" options={ENVIRONMENTS} state={state} />
       <SingleChoice name="level" legend="Nivel" options={LEVELS} state={state} />
-      <SingleChoice name="postpartumStatus" legend="Posparto" hint="Adaptamos cargas, respiración e impacto según tu etapa." options={POSTPARTUM_STATUSES} state={state} />
+      <SingleChoice name="postpartumStatus" legend="Posparto" options={POSTPARTUM_STATUSES} state={state} />
       <ChoiceGroup legend="Molestias o condiciones (opcional)" hint="Puedes elegir varias." layout="chips" error={state.errors?.conditions}>
         {CONDITIONS.map((condition) => (
           <Chip key={condition} name="conditions" value={condition} label={condition} checked={state.values?.conditions.includes(condition) ?? false} />
