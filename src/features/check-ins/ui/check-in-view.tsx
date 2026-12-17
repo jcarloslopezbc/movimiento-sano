@@ -63,7 +63,7 @@ function Thanks({ page }: { page: Ready }) {
       </Card>
       {page.suggested ? (
         <section aria-label="Video sugerido" className="flex flex-col gap-2">
-          <h2 className="text-lg">Video sugerido para ti</h2>
+          <h2 className="text-lg">Video sugerido</h2>
           <p className="text-sm text-muted-foreground">Por las zonas que reportaste: {page.existing?.painZones.join(", ")}.</p>
           <Player video={page.suggested} lazy />
           <p className="text-sm font-semibold">{page.suggested.title}</p>

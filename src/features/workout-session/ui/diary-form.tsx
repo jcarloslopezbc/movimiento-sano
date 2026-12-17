@@ -29,7 +29,7 @@ export function DiaryForm({ diary }: { diary: SessionDiaryRecord }) {
             </span>
             <div>
               <h2 className="text-xl">Diario de la sesión</h2>
-              <p className="text-sm text-muted-foreground">Tu coach lo lee para ajustar tu entrenamiento.</p>
+              <p className="text-sm text-muted-foreground">Tu coach puede leerlo.</p>
             </div>
           </div>
 
