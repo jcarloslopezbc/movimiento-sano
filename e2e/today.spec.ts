@@ -712,3 +712,89 @@ test("Today says to close a tab with the older app that blocks the database, and
   await expect.poll(sets).toBe("1");
 });
 
+
+// odd/tasks/e20-offline-today.md S9: a phone still on version 1 of the offline database (only the
+// workout queue, from before Today offline) is upgraded to version 2 by the new app without losing
+// the sets waiting there: they reach the server, and the copy of her week is stored next to them.
+test("the new app upgrades a version 1 database on the phone and keeps the sets waiting in it", async ({ page, context }) => {
+  const email = uniqueEmail("hoy-v1");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithHomeRoutine(email, "home", "basic");
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(readSnapshots)).length).toBe(1);
+
+  // A set saved without network waits in the queue.
+  await context.setOffline(true);
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("44");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(first.getByText("Guardada en el teléfono")).toBeVisible();
+
+  // The phone's database goes back to what version 1 held: the same queue, no copy of her week.
+  const queued = await page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open("movimiento-sano");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const current = open.result;
+          const all = current.transaction("workout-queue").objectStore("workout-queue").getAll();
+          all.onerror = () => reject(all.error);
+          all.onsuccess = () => {
+            const entries = all.result;
+            current.close();
+            const removal = indexedDB.deleteDatabase("movimiento-sano");
+            removal.onerror = () => reject(removal.error);
+            removal.onsuccess = () => {
+              const v1 = indexedDB.open("movimiento-sano", 1);
+              v1.onerror = () => reject(v1.error);
+              v1.onupgradeneeded = () => {
+                const store = v1.result.createObjectStore("workout-queue", { keyPath: "id" });
+                for (const entry of entries) store.put(entry);
+              };
+              v1.onsuccess = () => {
+                const stores = [...v1.result.objectStoreNames];
+                v1.result.close();
+                if (stores.join() !== "workout-queue") reject(new Error(`unexpected stores ${stores.join()}`));
+                else resolve(entries.length);
+              };
+            };
+          };
+        };
+      }),
+  );
+  expect(queued).toBe(1);
+  await page.close();
+
+  const sets = () => runSqlForEmail(`select count(*) from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim();
+  expect(sets()).toBe("0");
+
+  // The new app opens on the phone with network: it upgrades the database, sends the waiting set and
+  // stores the copy of her week.
+  await context.setOffline(false);
+  const today = await context.newPage();
+  await today.goto("/app");
+  await expect(today.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect.poll(sets, { timeout: 30_000 }).toBe("1");
+  expect(runSqlForEmail(`select weight_kg || ' ' || reps from public.set_logs l join public.workout_sessions s on s.id = l.session_id join auth.users u on u.id = s.user_id where u.email = :'email';`, email).trim()).toBe("44.00 10");
+  await expect.poll(async () => (await today.evaluate(readSnapshots)).length).toBe(1);
+  const database = await today.evaluate(
+    () =>
+      new Promise<{ version: number; queued: number }>((resolve, reject) => {
+        const open = indexedDB.open("movimiento-sano");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const count = db.transaction("workout-queue").objectStore("workout-queue").count();
+          count.onerror = () => reject(count.error);
+          count.onsuccess = () => {
+            db.close();
+            resolve({ version: db.version, queued: count.result });
+          };
+        };
+      }),
+  );
+  expect(database).toEqual({ version: 2, queued: 0 });
+});
