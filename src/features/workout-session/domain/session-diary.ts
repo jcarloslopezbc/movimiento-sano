@@ -25,6 +25,10 @@ function rpe(raw: unknown): number | null | undefined {
 export function parseDiary(input: { feeling: unknown; toImprove: unknown; rpe: unknown }): SessionDiary | null {
   const diary = { feeling: text(input.feeling), toImprove: text(input.toImprove), rpe: rpe(input.rpe) };
   if (diary.feeling === undefined || diary.toImprove === undefined || diary.rpe === undefined) return null;
-  if (diary.feeling === null && diary.toImprove === null && diary.rpe === null) return null;
-  return diary as SessionDiary;
+  return isDiaryFilled(diary as SessionDiary) ? (diary as SessionDiary) : null;
+}
+
+// She wrote something in it: any answer or the session RPE.
+export function isDiaryFilled(diary: SessionDiary): boolean {
+  return diary.feeling !== null || diary.toImprove !== null || diary.rpe !== null;
 }

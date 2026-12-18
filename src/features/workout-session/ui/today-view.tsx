@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
+
+import { CheckInReminder } from "@/features/next-week/ui/check-in-reminder";
 
 import { isWeekDone, NextWeekCard } from "@/features/next-week/ui/next-week-card";
 
@@ -73,7 +76,16 @@ export function TodayView({ today }: { today: TodayScreen }) {
       return (
         <OfflineSyncProvider userId={shown.userId}>
           <TodaySnapshotWriter userId={shown.userId} environment={today.environment} pages={today.week} />
-          {weekDone ? <NextWeekCard weekDone /> : null}
+          {weekDone ? (
+            <NextWeekCard
+              weekDone
+              reminder={
+                <Suspense fallback={null}>
+                  <CheckInReminder />
+                </Suspense>
+              }
+            />
+          ) : null}
           <TodayDays shown={shown} week={today.week} />
           {weekDone ? null : <NextWeekCard weekDone={false} />}
         </OfflineSyncProvider>

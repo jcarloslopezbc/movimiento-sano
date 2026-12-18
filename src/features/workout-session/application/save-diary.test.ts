@@ -11,7 +11,7 @@ function repository(save: WorkoutRepository["saveDiary"]) {
 describe("saveDiary", () => {
   it("saves the parsed diary on her session", async () => {
     const repo = repository(async () => undefined);
-    expect(await saveDiary(repo, { sessionId: "s-1", input: { feeling: " Bien ", toImprove: "", rpe: "7" } })).toEqual({ status: "saved" });
+    expect(await saveDiary(repo, { sessionId: "s-1", input: { feeling: " Bien ", toImprove: "", rpe: "7" } })).toEqual({ status: "saved", diary: { feeling: "Bien", toImprove: null, rpe: 7 } });
     expect(repo.saveDiary).toHaveBeenCalledWith("s-1", { feeling: "Bien", toImprove: null, rpe: 7 });
   });
 

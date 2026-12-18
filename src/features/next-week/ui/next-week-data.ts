@@ -28,3 +28,15 @@ export async function loadNextWeek(): Promise<NextWeekPage> {
   const ready = checkIn.status === "ready";
   return { ...week, askCheckIn: ready && checkIn.existing === null, monthly: ready && checkIn.scopes.includes("month") };
 }
+
+// Whether Today reminds her of this week's check-in (odd/tasks/e21-week-by-completion.md S3): her week
+// is completed and the check-in is still unanswered.
+export async function loadCheckInReminder(): Promise<{ pending: boolean; monthly: boolean }> {
+  const supabase = await createServerSupabase();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (typeof userId !== "string") return { pending: false, monthly: false };
+  const checkIn = await readCheckIn(createSupabaseCheckInRepository(supabase), { userId, today: accessToday() });
+  if (checkIn.status !== "ready") return { pending: false, monthly: false };
+  return { pending: checkIn.prompt, monthly: checkIn.scopes.includes("month") };
+}

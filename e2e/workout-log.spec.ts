@@ -115,16 +115,45 @@ test("a student logs her sets, finds them after a reload, finishes the day and g
   const days = page.getByRole("navigation", { name: "Días de la semana" });
   await expect(days.getByRole("link", { name: "Día 1 · Completado" })).toHaveAttribute("aria-current", "page");
   await expect(days.getByRole("link", { name: "Día 2 · hoy" })).toBeVisible();
+  // Until she writes it, the diary is open and says it is missing; once saved it folds into a summary.
   const diary = page.getByRole("form", { name: "Diario de la sesión" });
+  await expect(diary.getByText("Te falta tu diario. Tu coach puede leerlo.")).toBeVisible();
   await diary.getByLabel("¿Cómo te sentiste?").fill("Con energía");
   await diary.getByLabel("¿En qué tienes que mejorar?").fill("Bajar más lento");
   await diary.getByText("8", { exact: true }).click();
   await diary.getByRole("button", { name: "Guardar diario" }).click();
-  await expect(diary.getByRole("status")).toHaveText("Diario guardado.");
+  const summary = page.getByRole("region", { name: "Diario de la sesión" });
+  await expect(summary.getByRole("status")).toHaveText("Diario guardado. Tu coach puede leerlo.");
+  await expect(diary).toHaveCount(0);
+  await expect(summary).toContainText("RPE de la sesión8 de 10");
+  await expect(summary).toContainText("¿Cómo te sentiste?Con energía");
+  await expect(summary).toContainText("¿En qué tienes que mejorar?Bajar más lento");
   expect(runSqlForEmail(`select feeling || '|' || to_improve || '|' || session_rpe from public.workout_sessions s join auth.users u on u.id = s.user_id where u.email = :'email' and s.completed_at is not null;`, email)).toBe("Con energía|Bajar más lento|8.0");
   await page.reload();
+  await expect(summary).toContainText("¿Cómo te sentiste?Con energía");
+  await expect(diary).toHaveCount(0);
+
+  // Editing opens the form with what she wrote; cancelling folds it back unchanged.
+  await summary.getByRole("button", { name: "Editar diario" }).click();
   await expect(diary.getByLabel("¿Cómo te sentiste?")).toHaveValue("Con energía");
   await expect(diary.getByRole("radio", { name: "8" })).toBeChecked();
+  await expect(diary.getByText("Te falta tu diario")).toHaveCount(0);
+  await diary.getByRole("button", { name: "Cancelar" }).click();
+  await expect(summary).toContainText("RPE de la sesión8 de 10");
+  await summary.getByRole("button", { name: "Editar diario" }).click();
+  await diary.getByText("6", { exact: true }).click();
+  await diary.getByRole("button", { name: "Guardar diario" }).click();
+  await expect(summary).toContainText("RPE de la sesión6 de 10");
+  expect(runSqlForEmail(`select session_rpe from public.workout_sessions s join auth.users u on u.id = s.user_id where u.email = :'email' and s.completed_at is not null;`, email)).toBe("6.0");
+
+  // A save the server refuses keeps the form open with the reason.
+  await summary.getByRole("button", { name: "Editar diario" }).click();
+  await diary.getByLabel("¿Cómo te sentiste?").evaluate((field) => field.removeAttribute("maxlength"));
+  await diary.getByLabel("¿Cómo te sentiste?").fill("x".repeat(1001));
+  await diary.getByRole("button", { name: "Guardar diario" }).click();
+  await expect(diary.getByRole("alert")).toHaveText("Escribe al menos una respuesta (máximo 1000 caracteres) o elige tu RPE.");
+  await diary.getByRole("button", { name: "Cancelar" }).click();
+  await expect(summary).toContainText("¿Cómo te sentiste?Con energía");
 
   await days.getByRole("link", { name: "Día 2 · hoy" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Core en casa" })).toBeVisible();
