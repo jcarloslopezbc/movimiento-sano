@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDiary } from "./session-diary";
+import { isDiaryFilled, parseDiary } from "./session-diary";
 
 // odd/tasks/e14-wix-parity.md S3: "¿Cómo me sentí?", "¿En qué tengo que mejorar?" and the session RPE.
 describe("parseDiary", () => {
@@ -20,5 +20,18 @@ describe("parseDiary", () => {
 
   it("refuses an empty diary", () => {
     expect(parseDiary({ feeling: " ", toImprove: null, rpe: "" })).toBeNull();
+  });
+});
+
+// Today closes the session with a summary once she wrote anything in her diary; until then it asks for it.
+describe("isDiaryFilled", () => {
+  it("is filled once any answer or the RPE is there", () => {
+    expect(isDiaryFilled({ feeling: "Bien", toImprove: null, rpe: null })).toBe(true);
+    expect(isDiaryFilled({ feeling: null, toImprove: "Postura", rpe: null })).toBe(true);
+    expect(isDiaryFilled({ feeling: null, toImprove: null, rpe: 7 })).toBe(true);
+  });
+
+  it("is not filled while every answer is empty", () => {
+    expect(isDiaryFilled({ feeling: null, toImprove: null, rpe: null })).toBe(false);
   });
 });

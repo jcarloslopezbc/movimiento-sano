@@ -119,6 +119,7 @@ test("week 4 opens the next block she bought", async ({ page }) => {
   await createUserWithPassword(email, PASSWORD);
   seed(email, { days: 1, completed: 1, blocks: 2, position: [1, 4] });
   await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByText("En el siguiente paso haces tu cierre del mes: cuéntale a tu coach cómo te fue.")).toBeVisible();
 
   await page.getByRole("link", { name: "Pasar a la siguiente semana" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Pasar al bloque 2" })).toBeVisible();

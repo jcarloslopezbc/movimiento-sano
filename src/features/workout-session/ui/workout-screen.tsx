@@ -11,7 +11,7 @@ import { formatIntensity, formatRest } from "../domain/present";
 import { showsConcepts } from "../domain/concepts";
 import { ConceptsDialog } from "./concepts-dialog";
 import { DemoDialog } from "./demo-dialog";
-import { DiaryForm } from "./diary-form";
+import { SessionCloseCard } from "./diary-form";
 import { MODE_BY_ENVIRONMENT } from "./modes";
 import { Player } from "./player";
 import { describeTempo } from "./rest-and-tempo";
@@ -103,9 +103,13 @@ export function WorkoutScreen({ today }: { today: WorkoutDay }) {
 
           {completed ? null : <SyncNotice />}
 
-        {completed ? <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p> : null}
-
-          {completed && today.diary ? <DiaryForm diary={today.diary} /> : null}
+          {completed ? (
+            today.diary ? (
+              <SessionCloseCard diary={today.diary} />
+            ) : (
+              <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p>
+            )
+          ) : null}
 
           {today.day.video ? (
             <section aria-label="Video de la sesión">

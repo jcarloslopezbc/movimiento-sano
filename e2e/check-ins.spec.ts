@@ -82,6 +82,9 @@ test("she completes the week, answers the check-in, sees the suggested video and
   // Every day is completed: Today leads with the next-week button, not a separate check-in prompt.
   await expect(page.getByRole("heading", { name: "¡Semana completada!" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Check-in semanal" })).toHaveCount(0);
+  // The card reminds her that the next step includes her check-in, while it is unanswered.
+  const reminder = page.getByText("En el siguiente paso haces tu check-in: cuéntale a tu coach cómo te fue.");
+  await expect(reminder).toBeVisible();
   await page.goto("/app/check-in");
   await expect(page.getByRole("heading", { level: 1, name: "Check-in semanal" })).toBeVisible();
 
@@ -116,7 +119,9 @@ test("she completes the week, answers the check-in, sees the suggested video and
 
   // Today never asks; she can still edit this week's check-in.
   await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "¡Semana completada!" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Check-in semanal" })).toHaveCount(0);
+  await expect(reminder).toHaveCount(0);
   await page.goto("/app/check-in");
   await expect(page.getByLabel("Notas para tu coach")).toHaveValue("Me molestó al bajar escaleras");
   await page.getByRole("group", { name: "¿Tuviste dolor o molestias?" }).getByText("No", { exact: true }).click();

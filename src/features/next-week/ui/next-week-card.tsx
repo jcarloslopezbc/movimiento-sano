@@ -7,13 +7,15 @@ export const NEXT_WEEK_PATH = "/app/siguiente-semana";
 
 // The "next week" button on Today (odd/tasks/e21-week-by-completion.md S3): the week never moves by
 // itself. Once every day is completed it leads the screen; before that it stays available, quieter.
-export function NextWeekCard({ weekDone }: { weekDone: boolean }) {
+// `reminder`: what the next step still asks of her (this week's check-in), shown above the button.
+export function NextWeekCard({ weekDone, reminder }: { weekDone: boolean; reminder?: React.ReactNode }) {
   if (weekDone) {
     return (
       <Card className="border-2 border-primary">
         <CardContent className="flex flex-col gap-3">
           <h2 className="font-display text-xl font-bold">¡Semana completada!</h2>
           <p className="text-muted-foreground">Cuando estés lista, pasa a tu siguiente semana.</p>
+          {reminder}
           <Link href={NEXT_WEEK_PATH} className={buttonVariants({ size: "lg", className: "w-full" })}>
             Pasar a la siguiente semana
           </Link>
