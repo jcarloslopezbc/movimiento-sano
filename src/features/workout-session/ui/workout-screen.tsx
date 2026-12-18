@@ -56,7 +56,8 @@ const GOAL_BADGES: Record<GoalTag, { label: string; variant: "default" | "warnin
 // The workout of the day (odd/tasks/e5-workout-session.md S1-S3), inside an OfflineSyncProvider.
 // Offline (odd/tasks/e20-offline-today.md S6), videos without a player URL show a placeholder and
 // the diary is left out.
-export function WorkoutScreen({ today }: { today: WorkoutDay }) {
+// `welcomeLink`: Today online adds the way back to her program welcome (odd/tasks/e23-welcome-unread.md S2).
+export function WorkoutScreen({ today, welcomeLink }: { today: WorkoutDay; welcomeLink?: React.ReactNode }) {
   const completed = today.completedDays.includes(today.day.dayIndex);
   const rails = supersetRails(today.exercises);
   const dayVideo = playable(today.day.video);
@@ -76,7 +77,7 @@ export function WorkoutScreen({ today }: { today: WorkoutDay }) {
               {today.blockTitle} · {today.routineTitle}
             </p>
             <p className="text-sm text-muted-foreground">
-              {today.programTitle} ·{" "}
+              {today.programTitle} · {welcomeLink}
               <ProgramsLink />
             </p>
             <SessionProgressBar />

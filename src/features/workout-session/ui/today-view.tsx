@@ -29,7 +29,8 @@ function Message({ title, children }: { title: string; children: React.ReactNode
 
 const DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export function TodayView({ today }: { today: TodayScreen }) {
+// `welcomeLink`: the way back to her program welcome, shown next to the program name.
+export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeLink?: React.ReactNode }) {
   switch (today.status) {
     case "no_enrollment":
       return (
@@ -86,7 +87,7 @@ export function TodayView({ today }: { today: TodayScreen }) {
               }
             />
           ) : null}
-          <TodayDays shown={shown} week={today.week} />
+          <TodayDays shown={shown} week={today.week} welcomeLink={welcomeLink} />
           {weekDone ? null : <NextWeekCard weekDone={false} />}
         </OfflineSyncProvider>
       );

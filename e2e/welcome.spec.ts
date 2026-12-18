@@ -93,3 +93,80 @@ test("a student without a welcome sees no link and is sent back to Today", async
   await page.goto("/app/bienvenida");
   await expect(page).toHaveURL("/app");
 });
+
+// A routine for the program, so Today shows her workout and its header.
+function addRoutine(slug: string) {
+  runSqlForEmail(
+    `with p as (select id from public.programs where slug = '${slug}'),
+          b as (insert into public.blocks (program_id, position, title) select id, 1, 'Bloque base' from p returning id),
+          t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
+                select id, 'home', 'basic', 'Casa básico ${slug}', 4 from p returning id),
+          m as (insert into public.block_templates (block_id, workout_template_id, week_offset) select b.id, t.id, 0 from b, t)
+     insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
+     select id, 1, 4, 1, 'Pierna en casa' from t;`,
+    "",
+  );
+}
+
+// odd/tasks/e23-welcome-unread.md S1-S4: Today highlights the welcome until she opens it, then keeps a
+// discreet link next to the program name; it comes back as "Actualizado" when the welcome changes.
+test("Today highlights the welcome until she opens it, and again when it is updated", async ({ page, browser }) => {
+  const { slug } = program();
+  runSqlForEmail(`update public.programs set welcome_md = 'Hola' where slug = '${slug}';`, "");
+  addRoutine(slug);
+  const email = uniqueEmail("bienvenida-nueva");
+  await createUserWithPassword(email, PASSWORD);
+  runSqlForEmail(
+    `insert into public.onboarding_answers (user_id, goal, environment, level, postpartum_status, legal_version)
+     select id, 'strength', 'home', 'basic', 'no', 'draft-2026-12-04' from auth.users where email = :'email';
+     insert into public.enrollments (user_id, program_id, status, starts_on, source)
+     select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual'
+       from auth.users u, public.programs p where u.email = :'email' and p.slug = '${slug}';`,
+    email,
+  );
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  // Unread: the card at the top with "Nuevo"; the header already offers the discreet link.
+  const card = page.getByRole("link", { name: /Bienvenida y lo que necesitas/ });
+  await expect(card).toContainText("Nuevo");
+  const header = page.locator("header").filter({ hasText: "Pierna en casa" });
+  await expect(header.getByRole("link", { name: "Bienvenida", exact: true })).toBeVisible();
+  await expect(header).toContainText(`Mujer Fuerte ${slug} · Bienvenida · Mis programas`);
+  // The dot pulses, except when the phone asks for reduced motion.
+  const ping = card.locator("[class*='animate-ping']");
+  expect(await ping.evaluate((dot) => getComputedStyle(dot).animationName)).not.toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await ping.evaluate((dot) => getComputedStyle(dot).animationName)).toBe("none");
+
+  // Opening it records it on the server; back on Today the card is gone and the header link stays.
+  await card.click();
+  await expect(page).toHaveURL("/app/bienvenida");
+  const reads = () => runSqlForEmail(`select count(*) from public.program_welcome_reads r join auth.users u on u.id = r.user_id where u.email = :'email';`, email).trim();
+  await expect.poll(reads).toBe("1");
+  await page.getByRole("link", { name: "Ir a mi entrenamiento" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await header.getByRole("link", { name: "Bienvenida", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Bienvenida" })).toBeVisible();
+
+  // Another device: already read, no card.
+  const other = await browser.newPage();
+  await signInWithPassword(other, email, PASSWORD);
+  await expect(other.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(other.getByRole("link", { name: /Bienvenida y lo que necesitas/ })).toHaveCount(0);
+  await other.close();
+
+  // Laura edits it: the card comes back as "Actualizado" until she opens it again.
+  runSqlForEmail(`update public.programs set welcome_md = 'Hola, cambió la lista' where slug = '${slug}';`, "");
+  await page.goto("/app");
+  await expect(card).toContainText("Actualizado");
+  await card.click();
+  await expect(page.getByText("Hola, cambió la lista")).toBeVisible();
+  await expect
+    .poll(() => runSqlForEmail(`select (r.seen_at >= p.welcome_updated_at)::text from public.program_welcome_reads r join public.programs p on p.id = r.program_id where p.slug = '${slug}';`, "").trim())
+    .toBe("true");
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
