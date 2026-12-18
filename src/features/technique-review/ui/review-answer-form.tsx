@@ -25,7 +25,7 @@ export function ReviewAnswerForm({ reviewId, exercise }: { reviewId: string; exe
         maxLength={4000}
         defaultValue={state.values?.answer ?? ""}
         aria-invalid={error ? true : undefined}
-        className="rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+        className="rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 aria-invalid:border-destructive"
       />
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <FormMessage state={state} />

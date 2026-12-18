@@ -200,7 +200,7 @@ export function AssistantWorkspace({
             maxLength={MAX_CHAT_TEXT}
             rows={2}
             placeholder="Escribe tu mensaje"
-            className="min-h-11 flex-1 resize-y rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="min-h-11 flex-1 resize-y rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
           />
           <Button type="submit" disabled={thinking || !text.trim()} className="sm:self-end">
             Enviar

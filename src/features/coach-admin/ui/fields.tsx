@@ -88,7 +88,7 @@ export function SelectField({
         defaultValue={valueOf(state, name, defaultValue)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-message` : undefined}
-        className="h-11 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+        className="h-11 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 aria-invalid:border-destructive"
       >
         <option value="">{emptyLabel}</option>
         {options.map((option) => (
@@ -153,7 +153,7 @@ export function MarkdownField({ name, label, state, defaultValue, hint }: FieldP
         rows={6}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-message`}
-        className="rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+        className="rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 aria-invalid:border-destructive"
       />
       {preview ? (
         <div

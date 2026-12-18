@@ -156,7 +156,7 @@ export function WorkoutScreen({ today }: { today: WorkoutDay }) {
           </ol>
 
           {completed ? null : (
-            <div className="sticky bottom-(--student-nav-height) z-20 -mx-4 flex flex-col gap-2.5 border-t bg-card/95 px-4 py-3 shadow-raised backdrop-blur">
+            <div className="sticky bottom-(--student-nav-height) z-20 -mx-4 flex flex-col gap-2.5 border-t bg-card/95 px-4 py-3 backdrop-blur">
               <RestTimerBar />
               <FinishButton
                 dayId={today.day.id}

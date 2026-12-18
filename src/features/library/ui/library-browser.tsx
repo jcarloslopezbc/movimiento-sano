@@ -24,7 +24,7 @@ function FilterChip({ label, pressed, onToggle }: { label: string; pressed: bool
       aria-pressed={pressed}
       onClick={onToggle}
       className={cn(
-        "inline-flex min-h-11 shrink-0 items-center rounded-lg px-3.5 font-display text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+        "inline-flex min-h-11 shrink-0 items-center rounded-lg px-3.5 font-display text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/25",
         pressed ? "bg-secondary text-secondary-foreground" : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground",
       )}
     >
@@ -57,7 +57,7 @@ function EntryCard({ entry, categoryNames }: { entry: PlayableEntry; categoryNam
               <button
                 type="button"
                 aria-label={`Ver ${title}`}
-                className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
               />
             }
           >

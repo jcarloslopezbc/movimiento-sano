@@ -13,7 +13,7 @@ export function PrivacyCard() {
         </h2>
         <Link
           href="/aviso-de-privacidad"
-          className="flex min-h-11 items-center justify-between gap-2 rounded-lg font-display font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex min-h-11 items-center justify-between gap-2 rounded-lg font-display font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
         >
           Aviso de Privacidad y Salud
           <ChevronRightIcon aria-hidden="true" className="size-5" />

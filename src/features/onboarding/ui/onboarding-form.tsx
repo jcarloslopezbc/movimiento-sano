@@ -60,7 +60,7 @@ function ChoiceGroup({
 
 // A native input inside its label, transparent over the whole tile: the tile is the 44-48 px target
 // and shows the checked and focus states.
-const FOCUS = "has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
+const FOCUS = "has-focus-visible:ring-2 has-focus-visible:ring-ring/25";
 const COVER = "absolute inset-0 size-full cursor-pointer appearance-none opacity-0";
 
 function Tile({ name, value, label, checked }: { name: string; value: string; label: string; checked: boolean }) {
