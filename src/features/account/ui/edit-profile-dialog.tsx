@@ -49,7 +49,7 @@ export function EditProfileDialog({ displayName, timezone }: { displayName: stri
               id={zoneId}
               name="timezone"
               defaultValue={timezone}
-              className="h-11 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-11 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
             >
               {allowedTimezones(timezone).map((option) => (
                 <option key={option.value} value={option.value}>

@@ -12,7 +12,7 @@ import { type CheckInFormState, type SubmittedCheckIn, saveCheckInAction } from 
 // fatigue 1-10, progress yes/no, pain yes/no with the zones, optional notes.
 
 const FATIGUE_LABELS: Record<number, string> = { 1: "Muy ligera", 5: "Moderada", 10: "Agotada" };
-const CHOICE = "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border-2 border-border bg-background px-3.5 text-sm font-bold has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:text-secondary-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50";
+const CHOICE = "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border-2 border-border bg-background px-3.5 text-sm font-bold has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:text-secondary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/25";
 const INITIAL: CheckInFormState = { errors: {}, message: null };
 
 function yesNo(value: boolean | undefined): "yes" | "no" | undefined {
@@ -121,7 +121,7 @@ export function CheckInFields({ values, errors }: { values: SubmittedCheckIn; er
             maxLength={2000}
             defaultValue={values.notes}
             aria-describedby={errors.notes ? "notes-error" : undefined}
-            className="w-full rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="w-full rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
           />
           <FieldError id="notes-error" message={errors.notes} />
         </div>

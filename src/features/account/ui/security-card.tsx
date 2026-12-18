@@ -12,7 +12,7 @@ export function SecurityCard() {
           Seguridad y contraseña
         </h2>
         <details className="group">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg font-display font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg font-display font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring/25 [&::-webkit-details-marker]:hidden">
             Crear o cambiar contraseña
             <ChevronDownIcon aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
           </summary>

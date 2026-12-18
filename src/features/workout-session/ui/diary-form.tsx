@@ -14,8 +14,8 @@ import { type DiaryFormState, saveDiaryAction } from "./diary-actions";
 // Until she writes it the form stays open and says it is missing; once saved it folds into a summary
 // of what she wrote, with a button to edit it.
 
-const CHOICE = "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border-2 border-border bg-background px-3.5 text-sm font-bold has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:text-secondary-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50";
-const FIELD = "w-full rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+const CHOICE = "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border-2 border-border bg-background px-3.5 text-sm font-bold has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:text-secondary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/25";
+const FIELD = "w-full rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25";
 const INITIAL: DiaryFormState = { status: "idle", message: null };
 
 export function SessionCloseCard({ diary }: { diary: SessionDiaryRecord }) {

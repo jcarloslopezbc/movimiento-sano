@@ -55,9 +55,9 @@
   --input: #e4d3ce;
   --ring: var(--brand);
 
-  --elevation-card: 0 4px 20px #1b15300f;
-  --elevation-raised: 0 20px 50px #1b153024;
-  --elevation-brand: 0 8px 24px #ff0a454d;
+  --elevation-card: 0 1px 3px #1b15300d, 0 2px 8px #1b15300a;
+  --elevation-raised: 0 4px 16px #1b15301a;
+  --elevation-brand: 0 1px 3px #ff0a4533;
 }
 
 @theme inline {

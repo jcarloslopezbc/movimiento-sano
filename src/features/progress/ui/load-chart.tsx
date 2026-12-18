@@ -94,7 +94,7 @@ export function LoadChart({ series, records, today }: Props) {
               id={selectId}
               value={current.exerciseId}
               onChange={(event) => setSelected(event.target.value)}
-              className="h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
             >
               {series.map((entry) => (
                 <option key={entry.exerciseId} value={entry.exerciseId}>
