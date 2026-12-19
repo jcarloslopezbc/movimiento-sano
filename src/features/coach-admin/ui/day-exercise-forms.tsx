@@ -2,14 +2,14 @@
 
 import { useActionState, useState, useTransition } from "react";
 
-import { type BlockRpe, blocksOutsideRpe, type DayExercise, formatSetsScheme, intensitiesOf } from "@/features/program/domain/day-exercise";
+import { type BlockRpe, blocksOutsideRpe, type DayExercise, formatPrescribedSets, formatSetsScheme, intensitiesOf } from "@/features/program/domain/day-exercise";
 import { formatDuration } from "@/features/program/domain/video";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { deleteDayExerciseAction, moveDayExerciseAction, saveDayExerciseAction } from "./day-exercise-actions";
 import { CheckboxField, FormMessage, MarkdownField, SelectField, TextField } from "./fields";
 import { type FormState, IDLE } from "./form-state";
-import { GOAL_TAG_LABELS, INTENSITY_TYPE_LABELS, options } from "./labels";
+import { GOAL_TAG_LABELS, INTENSITY_TYPE_LABELS, options, PER_SIDE_LABELS } from "./labels";
 import { DeleteButton } from "./program-forms";
 
 export type CatalogOption = { value: string; label: string };
@@ -51,6 +51,15 @@ export function DayExerciseForm({
         state={state}
         defaultValue={row ? formatSetsScheme(row.setsScheme) : undefined}
         hint="Objetivo×series separadas con +: repeticiones (10×3), rango con guion (10-15×4), máximas (máx×3), segundos (30s×3) o minutos (20min); carga sugerida con @, sin usar + en ella (por ejemplo 15×1 @50% + 10×3)."
+      />
+      <SelectField
+        name="perSide"
+        label="Lado"
+        state={state}
+        defaultValue={row?.perSide}
+        options={options(PER_SIDE_LABELS)}
+        emptyLabel="En total"
+        hint="Por ejemplo 10×3 por pierna: 10 repeticiones con cada pierna."
       />
       <div className="grid grid-cols-2 gap-4">
         <TextField name="restSeconds" label="Descanso (segundos)" state={state} defaultValue={row?.restSeconds} inputMode="numeric" />
@@ -121,7 +130,7 @@ const range = (from: string, to: string | null) => (to === null ? from : `${from
 
 function summary(row: DayExercise): string {
   return [
-    formatSetsScheme(row.setsScheme),
+    formatPrescribedSets(row),
     intensitiesOf(row)
       .map(({ type, value, max }) => `${INTENSITY_TYPE_LABELS[type]} ${range(String(value), max === null ? null : String(max))}`)
       .join(" / ") || null,

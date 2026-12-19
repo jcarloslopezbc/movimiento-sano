@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocksOutsideRpe, formatSetsScheme, parseDayExerciseInput, parseSetsScheme, type SetGroup } from "./day-exercise";
+import { blocksOutsideRpe, formatPrescribedSets, formatSetsScheme, parseDayExerciseInput, parseSetsScheme, type SetGroup } from "./day-exercise";
 
 const EXERCISE = "8d0a4f1e-2c4b-4c1a-9a51-6f7f0b9a1c11";
 const ALTERNATIVE = "8d0a4f1e-2c4b-4c1a-9a51-6f7f0b9a1c12";
@@ -94,6 +94,7 @@ describe("parseDayExerciseInput", () => {
         secondIntensityType: "rir",
         secondIntensityValue: "2",
         secondIntensityValueMax: "",
+        perSide: "leg",
         alternativeExerciseId: ALTERNATIVE,
         goalTag: "strength",
         supersetGroup: " A ",
@@ -114,6 +115,7 @@ describe("parseDayExerciseInput", () => {
         secondIntensityType: "rir",
         secondIntensityValue: 2,
         secondIntensityValueMax: null,
+        perSide: "leg",
         alternativeExerciseId: ALTERNATIVE,
         goalTag: "strength",
         supersetGroup: "A",
@@ -135,6 +137,7 @@ describe("parseDayExerciseInput", () => {
         secondIntensityType: null,
         secondIntensityValue: null,
         secondIntensityValueMax: null,
+        perSide: null,
         alternativeExerciseId: null,
         goalTag: null,
         supersetGroup: null,
@@ -250,6 +253,11 @@ describe("parseDayExerciseInput", () => {
     });
   });
 
+  it("reads the side mark of the reps: per side, per leg or per arm", () => {
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, perSide: "arm" })).toMatchObject({ ok: true, value: { perSide: "arm" } });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, perSide: "foot" })).toEqual({ ok: false, errors: { perSide: "invalid" } });
+  });
+
   it("reads a rest range ending above its start, and needs its start", () => {
     expect(parseDayExerciseInput({ exerciseId: EXERCISE, restSeconds: "120", restSecondsMax: "300" })).toMatchObject({
       ok: true,
@@ -310,5 +318,15 @@ describe("blocksOutsideRpe", () => {
     expect(blocksOutsideRpe({ intensityType: null, intensityValue: null, intensityValueMax: null }, weeks1to2, [block(1, 0, 6, 7)], 4)).toEqual([]);
     expect(blocksOutsideRpe(rpe(10), weeks1to2, [block(11, 0, null, null)], 4)).toEqual([]);
     expect(blocksOutsideRpe(rpe(10), weeks1to2, [block(3, 0, null, 8)], 4)).toEqual([block(3, 0, null, 8)]);
+  });
+});
+
+describe("formatPrescribedSets", () => {
+  it("writes the sets with their side mark, like the guide: 10×3 por pierna", () => {
+    expect(formatPrescribedSets({ setsScheme: [reps(10, 3)], perSide: "leg" })).toBe("10×3 por pierna");
+    expect(formatPrescribedSets({ setsScheme: [{ count: 3, unit: "seconds", amount: 30 }], perSide: "side" })).toBe("30s×3 por lado");
+    expect(formatPrescribedSets({ setsScheme: [reps(12, 2)], perSide: "arm" })).toBe("12×2 por brazo");
+    expect(formatPrescribedSets({ setsScheme: [reps(10, 3)], perSide: null })).toBe("10×3");
+    expect(formatPrescribedSets({ setsScheme: [], perSide: "leg" })).toBe("");
   });
 });

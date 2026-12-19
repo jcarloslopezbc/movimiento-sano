@@ -57,6 +57,7 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
     invalid: "RPE admite un decimal (por ejemplo 8.5); RIR, un número entero.",
     out_of_range: "Debe ser mayor que el valor de la segunda intensidad y estar dentro de su escala.",
   },
+  perSide: { invalid: CHOOSE },
   goalTag: { invalid: CHOOSE },
   progressionRule: { invalid: CHOOSE },
   durationWeeks: { invalid: WHOLE_NUMBER, out_of_range: "Debe ser al menos 1." },

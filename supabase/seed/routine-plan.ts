@@ -25,6 +25,7 @@ const rowSchema = z.object({
   secondIntensityType: z.string().optional(),
   secondIntensityValue: formValue.optional(),
   secondIntensityValueMax: formValue.optional(),
+  perSide: z.string().optional(),
   goalTag: z.string().optional(),
   supersetGroup: z.string().optional(),
   requiresReview: z.boolean().optional(),

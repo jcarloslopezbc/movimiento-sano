@@ -20,6 +20,11 @@ import { weeksOfBlock } from "./routine";
 export const INTENSITY_TYPES = ["rpe", "rir", "pct_rm"] as const;
 export type IntensityType = (typeof INTENSITY_TYPES)[number];
 
+// The sets count per side, per leg or per arm: "10×3 por pierna".
+export const PER_SIDE = ["side", "leg", "arm"] as const;
+export type PerSide = (typeof PER_SIDE)[number];
+const PER_SIDE_TEXT: Record<PerSide, string> = { side: "por lado", leg: "por pierna", arm: "por brazo" };
+
 export const GOAL_TAGS = ["strength", "hypertrophy"] as const;
 export type GoalTag = (typeof GOAL_TAGS)[number];
 
@@ -44,6 +49,7 @@ export type DayExerciseInput = {
   secondIntensityType: IntensityType | null;
   secondIntensityValue: number | null;
   secondIntensityValueMax: number | null;
+  perSide: PerSide | null;
   goalTag: GoalTag | null;
   supersetGroup: string | null;
   requiresReview: boolean;
@@ -203,11 +209,18 @@ export function parseDayExerciseInput(raw: Raw<DayExerciseInput>): Validated<Day
     secondIntensityType: second.type,
     secondIntensityValue: second.value,
     secondIntensityValueMax: second.max,
+    perSide: optionalOneOf(PER_SIDE, raw.perSide),
     goalTag: optionalOneOf(GOAL_TAGS, raw.goalTag),
     supersetGroup: optionalText(raw.supersetGroup),
     requiresReview: { value: checked(raw.requiresReview) },
     notesMd: optionalText(raw.notesMd),
   });
+}
+
+// The sets as the guide writes them, with their side mark: "10×3 por pierna"; empty without sets.
+export function formatPrescribedSets(exercise: Pick<DayExerciseInput, "setsScheme" | "perSide">): string {
+  const sets = formatSetsScheme(exercise.setsScheme);
+  return sets && exercise.perSide ? `${sets} ${PER_SIDE_TEXT[exercise.perSide]}` : sets;
 }
 
 // A block that uses the routine: its place in the program, its routine weeks and its RPE range.

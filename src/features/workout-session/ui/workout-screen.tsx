@@ -2,7 +2,7 @@ import { ArrowLeftRightIcon, ChevronDownIcon, CirclePlayIcon, DumbbellIcon, Gaug
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 
-import { formatSetsScheme, type GoalTag } from "@/features/program/domain/day-exercise";
+import { formatPrescribedSets, type GoalTag } from "@/features/program/domain/day-exercise";
 import { Badge } from "@/shared/ui/primitives/badge";
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
@@ -198,7 +198,7 @@ function VersionSwitch({ today }: { today: WorkoutDay }) {
 }
 
 function Prescription({ exercise }: { exercise: Exercise }) {
-  const scheme = formatSetsScheme(exercise.setsScheme);
+  const scheme = formatPrescribedSets(exercise);
   const chips = [
     { icon: DumbbellIcon, text: scheme || null },
     { icon: ZapIcon, text: formatIntensity(exercise) },
