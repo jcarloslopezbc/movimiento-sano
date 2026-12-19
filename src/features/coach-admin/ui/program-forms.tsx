@@ -8,7 +8,7 @@ import { Button } from "@/shared/ui/primitives/button";
 
 import { CheckboxField, FormMessage, MarkdownField, SelectField, TextField } from "./fields";
 import { type FormState, IDLE } from "./form-state";
-import { options, PROGRAM_KIND_LABELS, PROGRESSION_RULE_LABELS } from "./labels";
+import { options, PROGRESSION_RULE_LABELS } from "./labels";
 import {
   deleteBlockAction,
   deleteProgramAction,
@@ -32,7 +32,6 @@ export function ProgramForm({ program }: { program?: Program }) {
         hint="Minúsculas, números y guiones; aparece en las direcciones (por ejemplo guia-anual)."
         required
       />
-      <SelectField name="kind" label="Tipo" state={state} defaultValue={program?.kind} options={options(PROGRAM_KIND_LABELS)} />
       <TextField
         name="durationWeeks"
         label="Duración en semanas"

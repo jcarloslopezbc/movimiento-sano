@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { parseBlockInput, parseProgramInput, parseWeekInput, reorder } from "./program";
 
 describe("parseProgramInput", () => {
-  const valid = { slug: " Guia-Anual ", title: " Guía anual ", kind: "annual_guide", durationWeeks: "48", monthsPerPeriod: "2", weeksPerBlock: "4" };
+  const valid = { slug: " Guia-Anual ", title: " Guía anual ", durationWeeks: "48", monthsPerPeriod: "2", weeksPerBlock: "4" };
 
   it("normalizes a valid program", () => {
     expect(parseProgramInput({ ...valid, isPublished: "on" })).toEqual({
       ok: true,
-      value: { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: true, monthsPerPeriod: 2, weeksPerBlock: 4 },
+      value: { slug: "guia-anual", title: "Guía anual", durationWeeks: 48, isPublished: true, monthsPerPeriod: 2, weeksPerBlock: 4 },
     });
   });
 
@@ -26,6 +26,13 @@ describe("parseProgramInput", () => {
     expect(parseProgramInput({ ...valid, weeksPerBlock: "" })).toEqual({ ok: false, errors: { weeksPerBlock: "required" } });
   });
 
+  // odd/tasks/e25-drop-program-kind.md S1: a program has no kind.
+  it("has no kind, and ignores one sent by an old form", () => {
+    const parsed = parseProgramInput({ ...valid, kind: "yoga" } as typeof valid);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.value).not.toHaveProperty("kind");
+  });
+
   it("leaves a program unpublished unless asked", () => {
     const parsed = parseProgramInput(valid);
     expect(parsed.ok && parsed.value.isPublished).toBe(false);
@@ -36,7 +43,6 @@ describe("parseProgramInput", () => {
     ["slug", { slug: "guía anual" }, "invalid"],
     ["slug", { slug: "-guia" }, "invalid"],
     ["title", { title: "   " }, "required"],
-    ["kind", { kind: "yoga" }, "invalid"],
     ["durationWeeks", { durationWeeks: "0" }, "out_of_range"],
     ["durationWeeks", { durationWeeks: "4.5" }, "invalid"],
     ["durationWeeks", { durationWeeks: "" }, "required"],

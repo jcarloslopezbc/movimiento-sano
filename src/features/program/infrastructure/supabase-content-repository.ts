@@ -19,7 +19,6 @@ type ProgramRow = {
   id: string;
   slug: string;
   title: string;
-  kind: Program["kind"];
   duration_weeks: number;
   is_published: boolean;
   months_per_period: number;
@@ -42,7 +41,7 @@ type BlockRow = {
   weeks?: WeekRow[];
 };
 
-const PROGRAM_COLUMNS = "id, slug, title, kind, duration_weeks, is_published, months_per_period, weeks_per_block";
+const PROGRAM_COLUMNS = "id, slug, title, duration_weeks, is_published, months_per_period, weeks_per_block";
 const BLOCK_COLUMNS =
   "id, program_id, position, title, quote, goal_md, guidelines_md, rpe_min, rpe_max, rir_target, fatigue_gate, progression_rule";
 const WEEK_COLUMNS = "id, block_id, position, focus_md";
@@ -52,7 +51,6 @@ export function toProgram(row: ProgramRow): Program {
     id: row.id,
     slug: row.slug,
     title: row.title,
-    kind: row.kind,
     durationWeeks: row.duration_weeks,
     isPublished: row.is_published,
     monthsPerPeriod: row.months_per_period,
@@ -115,7 +113,6 @@ function programRow(input: ProgramInput) {
   return {
     slug: input.slug,
     title: input.title,
-    kind: input.kind,
     duration_weeks: input.durationWeeks,
     is_published: input.isPublished,
     months_per_period: input.monthsPerPeriod,

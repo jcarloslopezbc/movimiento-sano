@@ -1,14 +1,8 @@
-import type { ProgramKind, ProgressionRule } from "@/features/program/domain/program";
+import type { ProgressionRule } from "@/features/program/domain/program";
 import type { GoalTag, IntensityType, PerSide } from "@/features/program/domain/day-exercise";
 import type { TrainingEnvironment, TrainingLevel } from "@/features/program/domain/routine";
 
 // Spanish names the coach sees for the database enums.
-export const PROGRAM_KIND_LABELS: Record<ProgramKind, string> = {
-  annual_guide: "Guía anual",
-  core_sano: "Core sano",
-  mujer_fuerte: "Mujer fuerte",
-};
-
 export const PROGRESSION_RULE_LABELS: Record<ProgressionRule, string> = {
   single_variable: "Una sola variable",
   fatigue_gate: "Freno por fatiga",

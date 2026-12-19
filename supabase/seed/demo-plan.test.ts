@@ -6,7 +6,8 @@ const plan = buildDemoPlan();
 
 describe("buildDemoPlan", () => {
   it("is an 8-week program of 2 blocks of 4 weeks, published, with routines mapped at offsets 0 and 4", () => {
-    expect(plan.program).toMatchObject({ slug: "mujer-fuerte", kind: "mujer_fuerte", durationWeeks: 8, isPublished: true });
+    expect(plan.program).toMatchObject({ slug: "mujer-fuerte", durationWeeks: 8, isPublished: true });
+    expect(plan.program).not.toHaveProperty("kind");
     expect(plan.blocks.map((b) => [b.block.position, b.weekOffset, b.weeks.map((w) => w.position)])).toEqual([
       [1, 0, [1, 2, 3, 4]],
       [2, 4, [1, 2, 3, 4]],

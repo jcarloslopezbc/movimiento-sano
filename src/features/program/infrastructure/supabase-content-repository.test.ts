@@ -30,7 +30,6 @@ describe("toProgramOutline", () => {
       id: "p1",
       slug: "guia-anual",
       title: "Guía anual",
-      kind: "annual_guide",
       duration_weeks: 48,
       is_published: true,
       months_per_period: 2, weeks_per_block: 4,
@@ -785,10 +784,11 @@ describe("offers", () => {
   it("reads and writes the program's months per period", async () => {
     const { client, calls } = fakeClient({ data: { id: "p1" } });
     await createSupabaseContentRepository(client).saveProgram(
-      { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: false, monthsPerPeriod: 3, weeksPerBlock: 8 },
+      { slug: "guia-anual", title: "Guía anual", durationWeeks: 48, isPublished: false, monthsPerPeriod: 3, weeksPerBlock: 8 },
       "p1",
     );
     expect(calls.row).toMatchObject({ months_per_period: 3, weeks_per_block: 8 });
+    expect(calls.row).not.toHaveProperty("kind");
   });
 });
 

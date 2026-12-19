@@ -3,7 +3,6 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { PROGRAM_KIND_LABELS } from "@/features/coach-admin/ui/labels";
 import { ProgramForm } from "@/features/coach-admin/ui/program-forms";
 import { staffContentRepository } from "@/features/coach-admin/ui/staff-content";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
@@ -29,7 +28,7 @@ async function Programs() {
                   {program.title}
                 </Link>
                 <span className="text-sm text-muted-foreground">
-                  {PROGRAM_KIND_LABELS[program.kind]} · {program.isPublished ? "Publicado" : "Borrador"}
+                  {program.isPublished ? "Publicado" : "Borrador"}
                 </span>
               </li>
             ))}

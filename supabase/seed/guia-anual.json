@@ -3,7 +3,6 @@
   "program": {
     "slug": "guia-anual",
     "title": "Guía anual",
-    "kind": "annual_guide",
     "durationWeeks": 48
   },
   "blocks": [

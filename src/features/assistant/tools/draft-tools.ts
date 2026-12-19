@@ -4,7 +4,7 @@ import { saveExercise } from "@/features/program/application/edit-exercise";
 import { createLibraryItem, saveLibraryCategory, updateLibraryItem } from "@/features/program/application/edit-library";
 import { saveDay, saveTemplate } from "@/features/program/application/edit-routine";
 import { formatSetsScheme, GOAL_TAGS, INTENSITY_TYPES, PER_SIDE } from "@/features/program/domain/day-exercise";
-import { PROGRESSION_RULES, PROGRAM_KINDS } from "@/features/program/domain/program";
+import { PROGRESSION_RULES } from "@/features/program/domain/program";
 import { TRAINING_ENVIRONMENTS, TRAINING_LEVELS } from "@/features/program/domain/routine";
 
 import type { ContentRepository } from "@/features/program/application/ports";
@@ -24,7 +24,6 @@ import { type Args, bool, defineTool, error, failureMessage, id, int, list, num,
 const PROGRAM: Props = {
   slug: str("URL slug: lowercase letters, digits and hyphens"),
   title: str("Program title"),
-  kind: oneOf(PROGRAM_KINDS, "Program kind"),
   durationWeeks: int("Duration in weeks"),
   monthsPerPeriod: int("Blocks per sale period, 1-12"),
   weeksPerBlock: int("Weeks in each block: 4 (default) or 8"),
@@ -110,7 +109,7 @@ function libraryRaw(raw: Record<string, RawValue>) {
 const NOT_FOUND = error("Not found: check the ids with the list tools.");
 
 const LABELS: Record<string, string> = {
-  slug: "el slug", title: "el título", kind: "el tipo", durationWeeks: "la duración (semanas)", monthsPerPeriod: "los bloques por periodo", weeksPerBlock: "las semanas por bloque",
+  slug: "el slug", title: "el título", durationWeeks: "la duración (semanas)", monthsPerPeriod: "los bloques por periodo", weeksPerBlock: "las semanas por bloque",
   position: "la posición", quote: "la cita", goalMd: "el objetivo", guidelinesMd: "las pautas", rpeMin: "el RPE mínimo", rpeMax: "el RPE máximo",
   rirTarget: "las repeticiones en reserva", fatigueGate: "el umbral de fatiga", progressionRule: "la regla de progresión",
   environment: "el lugar", level: "el nivel", coverWeeks: "las semanas que cubre", progressionMd: "la progresión",
