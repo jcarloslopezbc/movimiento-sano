@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDemoPlan, pickVideos, WIPE_TABLES } from "./demo-plan";
+import { buildDemoPlan, WIPE_TABLES } from "./demo-plan";
 
 const plan = buildDemoPlan();
 
@@ -71,20 +71,6 @@ describe("buildDemoPlan", () => {
       { name: "Ligas de resistencia de tela", url: "https://amzn.to/4jL7vrR" },
       { name: "Ligas de resistencia de plástico", url: "https://amzn.to/4gph8t2" },
     ]);
-  });
-});
-
-describe("pickVideos", () => {
-  it("gives one video per slot, without repeats while the pool lasts", () => {
-    const picked = pickVideos(["a", "b", "c"], 3, () => 0.5);
-    expect([...picked].sort()).toEqual(["a", "b", "c"]);
-    const more = pickVideos(["a", "b"], 5, () => 0.1);
-    expect(more).toHaveLength(5);
-    expect(more.every((id) => id === "a" || id === "b")).toBe(true);
-  });
-
-  it("refuses an empty pool", () => {
-    expect(() => pickVideos([], 1, Math.random)).toThrow();
   });
 });
 

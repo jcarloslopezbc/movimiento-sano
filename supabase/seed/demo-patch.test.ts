@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DayExercise } from "../../src/features/program/domain/day-exercise.ts";
-import { copyInput, MONTHLY_VIDEOS, planCollapse, planDemoPatch, planMonthlyVideos, type PatchDay, type PatchTemplate } from "./demo-patch.ts";
+import { copyInput, EXERCISE_DEMOS, MONTHLY_VIDEOS, planCollapse, planDemoPatch, planExerciseDemos, planMonthlyVideos, type PatchDay, type PatchTemplate } from "./demo-patch.ts";
 
 const day = (id: string, weekFrom: number, weekTo: number, dayIndex: number, videoId: string | null, exerciseCount: number): PatchDay => ({ id, weekFrom, weekTo, dayIndex, videoId, exerciseCount });
 
@@ -90,5 +90,29 @@ describe("planMonthlyVideos", () => {
 
   it("leaves days outside the 8 weeks alone", () => {
     expect(planMonthlyVideos([day("w9", 9, 1)]).days).toEqual([]);
+  });
+});
+
+// Exercise demos from the Bunny collection "Biblioteca de ejercicios" (user, 2026-12-19): each exercise
+// gets the clip of the same movement, or none when the collection has no clip of it; never a random
+// video (the library also holds private client recordings).
+describe("planExerciseDemos", () => {
+  it("gives each exercise the demo of its movement, ignoring case and accents", () => {
+    expect(planExerciseDemos([{ id: "e1", name: "Remo unilateral" }, { id: "e2", name: "PESO MUERTO RUMANO" }, { id: "e3", name: "Sentadilla búlgara con déficit" }])).toEqual([
+      { exerciseId: "e1", guid: EXERCISE_DEMOS["remo unilateral"] },
+      { exerciseId: "e2", guid: EXERCISE_DEMOS["peso muerto rumano"] },
+      { exerciseId: "e3", guid: EXERCISE_DEMOS["sentadilla bulgara con deficit"] },
+    ]);
+  });
+
+  it("clears the demo of an exercise the collection has no clip of", () => {
+    expect(planExerciseDemos([{ id: "e4", name: "Step-up" }, { id: "e5", name: "Remo gorila" }])).toEqual([
+      { exerciseId: "e4", guid: null },
+      { exerciseId: "e5", guid: null },
+    ]);
+  });
+
+  it("only uses clips of the exercise collection", () => {
+    expect(new Set(Object.values(EXERCISE_DEMOS).filter(Boolean)).size).toBe(11);
   });
 });

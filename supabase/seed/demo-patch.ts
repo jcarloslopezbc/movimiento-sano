@@ -104,3 +104,40 @@ export function planMonthlyVideos(homeDays: readonly HomeDay[]): { days: { dayId
   }
   return { days, welcome: WELCOME_VIDEO };
 }
+
+// Exercise demos (user, 2026-12-19): clips of the Bunny collection "Biblioteca de ejercicios"
+// (48f0a473-d9ac-49e6-8d52-7c78b49b81af), by exercise name without case or accents. null: the
+// collection has no clip of that movement, so the exercise shows no demo rather than a wrong one.
+// Never pick demos at random: the library also holds private client recordings.
+export const EXERCISE_DEMOS: Readonly<Record<string, string | null>> = {
+  "peso muerto rumano": "c6fa18e0-5629-4a7d-bb64-366fa2baba77",
+  "press militar": "6319d1dd-1ed0-4f37-b8c9-55038c0ff84d",
+  "press militar alterno con mancuernas": "6319d1dd-1ed0-4f37-b8c9-55038c0ff84d",
+  puentes: "fe89c2a3-6aa3-42bf-8e68-c8dbb10a437e",
+  "remo unilateral": "0ebdc178-e78c-448a-8b41-24f97426e0c8",
+  "sentadilla libre": "8d91d681-ef55-4828-a861-a050ac97cbd7",
+  "sentadilla bulgara con deficit": "4f7977fe-f3ab-4a85-8597-acc7eb7773cc",
+  "elevaciones frontales": "d4bb6f73-d080-40bf-98c1-ed5c6a805c2f",
+  "elevaciones laterales": "5f17b649-2745-429a-92fd-3dc74a65cf24",
+  "patada de gluteo en polea": "896fd91a-206f-4d9f-929f-c58aea37f676",
+  "curl martillo": "fea412b1-e746-4202-bd1f-7eb89cce235b",
+  "extension de piernas juntas": "442af2d4-6f70-4244-bcd4-ce6ed6972036",
+  "abduccion en polea": null,
+  "aduccion en maquina": null,
+  "curl bayesiano unilateral": null,
+  "escaladores cruzados": null,
+  "flexion + escalador": null,
+  "remo gorila": null,
+  "step-up": null,
+  "crunch de abdomen en polea alta": null,
+  "cardio: escaladora, caminadora o eliptica": null,
+};
+
+export function demoKey(name: string): string {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+// The demo of each exercise; an exercise missing from the map gets none.
+export function planExerciseDemos(exercises: readonly { id: string; name: string }[]): { exerciseId: string; guid: string | null }[] {
+  return exercises.map((exercise) => ({ exerciseId: exercise.id, guid: EXERCISE_DEMOS[demoKey(exercise.name)] ?? null }));
+}
