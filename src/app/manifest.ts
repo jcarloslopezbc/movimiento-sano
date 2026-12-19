@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Movimiento Sano",
     short_name: "Movimiento Sano",
     description:
-      "Guía Anual de Entrenamiento: fuerza, movimiento consciente y prevención de lesiones.",
+      "Programas de entrenamiento: fuerza, movimiento consciente y prevención de lesiones.",
     lang: "es-MX",
     start_url: "/",
     scope: "/",

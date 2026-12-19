@@ -30,6 +30,11 @@ test("home page renders the brand in Spanish", async ({ page }) => {
     page.getByRole("img", { name: "Movimiento Sano by Laura Vizcaya" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The app sells several programs and a membership: no copy names a single one.
+  await expect(page.getByText("Programas de entrenamiento", { exact: true })).toBeVisible();
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "Programas de entrenamiento: fuerza, movimiento consciente y prevención de lesiones.");
+  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  expect(manifest.description).toBe("Programas de entrenamiento: fuerza, movimiento consciente y prevención de lesiones.");
 });
 
 test("home page applies the Movimiento Sano design tokens", async ({ page }) => {

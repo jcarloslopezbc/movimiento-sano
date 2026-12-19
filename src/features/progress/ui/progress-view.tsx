@@ -184,7 +184,9 @@ export function ProgressView({ progress }: { progress: ProgressPage }) {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-muted-foreground">Guía Anual · Bloque {progress.blockPosition} en curso</p>
+        <p className="text-sm font-medium text-muted-foreground">
+          {progress.programTitle} · Bloque {progress.blockPosition} en curso
+        </p>
         <h1 className="text-3xl">Mi progreso</h1>
       </header>
       <Tabs defaultValue="summary">
