@@ -8,7 +8,7 @@ describe("fieldErrorMessage", () => {
     ["slug", "invalid", "Usa minúsculas, números y guiones (por ejemplo guia-anual)."],
     ["durationWeeks", "out_of_range", "Debe ser al menos 1."],
     ["blockPosition", "out_of_range", "Elige un número de 1 en adelante."],
-    ["weekPosition", "out_of_range", "Elige un número del 1 al 4."],
+    ["weekPosition", "out_of_range", "Elige un número del 1 al número de semanas del bloque."],
     ["rpeMin", "invalid", "Usa un número con máximo un decimal (por ejemplo 6.5)."],
     ["rpeMin", "out_of_range", "Debe estar entre 1 y 10."],
     ["rpeMax", "out_of_range", "Debe estar entre 1 y 10 y no ser menor que el RPE mínimo."],
@@ -17,7 +17,7 @@ describe("fieldErrorMessage", () => {
     ["fatigueGate", "out_of_range", "Debe estar entre 1 y 10."],
     ["fatigueGate", "invalid", "Usa un número entero."],
     ["kind", "invalid", "Elige una opción de la lista."],
-    ["monthsPerPeriod", "out_of_range", "Elige de 1 a 12 meses."],
+    ["monthsPerPeriod", "out_of_range", "Elige de 1 a 12 bloques."],
     ["periods", "out_of_range", "Elige menos periodos de los que tiene el programa, o déjalo vacío para todo el programa."],
     ["priceMxn", "invalid", "Usa un precio en pesos con máximo dos decimales (por ejemplo 990 o 990.50)."],
     ["accessMonths", "out_of_range", "Debe estar entre 1 y 60 meses."],
@@ -60,7 +60,7 @@ describe("toFormState", () => {
 
   it("names the week position range for weeks", () => {
     expect(toFormState({ status: "invalid", errors: { position: "out_of_range" } }, {}, "week").fieldErrors).toEqual({
-      position: "Elige un número del 1 al 4.",
+      position: "Elige un número del 1 al número de semanas del bloque.",
     });
   });
 
@@ -77,7 +77,7 @@ describe("routine messages", () => {
     ["weekFrom", "out_of_range", "Debe estar dentro de las semanas de la rutina."],
     ["weekTo", "out_of_range", "Debe estar dentro de la rutina y no antes de la semana inicial."],
     ["dayIndex", "out_of_range", "Elige un día del 1 al 5."],
-    ["weekOffset", "out_of_range", "Las 4 semanas del bloque deben caber en la rutina."],
+    ["weekOffset", "out_of_range", "Las semanas del bloque deben caber en la rutina."],
   ] as const)("explains %s %s", (field, problem, message) => {
     expect(fieldErrorMessage(field, problem)).toBe(message);
   });

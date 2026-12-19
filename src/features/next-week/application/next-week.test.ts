@@ -5,7 +5,7 @@ import type { CheckInRepository } from "@/features/check-ins/application/ports";
 import { advanceToNextWeek, type NextWeekRepository, readNextWeek } from "./next-week";
 
 // odd/tasks/e21-week-by-completion.md S3-S6.
-const ENROLLMENT = { id: "e-1", programId: "p-1", programTitle: "Guía", startsOn: "2026-12-01", blockCount: 12, position: { blockPosition: 1, weekInBlock: 2 } };
+const ENROLLMENT = { id: "e-1", programId: "p-1", programTitle: "Guía", startsOn: "2026-12-01", blockCount: 12, weeksPerBlock: 4, position: { blockPosition: 1, weekInBlock: 2 } };
 const DAY = (dayIndex: number) => ({ id: `d-${dayIndex}`, dayIndex, title: `Día ${dayIndex}`, video: null });
 const ANSWERS = { fatigue: "6", progressed: "yes", pain: "no", painZones: [], notes: "" };
 
@@ -58,6 +58,13 @@ describe("readNextWeek", () => {
   it("has nowhere to go after week 4 of her last bought block", async () => {
     const repo = weeks({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: { blockPosition: 2, weekInBlock: 4 } })) });
     expect(await readNextWeek(repo, REQUEST)).toMatchObject({ to: null });
+  });
+
+  // odd/tasks/e24-block-length.md S2: an 8-week program goes 4 -> 5, and 8 -> next block.
+  it("goes from week 4 to week 5 in an 8-week program and leaves the block after week 8", async () => {
+    const at = (weekInBlock: number) => weeks({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, weeksPerBlock: 8, position: { blockPosition: 1, weekInBlock } })) });
+    expect(await readNextWeek(at(4), REQUEST)).toMatchObject({ to: { blockPosition: 1, weekInBlock: 5 } });
+    expect(await readNextWeek(at(8), REQUEST)).toMatchObject({ to: { blockPosition: 2, weekInBlock: 1 } });
   });
 });
 

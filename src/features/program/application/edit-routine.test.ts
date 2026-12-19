@@ -143,6 +143,24 @@ describe("saveBlockMapping", () => {
     });
   });
 
+  // odd/tasks/e24-block-length.md S3: an 8-week program maps a block to 8 routine weeks.
+  it("maps an 8-week block only where its 8 weeks fit the routine", async () => {
+    const outline = { id: "p1", weeksPerBlock: 8, blocks: [] } as never;
+    const eight = withTemplate({ getProgramOutline: vi.fn(async () => outline) });
+    expect(await saveBlockMapping(eight, "t1", { blockId: "b1", weekOffset: "0" })).toEqual({ status: "saved", id: "new-id" });
+    expect(await saveBlockMapping(eight, "t1", { blockId: "b1", weekOffset: "1" })).toEqual({ status: "invalid", errors: { weekOffset: "out_of_range" } });
+  });
+
+  it("refuses to shorten a routine below an 8-week block mapped at offset 8", async () => {
+    const outline = { id: "p1", weeksPerBlock: 8, blocks: [] } as never;
+    const repository = fakeRepository({
+      getProgramOutline: vi.fn(async () => outline),
+      getTemplate: vi.fn(async () => ({ ...template, coverWeeks: 16, days: [], blocks: [{ id: "m1", templateId: "t1", blockId: "b2", weekOffset: 8 }] })),
+    });
+    const raw = { environment: "gym", level: "basic", title: "Gym", coverWeeks: "12" };
+    expect(await saveTemplate(repository, "p1", raw, "t1")).toEqual({ status: "invalid", errors: { coverWeeks: "out_of_range" } });
+  });
+
   it("refuses an offset beyond the routine", async () => {
     expect(await saveBlockMapping(withTemplate(), "t1", { blockId: "b1", weekOffset: "5" })).toEqual({
       status: "invalid",

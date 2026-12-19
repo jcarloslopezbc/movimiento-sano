@@ -10,6 +10,7 @@ const ENROLLMENT: ActiveEnrollment = {
   programTitle: "Guía anual",
   startsOn: "2027-01-01",
   blockCount: 12,
+  weeksPerBlock: 4,
   position: { blockPosition: 1, weekInBlock: 2 },
 };
 const SESSION = { id: "s-1", clientId: "c-session" };

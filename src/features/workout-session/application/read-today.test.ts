@@ -10,6 +10,7 @@ const ENROLLMENT: ActiveEnrollment = {
   programTitle: "Guía anual",
   startsOn: "2026-12-01",
   blockCount: 12,
+  weeksPerBlock: 4,
   position: { blockPosition: 1, weekInBlock: 1 },
 };
 const DAYS: DaySummary[] = [

@@ -14,7 +14,8 @@ export type CheckInErrors = Partial<Record<"fatigue" | "progressed" | "pain" | "
 export type ParsedCheckIn = { ok: true; value: CheckInInput } | { ok: false; errors: CheckInErrors };
 
 const MAX_NOTES = 2000;
-const WEEKS_PER_BLOCK = 4;
+// The monthly close falls every 4th week of a block: week 4 of a 4-week block, weeks 4 and 8 of an 8-week one.
+const WEEKS_PER_MONTH = 4;
 
 function yesNo(raw: unknown): boolean | null {
   return raw === "yes" ? true : raw === "no" ? false : null;
@@ -49,10 +50,10 @@ export function parseCheckIn(raw: RawCheckIn): ParsedCheckIn {
   return { ok: true, value: { fatigue, progressed, pain, painZones, notes: notes || null } };
 }
 
-// The weekly check-in is always asked; at the end of week 4 the same answers also close the month.
+// The weekly check-in is always asked; at the end of every 4th week the same answers also close the month.
 // (The weekly row keeps feeding the fatigue streak alert, the monthly one marks the close.)
 export function scopesFor(weekInBlock: number): CheckInScope[] {
-  return weekInBlock >= WEEKS_PER_BLOCK ? ["week", "month"] : ["week"];
+  return weekInBlock % WEEKS_PER_MONTH === 0 ? ["week", "month"] : ["week"];
 }
 
 // Today asks for it when she completed the week's sessions, unless she already answered this week. No

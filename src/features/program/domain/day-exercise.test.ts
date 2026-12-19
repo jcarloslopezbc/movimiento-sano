@@ -239,25 +239,25 @@ describe("blocksOutsideRpe", () => {
 
   it("names the blocks using the day whose RPE range does not hold the prescription", () => {
     const blocks = [block(2, 4, 7, 8), block(1, 0, 6, 7)];
-    expect(blocksOutsideRpe(rpe(9, 10), weeks1to2, blocks)).toEqual([block(1, 0, 6, 7)]);
-    expect(blocksOutsideRpe(rpe(9, 10), { weekFrom: 3, weekTo: 6 }, blocks)).toEqual([block(1, 0, 6, 7), block(2, 4, 7, 8)]);
-    expect(blocksOutsideRpe(rpe(6.5, 7), weeks1to2, blocks)).toEqual([]);
-    expect(blocksOutsideRpe(rpe(5), weeks1to2, blocks)).toEqual([block(1, 0, 6, 7)]);
+    expect(blocksOutsideRpe(rpe(9, 10), weeks1to2, blocks, 4)).toEqual([block(1, 0, 6, 7)]);
+    expect(blocksOutsideRpe(rpe(9, 10), { weekFrom: 3, weekTo: 6 }, blocks, 4)).toEqual([block(1, 0, 6, 7), block(2, 4, 7, 8)]);
+    expect(blocksOutsideRpe(rpe(6.5, 7), weeks1to2, blocks, 4)).toEqual([]);
+    expect(blocksOutsideRpe(rpe(5), weeks1to2, blocks, 4)).toEqual([block(1, 0, 6, 7)]);
   });
 
   it("checks a day spanning two blocks against each, decimals included", () => {
     const blocks = [block(1, 0, 7, 8), block(2, 4, 8, 9)];
     const weeks3to6 = { weekFrom: 3, weekTo: 6 };
-    expect(blocksOutsideRpe(rpe(7.5), weeks3to6, blocks)).toEqual([block(2, 4, 8, 9)]);
-    expect(blocksOutsideRpe(rpe(8.5), weeks3to6, blocks)).toEqual([block(1, 0, 7, 8)]);
-    expect(blocksOutsideRpe(rpe(9, 10), weeks3to6, blocks)).toEqual(blocks);
-    expect(blocksOutsideRpe(rpe(5), weeks1to2, [block(4, 0, 6, null)])).toEqual([block(4, 0, 6, null)]);
+    expect(blocksOutsideRpe(rpe(7.5), weeks3to6, blocks, 4)).toEqual([block(2, 4, 8, 9)]);
+    expect(blocksOutsideRpe(rpe(8.5), weeks3to6, blocks, 4)).toEqual([block(1, 0, 7, 8)]);
+    expect(blocksOutsideRpe(rpe(9, 10), weeks3to6, blocks, 4)).toEqual(blocks);
+    expect(blocksOutsideRpe(rpe(5), weeks1to2, [block(4, 0, 6, null)], 4)).toEqual([block(4, 0, 6, null)]);
   });
 
   it("does not warn without an RPE prescription, or against a block without a range", () => {
-    expect(blocksOutsideRpe({ intensityType: "rir", intensityValue: 1, intensityValueMax: null }, weeks1to2, [block(1, 0, 6, 7)])).toEqual([]);
-    expect(blocksOutsideRpe({ intensityType: null, intensityValue: null, intensityValueMax: null }, weeks1to2, [block(1, 0, 6, 7)])).toEqual([]);
-    expect(blocksOutsideRpe(rpe(10), weeks1to2, [block(11, 0, null, null)])).toEqual([]);
-    expect(blocksOutsideRpe(rpe(10), weeks1to2, [block(3, 0, null, 8)])).toEqual([block(3, 0, null, 8)]);
+    expect(blocksOutsideRpe({ intensityType: "rir", intensityValue: 1, intensityValueMax: null }, weeks1to2, [block(1, 0, 6, 7)], 4)).toEqual([]);
+    expect(blocksOutsideRpe({ intensityType: null, intensityValue: null, intensityValueMax: null }, weeks1to2, [block(1, 0, 6, 7)], 4)).toEqual([]);
+    expect(blocksOutsideRpe(rpe(10), weeks1to2, [block(11, 0, null, null)], 4)).toEqual([]);
+    expect(blocksOutsideRpe(rpe(10), weeks1to2, [block(3, 0, null, 8)], 4)).toEqual([block(3, 0, null, 8)]);
   });
 });

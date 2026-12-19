@@ -16,7 +16,7 @@ export type NextWeekRepository = Pick<
 
 export type NextWeek =
   | { status: "none" }
-  // `to` is null after week 4 of her last bought block: there is nowhere to go (S4).
+  // `to` is null after the last week of her last bought block: there is nowhere to go (S4).
   | { status: "ready"; from: Position; to: Position | null; missingDays: number[] };
 
 type Request = { userId: string; today: string };
@@ -29,7 +29,7 @@ async function where(repository: NextWeekRepository, request: Request) {
     weekDays(repository, { userId: request.userId, programId: enrollment.programId, enrollmentId: enrollment.id, position: from }),
     repository.purchasedBlocks(enrollment.programId),
   ]);
-  return { enrollment, from, to: nextPosition(from, purchased), missingDays: missingDays(dayIndexes, completed) };
+  return { enrollment, from, to: nextPosition(from, purchased, enrollment.weeksPerBlock), missingDays: missingDays(dayIndexes, completed) };
 }
 
 export async function readNextWeek(repository: NextWeekRepository, request: Request): Promise<NextWeek> {
@@ -41,7 +41,7 @@ export type AdvanceOutcome =
   | { status: "advanced"; to: Position }
   // She was no longer on the week she pressed it for (another tab, a double tap): nothing changed.
   | { status: "moved_on" }
-  // Week 4 of her last bought block: she stays (S4).
+  // The last week of her last bought block: she stays (S4).
   | { status: "stayed" }
   | { status: "invalid"; errors: CheckInErrors }
   | { status: "unavailable" }

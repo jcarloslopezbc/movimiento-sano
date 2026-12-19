@@ -92,11 +92,11 @@ export async function updateEnrollmentAction(enrollmentId: string, startsOn: str
 
 // "Mover a bloque X · semana Y" (odd/tasks/e21-week-by-completion.md S7): `set_program_position` checks
 // the staff role, that the enrollment is valid today and that it bought the block.
-export async function moveStudentAction(enrollmentId: string, range: { first: number; last: number }, _previous: FormState, formData: FormData): Promise<FormState> {
+export async function moveStudentAction(enrollmentId: string, range: { first: number; last: number; weeksPerBlock: number }, _previous: FormState, formData: FormData): Promise<FormState> {
   await requireStaff();
   const values = { block: text(formData, "block"), week: text(formData, "week") };
   if (!isUuid(enrollmentId)) return { status: "error", message: "Ya no existe esa inscripción. Recarga la página.", values };
-  const parsed = parsePosition(values, range);
+  const parsed = parsePosition(values, range, range.weeksPerBlock);
   if (!parsed.ok) return { status: "error", message: "Revisa los campos marcados.", fieldErrors: parsed.errors, values };
 
   const supabase = await createServerSupabase();

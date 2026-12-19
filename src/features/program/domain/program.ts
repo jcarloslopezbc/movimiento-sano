@@ -4,6 +4,7 @@
 import {
   checked,
   collect,
+  type FieldResult,
   integer,
   MAX_INTEGER,
   number,
@@ -39,7 +40,9 @@ export type ProgressionRule = (typeof PROGRESSION_RULES)[number];
 // A month-long period is 1 to 12 months; a program has no ceiling on its blocks.
 export const MAX_MONTHS_PER_PERIOD = 12;
 export const DEFAULT_MONTHS_PER_PERIOD = 2;
-export const WEEKS_PER_BLOCK = 4;
+// Weeks in each block of a program (odd/tasks/e24-block-length.md S1): 4 by default, or 8.
+export const BLOCK_LENGTHS = [4, 8] as const;
+export const DEFAULT_WEEKS_PER_BLOCK = 4;
 
 
 export type ProgramInput = {
@@ -51,6 +54,8 @@ export type ProgramInput = {
   // Months (blocks) per sale period (odd/tasks/e2-sale-periods.md S1); required, so a form that
   // omits it never resets a program to the default (the new-program form starts at 2).
   monthsPerPeriod: number;
+  // Weeks per block, required for the same reason: a form never resets it by omission.
+  weeksPerBlock: number;
 };
 
 export type BlockInput = {
@@ -77,6 +82,12 @@ export type Week = WeekInput & { id: string; blockId: string };
 export type ProgramOutline = Program & { blocks: Array<Block & { weeks: Week[] }> };
 
 
+function blockLength(raw: RawField): FieldResult<number> {
+  const length = integer(raw, 1, MAX_INTEGER);
+  if ("problem" in length) return length;
+  return (BLOCK_LENGTHS as readonly number[]).includes(length.value) ? length : { problem: "invalid" };
+}
+
 export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInput> {
   const slug = text(raw.slug).toLowerCase();
   return collect<ProgramInput>({
@@ -86,6 +97,7 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
     durationWeeks: integer(raw.durationWeeks, 1, MAX_INTEGER),
     isPublished: { value: checked(raw.isPublished) },
     monthsPerPeriod: integer(raw.monthsPerPeriod, 1, MAX_MONTHS_PER_PERIOD),
+    weeksPerBlock: blockLength(raw.weeksPerBlock),
   });
 }
 
@@ -110,9 +122,10 @@ export function parseBlockInput(raw: Raw<BlockInput>): Validated<BlockInput> {
   });
 }
 
-export function parseWeekInput(raw: Raw<WeekInput>): Validated<WeekInput> {
+// A block's weeks run 1..the program's block length.
+export function parseWeekInput(raw: Raw<WeekInput>, weeksPerBlock: number): Validated<WeekInput> {
   return collect<WeekInput>({
-    position: integer(raw.position, 1, WEEKS_PER_BLOCK),
+    position: integer(raw.position, 1, weeksPerBlock),
     focusMd: optionalText(raw.focusMd),
   });
 }

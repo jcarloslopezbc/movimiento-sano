@@ -10,6 +10,7 @@ export function fakeRepository(overrides: Partial<ContentRepository> = {}): Cont
   return {
     listPrograms: vi.fn(async () => []),
     getProgramOutline: vi.fn(async () => null),
+    getWeeksPerBlockOfBlock: vi.fn(async () => 4),
     saveProgram: vi.fn(created),
     saveBlock: vi.fn(created),
     saveWeek: vi.fn(created),

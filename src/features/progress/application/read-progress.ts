@@ -13,13 +13,12 @@ export type Progress =
       blockPosition: number;
       blockTitle: string | null;
       weekInBlock: number;
+      weeksPerBlock: number;
       adherence: Adherence;
       blocks: BlockMapEntry[];
       records: { records: PersonalRecord[]; setInCurrentBlock: number };
       weeklyTop: ExerciseSeries[];
     };
-
-const WEEKS_PER_BLOCK = 4;
 
 // What her progress screen shows (odd/tasks/e8-progress.md S1-S5): the active enrollment is the one of
 // the Today screen (same repository rule, same stored position), so both agree on her block and week.
@@ -41,7 +40,7 @@ export async function readProgress(repository: ProgressRepository, request: { us
     prescribedDaysAcross(routines.filter((routine) => routine.blockPosition === blockPosition), week);
   const prescribedInBlock = (blockPosition: number): number => {
     let total = 0;
-    for (let week = 1; week <= WEEKS_PER_BLOCK; week++) total += prescribedInWeek(blockPosition, week);
+    for (let week = 1; week <= enrollment.weeksPerBlock; week++) total += prescribedInWeek(blockPosition, week);
     return total;
   };
 
@@ -51,6 +50,7 @@ export async function readProgress(repository: ProgressRepository, request: { us
     blockPosition: position.blockPosition,
     blockTitle: blocks.find((block) => block.position === position.blockPosition)?.title ?? null,
     weekInBlock: position.weekInBlock,
+    weeksPerBlock: enrollment.weeksPerBlock,
     adherence: adherence({
       blockPosition: position.blockPosition,
       weekInBlock: position.weekInBlock,

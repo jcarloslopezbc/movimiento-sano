@@ -6,14 +6,13 @@ import { Suspense } from "react";
 
 import { BlockForm, DeleteBlockButton, WeekForm } from "@/features/coach-admin/ui/program-forms";
 import { isUuid, staffContentRepository } from "@/features/coach-admin/ui/staff-content";
-import { WEEKS_PER_BLOCK } from "@/features/program/domain/program";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = { title: "Equipo" };
 
 type Params = PageProps<"/admin/programas/[programId]/bloques/[blockId]">["params"];
 
-// One block: its copy and intensity, and the focus of each of its 4 weeks.
+// One block: its copy and intensity, and the focus of each of its weeks (4 or 8).
 async function BlockEditor({ params }: { params: Params }) {
   await connection();
   const repository = await staffContentRepository();
@@ -37,7 +36,7 @@ async function BlockEditor({ params }: { params: Params }) {
       </Card>
       <section className="flex flex-col gap-4">
         <h2 className="text-xl">Semanas</h2>
-        {Array.from({ length: WEEKS_PER_BLOCK }, (_, index) => index + 1).map((position) => (
+        {Array.from({ length: program.weeksPerBlock }, (_, index) => index + 1).map((position) => (
           <Card key={position}>
             <CardContent>
               {/* Keyed by the week id: after a delete the form remounts empty, as a new week. */}

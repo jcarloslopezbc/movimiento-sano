@@ -23,7 +23,8 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   slug: { invalid: "Usa minúsculas, números y guiones (por ejemplo guia-anual)." },
   kind: { invalid: CHOOSE },
   categoryIds: { required: "Elige al menos una categoría.", invalid: "Revisa las categorías elegidas." },
-  monthsPerPeriod: { invalid: WHOLE_NUMBER, out_of_range: "Elige de 1 a 12 meses." },
+  monthsPerPeriod: { invalid: WHOLE_NUMBER, out_of_range: "Elige de 1 a 12 bloques." },
+  weeksPerBlock: { invalid: "Elige 4 u 8 semanas por bloque.", out_of_range: "Elige 4 u 8 semanas por bloque." },
   periods: { invalid: WHOLE_NUMBER, out_of_range: "Elige menos periodos de los que tiene el programa, o déjalo vacío para todo el programa." },
   priceMxn: {
     invalid: "Usa un precio en pesos con máximo dos decimales (por ejemplo 990 o 990.50).",
@@ -51,7 +52,7 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   progressionRule: { invalid: CHOOSE },
   durationWeeks: { invalid: WHOLE_NUMBER, out_of_range: "Debe ser al menos 1." },
   blockPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número de 1 en adelante." },
-  weekPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número del 1 al 4." },
+  weekPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número del 1 al número de semanas del bloque." },
   rpeMin: { invalid: "Usa un número con máximo un decimal (por ejemplo 6.5).", out_of_range: "Debe estar entre 1 y 10." },
   rpeMax: {
     invalid: "Usa un número con máximo un decimal (por ejemplo 6.5).",
@@ -68,7 +69,7 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   weekFrom: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar dentro de las semanas de la rutina." },
   weekTo: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar dentro de la rutina y no antes de la semana inicial." },
   dayIndex: { invalid: WHOLE_NUMBER, out_of_range: "Elige un día del 1 al 5." },
-  weekOffset: { invalid: WHOLE_NUMBER, out_of_range: "Las 4 semanas del bloque deben caber en la rutina." },
+  weekOffset: { invalid: WHOLE_NUMBER, out_of_range: "Las semanas del bloque deben caber en la rutina." },
 };
 
 export function fieldErrorMessage(field: string, problem: FieldProblem): string {

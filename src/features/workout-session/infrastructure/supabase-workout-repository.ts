@@ -57,7 +57,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
     async activeEnrollment(userId, today) {
       const { data, error } = await supabase
         .from("enrollments")
-        .select("id, program_id, starts_on, program:programs(title)")
+        .select("id, program_id, starts_on, program:programs(title, weeks_per_block)")
         .eq("user_id", userId)
         .eq("status", "active")
         .lte("starts_on", today)
@@ -68,7 +68,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         .limit(1)
         .maybeSingle();
       if (error) fail("the enrollment", error);
-      const program = data?.program as { title: string } | null | undefined;
+      const program = data?.program as { title: string; weeks_per_block: number } | null | undefined;
       if (!data || !program) return null;
       const [blockCount, at] = await Promise.all([blockCountOf(supabase, data.program_id), programPosition(supabase, userId, data.program_id)]);
       return {
@@ -77,6 +77,7 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         programTitle: program.title,
         startsOn: data.starts_on,
         blockCount,
+        weeksPerBlock: program.weeks_per_block,
         position: at?.position ?? null,
       };
     },

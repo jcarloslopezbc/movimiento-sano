@@ -21,6 +21,7 @@ const program: Program = {
   durationWeeks: 48,
   isPublished: false,
   monthsPerPeriod: 2,
+  weeksPerBlock: 4,
 };
 const offer: Offer = { id: OFFER_ID, programId: PROGRAM_ID, title: "Dos meses", periods: 1, priceMxn: 500, accessMonths: 2, isActive: true };
 
@@ -146,7 +147,7 @@ describe("draft tools", () => {
 
   it("behaves like the admin: same result calling the use case directly", async () => {
     const direct = fakeRepository();
-    const result = await saveProgram(direct, { slug: "nuevo", title: "Nuevo", kind: "core_sano", durationWeeks: "8", monthsPerPeriod: "2" });
+    const result = await saveProgram(direct, { slug: "nuevo", title: "Nuevo", kind: "core_sano", durationWeeks: "8", monthsPerPeriod: "2", weeksPerBlock: "4" });
     expect(result).toEqual({ status: "saved", id: "new-id" });
     const { content, tool } = setup();
     await tool("create_program").run({ slug: "nuevo", title: "Nuevo", kind: "core_sano", durationWeeks: 8, monthsPerPeriod: 2 }, context);

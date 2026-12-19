@@ -26,7 +26,7 @@ export type ExerciseSession = { sets: LoggedSet[] };
 export type ProgressionInput = {
   block: BlockRule;
   blockCount: number; // blocks of the program: its last one is the deload week
-  weekInBlock: number; // 1-4
+  weekInBlock: number; // 1-4, or 1-8 in an 8-week block
   setsScheme: SetGroup[];
   history: ExerciseSession[]; // completed sessions of this exercise, most recent first (last 2 are used)
   latestFatigue: number | null;
@@ -35,6 +35,11 @@ export type ProgressionInput = {
 const TIME_STEP_SECONDS = 5;
 
 // What the last session says about the prescription, computed once and shared by every rule.
+// The rules below are shaped on 4 weeks. A longer block (8 weeks) repeats them in 4-week cycles, so
+// weeks 5-8 behave as weeks 1-4 (odd/tasks/e24-block-length.md S8).
+const CYCLE_WEEKS = 4;
+const cycleWeek = (weekInBlock: number): number => ((weekInBlock - 1) % CYCLE_WEEKS) + 1;
+
 type Context = {
   block: BlockRule;
   blockCount: number;
@@ -74,7 +79,7 @@ function buildContext(input: ProgressionInput): Context | null {
   return {
     block: input.block,
     blockCount: input.blockCount,
-    week: input.weekInBlock,
+    week: cycleWeek(input.weekInBlock),
     repBased,
     allAtTop,
     gapToTop: gaps.length > 0 ? Math.max(1, Math.min(...gaps)) : Number.POSITIVE_INFINITY,

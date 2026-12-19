@@ -201,13 +201,14 @@ export function blocksOutsideRpe(
   exercise: Pick<DayExerciseInput, "intensityType" | "intensityValue" | "intensityValueMax">,
   day: { weekFrom: number; weekTo: number },
   blocks: readonly BlockRpe[],
+  weeksPerBlock: number,
 ): BlockRpe[] {
   if (exercise.intensityType !== "rpe" || exercise.intensityValue === null) return [];
   const low = exercise.intensityValue;
   const high = exercise.intensityValueMax ?? low;
   return blocks
     .filter((block) => {
-      const weeks = weeksOfBlock(block.weekOffset);
+      const weeks = weeksOfBlock(block.weekOffset, weeksPerBlock);
       if (weeks.to < day.weekFrom || weeks.from > day.weekTo) return false;
       return (block.rpeMin !== null && low < block.rpeMin) || (block.rpeMax !== null && high > block.rpeMax);
     })

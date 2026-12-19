@@ -61,7 +61,7 @@ export function EnrollmentEditForm({ enrollment }: { enrollment: EnrollmentRow }
   );
 }
 
-const WEEK_OPTIONS = [1, 2, 3, 4].map((week) => ({ value: String(week), label: `Semana ${week}` }));
+const weekOptions = (weeksPerBlock: number) => Array.from({ length: weeksPerBlock }, (_, index) => ({ value: String(index + 1), label: `Semana ${index + 1}` }));
 const AT = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" });
 
 function positionLabel(position: { blockPosition: number; weekInBlock: number }): string {
@@ -84,7 +84,7 @@ export function PositionForm({ enrollment }: { enrollment: EnrollmentRow }) {
           defaultValue={String(enrollment.position?.blockPosition ?? enrollment.range.first)}
           options={blocks.map((block) => ({ value: String(block), label: `Bloque ${block}` }))}
         />
-        <SelectField name="week" label="Semana" state={state} defaultValue={String(enrollment.position?.weekInBlock ?? 1)} options={WEEK_OPTIONS} />
+        <SelectField name="week" label="Semana" state={state} defaultValue={String(enrollment.position?.weekInBlock ?? 1)} options={weekOptions(enrollment.range.weeksPerBlock)} />
       </div>
       <FormMessage state={state} />
       <Button type="submit" variant="secondary" disabled={pending} className="self-start">

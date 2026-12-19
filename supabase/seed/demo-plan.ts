@@ -108,7 +108,7 @@ export function buildDemoPlan(gymJson: unknown = JSON.parse(readFileSync(new URL
 
   const weeks = (from: number): WeekInput[] => [1, 2, 3, 4].map((position) => ({ position, focusMd: WEEK_FOCUS[from + position - 2]! }));
   return {
-    program: { slug: gym.programSlug, title: "Mujer Fuerte", kind: "mujer_fuerte", durationWeeks: WEEKS, isPublished: true, monthsPerPeriod: 2 },
+    program: { slug: gym.programSlug, title: "Mujer Fuerte", kind: "mujer_fuerte", durationWeeks: WEEKS, isPublished: true, monthsPerPeriod: 2, weeksPerBlock: 4 },
     blocks: [
       { block: block(1, "Semanas 1 a 4", 7, 8, "Técnica primero y después incremento de cargas."), weeks: weeks(1), weekOffset: 0 },
       { block: block(2, "Semanas 5 a 8", 8, 10, "Menos repeticiones, más carga y más intensidad."), weeks: weeks(5), weekOffset: 4 },

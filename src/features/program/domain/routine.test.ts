@@ -59,28 +59,35 @@ describe("parseBlockMappingInput", () => {
   const block = "00000000-0000-0000-0000-00000000b001";
 
   it("maps a block to weeks 5-8 of an 8-week routine", () => {
-    expect(parseBlockMappingInput({ blockId: block, weekOffset: "4" }, 8)).toEqual({
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "4" }, 8, 4)).toEqual({
       ok: true,
       value: { blockId: block, weekOffset: 4 },
     });
   });
 
   it("refuses an offset whose 4 block weeks fall outside the routine", () => {
-    expect(parseBlockMappingInput({ blockId: block, weekOffset: "5" }, 8)).toEqual({
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "5" }, 8, 4)).toEqual({
       ok: false,
       errors: { weekOffset: "out_of_range" },
     });
   });
 
   it("refuses any block on a routine shorter than 4 weeks", () => {
-    expect(parseBlockMappingInput({ blockId: block, weekOffset: "0" }, 3)).toEqual({
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "0" }, 3, 4)).toEqual({
       ok: false,
       errors: { weekOffset: "out_of_range" },
     });
   });
 
+  // odd/tasks/e24-block-length.md S3: an 8-week routine covers one 8-week block.
+  it("maps an 8-week block to a whole 8-week routine and no other offset", () => {
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "0" }, 8, 8)).toEqual({ ok: true, value: { blockId: block, weekOffset: 0 } });
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "1" }, 8, 8)).toEqual({ ok: false, errors: { weekOffset: "out_of_range" } });
+    expect(parseBlockMappingInput({ blockId: block, weekOffset: "0" }, 4, 8)).toEqual({ ok: false, errors: { weekOffset: "out_of_range" } });
+  });
+
   it("requires a block", () => {
-    expect(parseBlockMappingInput({ blockId: "", weekOffset: "0" }, 8)).toEqual({
+    expect(parseBlockMappingInput({ blockId: "", weekOffset: "0" }, 8, 4)).toEqual({
       ok: false,
       errors: { blockId: "required" },
     });
@@ -89,7 +96,12 @@ describe("parseBlockMappingInput", () => {
 
 describe("weeksOfBlock", () => {
   it("names the routine weeks a mapped block uses", () => {
-    expect(weeksOfBlock(4)).toEqual({ from: 5, to: 8 });
+    expect(weeksOfBlock(4, 4)).toEqual({ from: 5, to: 8 });
+  });
+
+  it("covers 8 routine weeks for an 8-week block", () => {
+    expect(weeksOfBlock(0, 8)).toEqual({ from: 1, to: 8 });
+    expect(weeksOfBlock(8, 8)).toEqual({ from: 9, to: 16 });
   });
 });
 

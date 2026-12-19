@@ -56,7 +56,7 @@ export function confirmTools({ content }: AssistantToolDeps): AssistantTool[] {
         if (invalid) return error(invalid);
         const program = await findProgram(args.raw.programId as string);
         if (!program) return error("Program not found.");
-        const raw = { ...program, durationWeeks: String(program.durationWeeks), monthsPerPeriod: String(program.monthsPerPeriod), isPublished: publish };
+        const raw = { ...program, durationWeeks: String(program.durationWeeks), monthsPerPeriod: String(program.monthsPerPeriod), weeksPerBlock: String(program.weeksPerBlock), isPublished: publish };
         return savedOutcome(await saveProgram(content, raw as RawInput<never>, program.id), () => `${publish ? "Programa publicado" : "Programa despublicado"}: «${program.title}»`);
       },
     });

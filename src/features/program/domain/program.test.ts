@@ -3,13 +3,27 @@ import { describe, expect, it } from "vitest";
 import { parseBlockInput, parseProgramInput, parseWeekInput, reorder } from "./program";
 
 describe("parseProgramInput", () => {
-  const valid = { slug: " Guia-Anual ", title: " Guía anual ", kind: "annual_guide", durationWeeks: "48", monthsPerPeriod: "2" };
+  const valid = { slug: " Guia-Anual ", title: " Guía anual ", kind: "annual_guide", durationWeeks: "48", monthsPerPeriod: "2", weeksPerBlock: "4" };
 
   it("normalizes a valid program", () => {
     expect(parseProgramInput({ ...valid, isPublished: "on" })).toEqual({
       ok: true,
-      value: { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: true, monthsPerPeriod: 2 },
+      value: { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: true, monthsPerPeriod: 2, weeksPerBlock: 4 },
     });
+  });
+
+  // odd/tasks/e24-block-length.md S6: a program's blocks last 4 or 8 weeks.
+  it("accepts a block length of 8 weeks", () => {
+    const parsed = parseProgramInput({ ...valid, weeksPerBlock: "8" });
+    expect(parsed.ok && parsed.value.weeksPerBlock).toBe(8);
+  });
+
+  it.each([["6"], ["0"], ["12"], ["4.5"], ["x"]])("refuses a block length of %s", (weeksPerBlock) => {
+    expect(parseProgramInput({ ...valid, weeksPerBlock }).ok).toBe(false);
+  });
+
+  it("requires the block length", () => {
+    expect(parseProgramInput({ ...valid, weeksPerBlock: "" })).toEqual({ ok: false, errors: { weeksPerBlock: "required" } });
   });
 
   it("leaves a program unpublished unless asked", () => {
@@ -106,15 +120,20 @@ describe("parseBlockInput", () => {
 });
 
 describe("parseWeekInput", () => {
-  it("accepts weeks 1-4 with optional focus", () => {
-    expect(parseWeekInput({ position: "4", focusMd: " Consolida " })).toEqual({
+  it("accepts weeks 1-4 of a 4-week program with optional focus", () => {
+    expect(parseWeekInput({ position: "4", focusMd: " Consolida " }, 4)).toEqual({
       ok: true,
       value: { position: 4, focusMd: "Consolida" },
     });
   });
 
-  it("rejects week 5", () => {
-    expect(parseWeekInput({ position: "5" })).toEqual({ ok: false, errors: { position: "out_of_range" } });
+  it("rejects week 5 of a 4-week program", () => {
+    expect(parseWeekInput({ position: "5" }, 4)).toEqual({ ok: false, errors: { position: "out_of_range" } });
+  });
+
+  it("accepts week 8 of an 8-week program and rejects week 9", () => {
+    expect(parseWeekInput({ position: "8" }, 8)).toEqual({ ok: true, value: { position: 8, focusMd: null } });
+    expect(parseWeekInput({ position: "9" }, 8)).toEqual({ ok: false, errors: { position: "out_of_range" } });
   });
 });
 
