@@ -12,7 +12,7 @@ Branch: feat/e25-drop-program-kind (stacked on feat/per-side-reps, PR #136). Del
 
 ## Tasks
 
-- [x] T1 S1, S2, S4 Expand: migration `programs.kind` drop not null; domain, repository, CMS form and list, assistant draft tools, seeds, docs and their tests without kind. Route: inline (mechanical, one behavior). Risk: item 3 (assistant tool schema and seed JSON format lose a field).
+- [x] T1 S1, S2, S4 Expand: migration `programs.kind` drop not null; domain, repository, CMS form and list, assistant draft tools, seeds, docs and their tests without kind. Route: inline (mechanical, one behavior). Risk: item 3 (assistant tool schema and seed JSON format lose a field). Commit 163411c.
 - [ ] T2 S3 Contract: migration drops `programs.kind` and `program_kind`; pgTAP (29 files) and e2e (17 files) fixtures without kind. Route: inline after T1 is deployed. Risk: item 1 (drops a stored column).
 
 ## Log
