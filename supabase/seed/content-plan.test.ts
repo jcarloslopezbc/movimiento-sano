@@ -53,6 +53,16 @@ describe("parseSeedData", () => {
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, position: 14 }] })).not.toThrow();
   });
 
+  it("takes a program whose blocks last 8 weeks, each block with weeks 1 to 8 (odd/tasks/e24-block-length.md S10)", () => {
+    const eight = { ...block, weeks: [1, 2, 3, 4, 5, 6, 7, 8].map((position) => ({ position, focusMd: null })) };
+    const program = { ...data.program, weeksPerBlock: 8 };
+    expect(parseSeedData({ ...data, program, blocks: [eight] }).program.weeksPerBlock).toBe(8);
+    expect(() => parseSeedData({ ...data, program, blocks: [block] })).toThrow(/weeks 1 to 8/);
+    expect(() => parseSeedData({ ...data, blocks: [eight] })).toThrow(/weeks 1 to 4/);
+    expect(parseSeedData(data).program.weeksPerBlock).toBe(4);
+    expect(() => parseSeedData({ ...data, program: { ...data.program, weeksPerBlock: 6 } })).toThrow();
+  });
+
   it("refuses content the tables would refuse or that would seed twice", () => {
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, progressionRule: "fast" }] })).toThrow();
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, rpeMin: 11 }] })).toThrow();

@@ -188,10 +188,10 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 
 | Table | Key columns |
 | --- | --- |
-| `programs` | `slug`, `title`, `kind` (`annual_guide`, `core_sano`, `mujer_fuerte`), `duration_weeks`, `is_published`, `months_per_period` (1–12, default 2: blocks sold per period) |
+| `programs` | `slug`, `title`, `kind` (`annual_guide`, `core_sano`, `mujer_fuerte`), `duration_weeks`, `is_published`, `months_per_period` (1–12, default 2: blocks sold per period), `weeks_per_block` (4 by default, or 8: how many weeks every block lasts; it cannot shrink below stored weeks or past a mapped routine, `odd/tasks/e24-block-length.md`) |
 | `program_offers` | `program_id`, `title`, `periods` (N periods, or null = the whole program; one offer per count and program), `price_mxn`, `access_months` (1–60), `is_active`; an offer never sells more than 12 blocks. Students read active offers of published programs (`odd/tasks/e2-sale-periods.md`, `odd/tasks/e3-payments.md`) |
 | `blocks` | `program_id`, `position` (1–12), `title`, `quote`, `goal_md`, `guidelines_md`, `rpe_min`, `rpe_max`, `rir_target`, `progression_rule` (enum, see §6) |
-| `weeks` | `block_id`, `position` (1–4), `focus_md` (e.g. "Week 3: add 2–5% load") |
+| `weeks` | `block_id`, `position` (1 to the program's `weeks_per_block`), `focus_md` (e.g. "Week 3: add 2–5% load") |
 | `workout_templates` | `program_id`, `environment` (`gym`, `home`), `level` (`basic`, `intermediate`, `advanced`; null: every level, "Todos los niveles" in the CMS), `title`, `cover_weeks` (e.g. 8), `progression_md` (how it progresses week by week, optional) |
 | `workout_days` | `workout_template_id`, `week_from`, `week_to`, `day_index` (1–5), `title` (e.g. "Lower body — glutes & hamstrings"), `video_id` |
 | `exercises` | `name`, `demo_video_id`, `cues_md`, `muscle_groups text[]`, `equipment text[]` |
@@ -220,7 +220,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 
 | Table | Key columns |
 | --- | --- |
-| `workout_sessions` | `user_id`, `enrollment_id`, `workout_day_id`, `block_position` (1-12), `week` (week in the block, 1-4), `day_index` (taken from the routine day by a trigger), `started_at`, `completed_at` (null while open; finishing marks the day completed), `client_id uuid unique` (offline idempotency); one open session per enrollment, day, block and week (`odd/tasks/e5-workout-session.md`); diary (`odd/tasks/e14-wix-parity.md` S3): `feeling`, `to_improve` (≤1000 chars), `session_rpe` (1-10), written by the student on her own sessions, read by staff at `/admin/diario` |
+| `workout_sessions` | `user_id`, `enrollment_id`, `workout_day_id`, `block_position` (1-12), `week` (week in the block, 1 to the program's `weeks_per_block`), `day_index` (taken from the routine day by a trigger), `started_at`, `completed_at` (null while open; finishing marks the day completed), `client_id uuid unique` (offline idempotency); one open session per enrollment, day, block and week (`odd/tasks/e5-workout-session.md`); diary (`odd/tasks/e14-wix-parity.md` S3): `feeling`, `to_improve` (≤1000 chars), `session_rpe` (1-10), written by the student on her own sessions, read by staff at `/admin/diario` |
 | `set_logs` | `session_id`, `day_exercise_id`, `set_index` (>= 1; unique per session and exercise), `weight_kg numeric(6,2)`, `reps int`, `duration_s int`, `rpe numeric(3,1)` (1-10), `client_id uuid unique`, `logged_at` (stamped by the database on every write) |
 | `check_ins` | `user_id`, `enrollment_id`, `scope` (`week`, `month`), `block_position`, `week`, `fatigue` (1–10), `progressed bool`, `pain bool`, `pain_zones text[]`, `notes` |
 | `alerts` | `user_id`, `kind` (`pain_reported`, `high_fatigue_streak`, `inactive`), `payload jsonb`, `status` (`open`, `acknowledged`, `resolved`), `resolved_by` |
@@ -261,7 +261,7 @@ Operations guide: `docs/operations/memberships.md`. Spec: `odd/tasks/e18-members
 
 ### 5.2 Block and week unlock
 
-Weeks open by completion, not by the calendar (`odd/tasks/e21-week-by-completion.md`, migration `*_week_by_completion.sql`). Each student's place in each program is stored in `program_positions` (block, week 1-4; per student and program, not per enrollment, so buying the next block, which creates another enrollment, never moves her). `program_position(user, program)` gives her stored block when an active enrollment bought it, else week 1 of the first bought block after it (no row yet: a new student starts at her first bought block), else week 4 of the last bought block before it; plus the enrollment holding that block (her sessions and check-ins go there). Block N is readable when an active enrollment bought it and `N <= ` her current block (`block_unlocked`), so finished blocks stay readable. She moves with the "next week" button on Today (`/app/siguiente-semana`, `advance_week(program, from_block, from_week, missing_days, reason)`): never by itself, even with every day done; week 4 moves to week 1 of the next block only when she bought it; a press for a week she already left changes nothing. Moving with days not completed asks an optional reason; `week_advances` keeps every move with the skipped days and the reason for the coach. The coach places her on any bought block and week of an enrollment valid today (`set_program_position`, staff only) on `/admin/inscripciones`, where her latest moves are listed; the dashboard reads every position in one call (`program_positions_of`). The release stored each student's calendar position as her starting position (enrollments valid today only); the calendar drip (`unlock_offset`, `enrollment_current_block`, `enrollment_position`) and that one-time backfill were then dropped (`*_drop_calendar_drip.sql`). Computed in SQL so RLS and UI agree; TypeScript reads it with the RPC, it never computes it.
+Weeks open by completion, not by the calendar (`odd/tasks/e21-week-by-completion.md`, migration `*_week_by_completion.sql`). Each student's place in each program is stored in `program_positions` (block, week 1 to the program's `weeks_per_block`; per student and program, not per enrollment, so buying the next block, which creates another enrollment, never moves her). `program_position(user, program)` gives her stored block when an active enrollment bought it, else week 1 of the first bought block after it (no row yet: a new student starts at her first bought block), else week 4 of the last bought block before it; plus the enrollment holding that block (her sessions and check-ins go there). Block N is readable when an active enrollment bought it and `N <= ` her current block (`block_unlocked`), so finished blocks stay readable. She moves with the "next week" button on Today (`/app/siguiente-semana`, `advance_week(program, from_block, from_week, missing_days, reason)`): never by itself, even with every day done; week 4 moves to week 1 of the next block only when she bought it; a press for a week she already left changes nothing. Moving with days not completed asks an optional reason; `week_advances` keeps every move with the skipped days and the reason for the coach. The coach places her on any bought block and week of an enrollment valid today (`set_program_position`, staff only) on `/admin/inscripciones`, where her latest moves are listed; the dashboard reads every position in one call (`program_positions_of`). The release stored each student's calendar position as her starting position (enrollments valid today only); the calendar drip (`unlock_offset`, `enrollment_current_block`, `enrollment_position`) and that one-time backfill were then dropped (`*_drop_calendar_drip.sql`). Computed in SQL so RLS and UI agree; TypeScript reads it with the RPC, it never computes it.
 
 ### 5.3 Today screen
 
@@ -285,7 +285,7 @@ Resolves: enrollment → current block/week → `block_templates` → `workout_d
 
 ### 5.6 Check-ins and alerts
 
-- Weekly check-in asked when she presses "next week" (skippable; with the monthly close-out in week 4); `/app/check-in` stays for answering or editing it. Today shows no separate prompt (E21 S6).
+- Weekly check-in asked when she presses "next week" (skippable; with the monthly close-out every 4th week of the block: week 4, and weeks 4 and 8 of an 8-week block); `/app/check-in` stays for answering or editing it. Today shows no separate prompt (E21 S6).
 - `pg_cron` job (daily) generates alerts:
   - `pain_reported`: any check-in with `pain = true`.
   - `high_fatigue_streak`: fatigue ≥ 8 for 2 consecutive weeks (threshold configurable).
@@ -312,7 +312,7 @@ Rules (from the PDF):
 | `single_variable` | "Elige una sola variable, no todas a la vez" | Suggest exactly one of: +reps, +load, tempo/control, +set |
 | `fatigue_gate` | Blocks 4, 7, 8: "si la fatiga supera 8/10, no progreses" (block 10: 9/10) | If last fatigue > threshold → suggest `hold` |
 | `technique_first` | Block 1–2: keep weight while learning | Weeks 1–2 of block 1 → `hold` unless all sets completed at top of rep range |
-| `weekly_wave` | Block 3: W1 control, W2 +1–2 reps, W3 +2–5% load, W4 consolidate | Week-indexed suggestion |
+| `weekly_wave` | Block 3: W1 control, W2 +1–2 reps, W3 +2–5% load, W4 consolidate (an 8-week block repeats it: weeks 5–8 as 1–4; `technique_first` too) | Week-indexed suggestion |
 | `load_priority` | Blocks 6–10: progress by load in 6–12 rep ranges | If all sets hit top of range → +2–5% load (rounded to available plate step, default 1 kg / 2.5 kg) |
 | `volume_priority` | Block 5: +1 set or +2 reps | Prefer volume over load |
 | `deload` | Blocks 11–12: maintain / reduce volume | Never suggest increases; suggest volume reduction in block 12 |
