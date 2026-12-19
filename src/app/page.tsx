@@ -15,7 +15,7 @@ export default function Home() {
         className="h-auto w-64"
       />
       <div className="flex max-w-md flex-col items-center gap-3">
-        <p className="eyebrow">Guía Anual de Entrenamiento</p>
+        <p className="eyebrow">Programas de entrenamiento</p>
         <h1 className="text-4xl">Entrena con fuerza y sin miedo</h1>
         <p className="text-lg text-muted-foreground">
           Fuerza, movimiento consciente y prevención de lesiones, guiada por

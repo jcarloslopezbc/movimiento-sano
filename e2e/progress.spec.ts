@@ -96,7 +96,8 @@ test("a student sees her adherence, records, load chart and block map", async ({
   // The bottom navigation reaches the screen.
   await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Progreso" }).click();
   await expect(page).toHaveURL(/\/app\/progreso$/);
-  await expect(page.getByText("Guía Anual · Bloque 2 en curso")).toBeVisible();
+  // The header names her own program, not a fixed one (the app sells several programs).
+  await expect(page.getByText(`Programa ${slug} · Bloque 2 en curso`)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Mi progreso" })).toBeVisible();
 
   // KPIs: 3 of the 4 days elapsed in the block; 2 records, 1 reached in this block.

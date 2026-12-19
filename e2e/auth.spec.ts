@@ -58,6 +58,9 @@ test("a signed-out visitor of the app is sent to login", async ({ page }) => {
 
   await expect(page).toHaveURL("/login?next=%2Fapp");
   await expect(page.getByRole("heading", { level: 1, name: "Inicia sesión" })).toBeVisible();
+  // Any program or the membership signs in here, so the copy names none in particular.
+  await expect(page.getByText("Tu entrenamiento", { exact: true })).toBeVisible();
+  await expect(page.getByText("Usa el correo con el que compraste tu programa o membresía. Te enviaremos un enlace y un código para entrar, sin contraseña.")).toBeVisible();
 });
 
 test("a student signs in with the 6-digit code and signs out", async ({ page }) => {

@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: `%s · ${APP_NAME}`,
   },
   description:
-    "Guía Anual de Entrenamiento: fuerza, movimiento consciente y prevención de lesiones.",
+    "Programas de entrenamiento: fuerza, movimiento consciente y prevención de lesiones.",
   appleWebApp: {
     capable: true,
     title: APP_NAME,

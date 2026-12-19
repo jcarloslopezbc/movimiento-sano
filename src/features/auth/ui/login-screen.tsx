@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/shared/ui/primitives/card";
 // card with the heading and the form, and the brand's rainbow line at the foot. Sign-up reuses it.
 const SIGN_IN = {
   title: "Inicia sesión",
-  description: "Usa el correo con el que compraste tu Guía Anual. Te enviaremos un enlace y un código para entrar, sin contraseña.",
+  description: "Usa el correo con el que compraste tu programa o membresía. Te enviaremos un enlace y un código para entrar, sin contraseña.",
 };
 
 export function LoginScreen({
@@ -24,7 +24,7 @@ export function LoginScreen({
       <Card>
         <CardContent className="flex flex-col gap-5">
           <div className="flex flex-col gap-1">
-            <p className="eyebrow">Tu Guía Anual</p>
+            <p className="eyebrow">Tu entrenamiento</p>
             <h1 className="text-[1.75rem]">{title}</h1>
             <p className="text-sm text-pretty text-muted-foreground">{description}</p>
           </div>
