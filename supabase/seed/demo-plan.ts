@@ -126,15 +126,3 @@ export function buildDemoPlan(gymJson: unknown = JSON.parse(readFileSync(new URL
   };
 }
 
-// `count` ids drawn from `pool` at random: without repeats until the pool runs out, then again.
-export function pickVideos(pool: readonly string[], count: number, random: () => number): string[] {
-  if (pool.length === 0) throw new Error("No ready videos in the Bunny library.");
-  const picked: string[] = [];
-  let bag: string[] = [];
-  while (picked.length < count) {
-    if (bag.length === 0) bag = [...pool];
-    const [id] = bag.splice(Math.floor(random() * bag.length), 1);
-    picked.push(id!);
-  }
-  return picked;
-}

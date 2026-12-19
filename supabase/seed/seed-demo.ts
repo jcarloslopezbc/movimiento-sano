@@ -1,7 +1,8 @@
 // Demo content (odd/tasks/e10-demo-content.md): optionally wipes the content, payments, enrollments
 // and student history (S1), then loads the "Mujer Fuerte" program of demo-plan.ts (S2-S5) through
 // the CMS repositories: 2 blocks of 4 weeks, one home and one gym routine for every level mapped to
-// both blocks, a random ready Bunny video on every home day, on every exercise (its demo) and on the
+// both blocks, the real monthly class on every home day (demo-patch.ts), each exercise's clip of
+// "Biblioteca de ejercicios" as its demo (none when there is no clip) and October's welcome on the
 // welcome, the offer and the equipment.
 //
 // Usage (see package.json `seed:demo`):
@@ -43,16 +44,16 @@ async function wipe(db: SupabaseClient, tables: readonly string[]) {
 }
 
 // Every ready video of the Bunny library.
-async function readyBunnyVideos() {
+// The Bunny videos the demo needs, read one by one (listing the whole library can skip videos).
+async function bunnyVideosByGuid(guids: readonly string[]) {
   const env = readBunnyEnv();
   if (!env) fail("Set BUNNY_STREAM_API_KEY: every day needs a Bunny video.");
   const bunny = createBunnyVideoLibrary(env);
   const videos = [];
-  for (let page = 1; ; page += 1) {
-    const read = await bunny.search("", page);
-    if (read.status !== "ok") fail(`Could not list the Bunny library: ${read.status}`);
-    videos.push(...read.videos.filter((video) => video.ready));
-    if (!read.hasMore) break;
+  for (const guid of new Set(guids)) {
+    const read = await bunny.get(guid);
+    if (read.status === "ok" && read.video.ready) videos.push(read.video);
+    else if (read.status !== "ok" && read.status !== "not_found") fail(`Could not read Bunny video ${guid}: ${read.status}`);
   }
   return videos;
 }
@@ -65,7 +66,7 @@ async function main() {
   if (!target.ok) fail(target.reason);
   if (!registerTsResolve()) fail(`The demo needs Node 22.15 or newer (running ${process.version}).`);
 
-  const { buildDemoPlan, pickVideos, WIPE_TABLES } = await import("./demo-plan.ts");
+  const { buildDemoPlan, WIPE_TABLES } = await import("./demo-plan.ts");
   const { dayExerciseInput, exerciseKey } = await import("./routine-plan.ts");
   const { createSupabaseContentRepository } = await import("../../src/features/program/infrastructure/supabase-content-repository.ts");
   const { createSupabaseWelcomeRepository } = await import("../../src/features/welcome/infrastructure/supabase-welcome-repository.ts");
@@ -77,8 +78,19 @@ async function main() {
   console.log(`Demo content on ${target.host}`);
 
   // Read Bunny first: a missing key or an empty library stops the run before anything is deleted.
-  const bunnyVideos = await readyBunnyVideos();
-  console.log(`Bunny: ${bunnyVideos.length} ready videos.`);
+
+  // Home days get the class of their month, the program October's welcome and each exercise its clip
+  // of "Biblioteca de ejercicios" (demo-patch.ts); never a random video, since the library also holds
+  // private client recordings. Gym days have no day video (the machines version follows the demos).
+  const { planExerciseDemos, planMonthlyVideos } = await import("./demo-patch.ts");
+  const homeDays = plan.routines.find((routine) => routine.template.environment === "home")!.days;
+  const daySlot = (week: number, dayIndex: number) => `${week}#${dayIndex}`;
+  const monthly = planMonthlyVideos(homeDays.map((day) => ({ id: daySlot(day.weekFrom, day.dayIndex), weekFrom: day.weekFrom, weekTo: day.weekTo, dayIndex: day.dayIndex })));
+  const demos = planExerciseDemos(plan.exercises.map((name) => ({ id: name, name })));
+  const wanted = [...monthly.days.map((d) => d.guid), monthly.welcome, ...demos.map((d) => d.guid)].filter((g): g is string => g !== null);
+  const bunnyVideos = await bunnyVideosByGuid(wanted);
+  const notReady = [...new Set(wanted)].filter((guid) => !bunnyVideos.some((video) => video.guid === guid));
+  if (notReady.length > 0) fail(`These Bunny videos are missing or still processing: ${notReady.join(", ")}.`);
 
   if (process.argv.includes("--wipe")) {
     console.log("Wiping:");
@@ -87,22 +99,17 @@ async function main() {
     fail(`The program "${plan.program.slug}" already exists: run with --wipe to start over.`);
   }
 
-  // One video per home day (week × day), one for the welcome and one demo per exercise; gym days
-  // have no day video (the machines version follows the exercise demos).
-  const homeDays = plan.routines.find((routine) => routine.template.environment === "home")!.days;
-  const picked = pickVideos(bunnyVideos.map((video) => video.guid), homeDays.length + 1 + plan.exercises.length, Math.random);
   const videoIds = new Map<string, string>();
-  for (const guid of new Set(picked)) {
+  for (const guid of new Set(wanted)) {
     const video = bunnyVideos.find((v) => v.guid === guid)!;
     const stored = await db.from("videos").select("id").eq("provider", "bunny").eq("provider_id", guid).maybeSingle();
     if (stored.error) fail(`Could not read video ${guid}: ${stored.error.message}`);
     const id = stored.data?.id ?? ok(await repository.registerVideo({ providerId: guid, libraryId: readBunnyEnv()!.libraryId, title: video.title, durationSeconds: video.durationSeconds, thumbnailFileName: video.thumbnailFileName }), `register video ${guid}`);
     videoIds.set(guid, id as string);
   }
-  const daySlot = (week: number, dayIndex: number) => `${week}#${dayIndex}`;
-  const dayVideo = new Map(homeDays.map((day, i) => [daySlot(day.weekFrom, day.dayIndex), videoIds.get(picked[i]!)!]));
-  const welcomeVideo = videoIds.get(picked[homeDays.length]!)!;
-  const demoVideo = (i: number) => videoIds.get(picked[homeDays.length + 1 + i]!)!;
+  const dayVideo = new Map(monthly.days.map((d) => [d.dayId, d.guid === null ? null : videoIds.get(d.guid)!]));
+  const welcomeVideo = videoIds.get(monthly.welcome)!;
+  const demoVideo = (i: number) => (demos[i]!.guid === null ? null : videoIds.get(demos[i]!.guid!)!);
 
   // Unpublished until everything is in place.
   const programId = ok(await repository.saveProgram({ ...plan.program, isPublished: false }), "create the program");
@@ -127,7 +134,7 @@ async function main() {
     for (const { exercises, ...day } of routine.days) {
       const where = `"${routine.template.title}" weeks ${day.weekFrom}-${day.weekTo} day ${day.dayIndex}`;
       const dayId = ok(await repository.saveDay(templateId, day), `create ${where}`);
-      if (routine.template.environment === "home") ok(await repository.setDayVideo(templateId, dayId, dayVideo.get(daySlot(day.weekFrom, day.dayIndex))!), `set the video of ${where}`);
+      if (routine.template.environment === "home") ok(await repository.setDayVideo(templateId, dayId, dayVideo.get(daySlot(day.weekFrom, day.dayIndex)) ?? null), `set the video of ${where}`);
       // In order: storage places each new row last in its day.
       for (const row of exercises) ok(await repository.saveDayExercise(dayId, dayExerciseInput(row, idOf)), `add "${row.exercise}" to ${where}`);
       rows += exercises.length;
