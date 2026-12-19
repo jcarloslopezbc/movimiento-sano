@@ -32,3 +32,19 @@ export function parseWelcomeText(raw: unknown): string | null | undefined {
 export function hasWelcome(welcome: Welcome<unknown>): boolean {
   return welcome.welcomeMd !== null || welcome.video !== null || welcome.equipment.length > 0;
 }
+
+// odd/tasks/e23-welcome-unread.md: new until she opens it; updated when Laura changed it after she
+// last opened it; seen otherwise. Times are Postgres timestamps (microseconds).
+export type WelcomeStatus = "new" | "updated" | "seen";
+
+export function welcomeStatus({ updatedAt, seenAt }: { updatedAt: string | null; seenAt: string | null }): WelcomeStatus {
+  if (seenAt === null) return "new";
+  if (updatedAt !== null && micros(updatedAt) > micros(seenAt)) return "updated";
+  return "seen";
+}
+
+// Date keeps milliseconds only; the fraction's 4th-6th digits add the microseconds.
+function micros(timestamp: string): number {
+  const fraction = /\.(\d+)/.exec(timestamp)?.[1] ?? "";
+  return Date.parse(timestamp) * 1000 + Number(fraction.slice(3, 6).padEnd(3, "0"));
+}

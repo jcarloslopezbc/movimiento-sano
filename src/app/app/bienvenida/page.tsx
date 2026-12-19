@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
+import { MarkWelcomeSeen } from "@/features/welcome/ui/mark-welcome-seen";
 import { loadWelcome } from "@/features/welcome/ui/welcome-data";
 import { WelcomeView } from "@/features/welcome/ui/welcome-view";
 
@@ -15,7 +16,12 @@ async function Welcome() {
   await requireOnboarded();
   const welcome = await loadWelcome();
   if (!welcome) redirect("/app");
-  return <WelcomeView welcome={welcome} />;
+  return (
+    <>
+      <WelcomeView welcome={welcome} />
+      <MarkWelcomeSeen />
+    </>
+  );
 }
 
 export default function WelcomePage() {

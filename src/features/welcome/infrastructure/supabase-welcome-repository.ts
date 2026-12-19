@@ -22,7 +22,7 @@ export function createSupabaseWelcomeRepository(supabase: SupabaseClient): Welco
       const [program, equipment] = await Promise.all([
         supabase
           .from("programs")
-          .select("welcome_md, video:videos!programs_welcome_video_id_fkey(provider, provider_id, library_id, title)")
+          .select("welcome_md, welcome_updated_at, video:videos!programs_welcome_video_id_fkey(provider, provider_id, library_id, title)")
           .eq("id", programId)
           .maybeSingle(),
         supabase.from("program_equipment").select("id, name, url").eq("program_id", programId).order("position").order("created_at"),
@@ -35,7 +35,20 @@ export function createSupabaseWelcomeRepository(supabase: SupabaseClient): Welco
         welcomeMd: program.data.welcome_md,
         video: video ? { provider: video.provider, providerId: video.provider_id, libraryId: video.library_id, title: video.title } : null,
         equipment: equipment.data ?? [],
+        updatedAt: program.data.welcome_updated_at,
       };
+    },
+
+    async seenAt(userId, programId) {
+      const { data, error } = await supabase.from("program_welcome_reads").select("seen_at").eq("user_id", userId).eq("program_id", programId).maybeSingle();
+      if (error) fail("read when she opened the welcome", error);
+      return data?.seen_at ?? null;
+    },
+
+    async markSeen(userId, programId) {
+      // The time is set by the database (trigger); upsert so opening it again moves it forward.
+      const { error } = await supabase.from("program_welcome_reads").upsert({ user_id: userId, program_id: programId }, { onConflict: "user_id,program_id" });
+      if (error) fail("record that she opened the welcome", error);
     },
 
     async setWelcomeText(programId, text) {

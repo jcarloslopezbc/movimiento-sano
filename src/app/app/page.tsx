@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { loadHabitWeek } from "@/features/habits/ui/habit-data";
 import { loadWelcome } from "@/features/welcome/ui/welcome-data";
-import { WelcomeLink } from "@/features/welcome/ui/welcome-view";
+import { WelcomeHeaderLink, WelcomeLink } from "@/features/welcome/ui/welcome-view";
 import { HabitWeekCard } from "@/features/habits/ui/habit-week";
 import { loadMembershipPrograms } from "@/features/membership/ui/my-programs-data";
 import { StartProgramView } from "@/features/membership/ui/start-program-view";
@@ -35,15 +35,31 @@ async function Today({ searchParams }: PageProps<"/app">) {
     });
     if (programs.length > 0) return <StartProgramView programs={programs} />;
   }
-  return <TodayView today={today} />;
+  return (
+    <TodayView
+      today={today}
+      welcomeLink={
+        <Suspense fallback={null}>
+          <WelcomeInHeader />
+        </Suspense>
+      }
+    />
+  );
 }
 
-// The program welcome, above the workout (odd/tasks/e14-wix-parity.md S2).
+// The program welcome, above the workout (odd/tasks/e14-wix-parity.md S2) while she has not opened it
+// or it changed since (odd/tasks/e23-welcome-unread.md S1, S4).
 async function Welcome() {
   await connection();
   await requireOnboarded();
   const welcome = await loadWelcome();
-  return welcome ? <WelcomeLink programTitle={welcome.programTitle} /> : null;
+  return welcome && welcome.status !== "seen" ? <WelcomeLink programTitle={welcome.programTitle} status={welcome.status} /> : null;
+}
+
+// The discreet way back to the welcome, next to the program name in Today's header (S2).
+async function WelcomeInHeader() {
+  const welcome = await loadWelcome();
+  return welcome ? <WelcomeHeaderLink /> : null;
 }
 
 // Weekly habits under the workout (odd/tasks/e14-wix-parity.md S4).
