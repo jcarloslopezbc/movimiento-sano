@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DayExercise } from "../../src/features/program/domain/day-exercise.ts";
-import { copyInput, planCollapse, planDemoPatch, type PatchDay, type PatchTemplate } from "./demo-patch.ts";
+import { copyInput, MONTHLY_VIDEOS, planCollapse, planDemoPatch, planMonthlyVideos, type PatchDay, type PatchTemplate } from "./demo-patch.ts";
 
 const day = (id: string, weekFrom: number, weekTo: number, dayIndex: number, videoId: string | null, exerciseCount: number): PatchDay => ({ id, weekFrom, weekTo, dayIndex, videoId, exerciseCount });
 
@@ -63,5 +63,32 @@ describe("planCollapse", () => {
 
   it("plans nothing once every environment has a single routine for every level", () => {
     expect(planCollapse([t("hb", "home", null, "Casa (8 semanas)"), t("gb", "gym", null, "Gym 8 semanas")])).toEqual({ keep: [], drop: [] });
+  });
+});
+
+// Real monthly classes on the home days (user, 2026-12-19): two weeks per month (March, August,
+// October, November 2025), Monday-Friday classes on days 1, 2, 4 and 5, the Wednesday or mobility
+// class on day 3 when the month has one (none otherwise), and October's welcome on the program.
+describe("planMonthlyVideos", () => {
+  const day = (id: string, week: number, dayIndex: number) => ({ id, weekFrom: week, weekTo: week, dayIndex });
+
+  it("gives each home day the class of its month and weekday", () => {
+    const plan = planMonthlyVideos([day("w1d1", 1, 1), day("w2d5", 2, 5), day("w3d2", 3, 2), day("w8d4", 8, 4)]);
+    expect(plan.days).toEqual([
+      { dayId: "w1d1", guid: MONTHLY_VIDEOS[0]!.days[1] },
+      { dayId: "w2d5", guid: MONTHLY_VIDEOS[0]!.days[5] },
+      { dayId: "w3d2", guid: MONTHLY_VIDEOS[1]!.days[2] },
+      { dayId: "w8d4", guid: MONTHLY_VIDEOS[3]!.days[4] },
+    ]);
+    expect(plan.welcome).toBe("78a08810-79ef-44d7-8f99-534285efa3c1");
+  });
+
+  it("uses the month's Wednesday or mobility class on day 3, and no video when it has none", () => {
+    const plan = planMonthlyVideos([day("mar", 1, 3), day("ago", 3, 3), day("oct", 5, 3), day("nov", 7, 3)]);
+    expect(plan.days.map((d) => d.guid)).toEqual(["933efdce-0a27-4695-8695-9854fbff7385", "ace622f7-cb26-426e-85f4-dfe214e852f2", null, null]);
+  });
+
+  it("leaves days outside the 8 weeks alone", () => {
+    expect(planMonthlyVideos([day("w9", 9, 1)]).days).toEqual([]);
   });
 });

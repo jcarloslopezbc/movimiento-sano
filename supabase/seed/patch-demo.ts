@@ -11,6 +11,11 @@
 // deleted. Deleting a routine deletes the workout sessions logged on its days (cascade), so the run
 // stops when there are any unless --drop-history is also given.
 //   SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm seed:demo-patch [--remote] --collapse-levels [--drop-history]
+//
+// With --monthly-videos it does only this instead: every home day gets the real class of its month
+// from the Bunny collections in demo-patch.ts (MONTHLY_VIDEOS, two weeks per month) and the program
+// gets October's welcome video. Running it again sets the same videos.
+//   SUPABASE_URL=… SUPABASE_SECRET_KEY=… BUNNY_STREAM_API_KEY=… pnpm seed:demo-patch [--remote] --monthly-videos
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -55,6 +60,42 @@ async function collapseLevels(db: SupabaseClient, repository: ContentRepository,
   console.log(`Routines for every level: ${plan.keep.map((k) => k.title).join(", ")}. Deleted: ${dropped.length}.`);
 }
 
+async function monthlyVideos(repository: ContentRepository, programId: string, bunnyEnv: NonNullable<ReturnType<typeof readBunnyEnv>>) {
+  const { MONTHLY_VIDEOS, planMonthlyVideos } = await import("./demo-patch.ts");
+  const homeTemplates = (await repository.listTemplates(programId)).filter((t) => t.environment === "home");
+  const bunny = createBunnyVideoLibrary(bunnyEnv);
+  const library = new Map<string, Awaited<ReturnType<typeof bunny.search>> extends infer R ? (R extends { videos: (infer V)[] } ? V : never) : never>();
+  for (let page = 1; ; page += 1) {
+    const read = await bunny.search("", page);
+    if (read.status !== "ok") fail(`Could not list the Bunny library: ${read.status}`);
+    for (const video of read.videos) library.set(video.guid, video);
+    if (!read.hasMore) break;
+  }
+  const wanted = [...new Set(MONTHLY_VIDEOS.flatMap((m) => Object.values(m.days)).filter((g): g is string => g !== null))];
+  const notReady = wanted.filter((guid) => !library.get(guid)?.ready);
+  if (notReady.length > 0) fail(`These Bunny videos are missing or still processing: ${notReady.join(", ")}. Nothing changed.`);
+  const ids = new Map<string, string>();
+  async function videoId(guid: string): Promise<string> {
+    if (!ids.has(guid)) {
+      const video = library.get(guid)!;
+      ids.set(guid, ok(await repository.registerVideo({ providerId: video.guid, libraryId: bunnyEnv.libraryId, title: video.title, durationSeconds: video.durationSeconds, thumbnailFileName: video.thumbnailFileName }), `register video ${guid}`) as string);
+    }
+    return ids.get(guid)!;
+  }
+  let set = 0;
+  for (const template of homeTemplates) {
+    const plan = planMonthlyVideos(template.days.map((d) => ({ id: d.id, weekFrom: d.weekFrom, weekTo: d.weekTo, dayIndex: d.dayIndex })));
+    for (const { dayId, guid } of plan.days) {
+      ok(await repository.setDayVideo(template.id, dayId, guid === null ? null : await videoId(guid)), `set the video of home day ${dayId}`);
+      set += 1;
+    }
+  }
+  const { welcome } = planMonthlyVideos([]);
+  if (!library.get(welcome)?.ready) fail(`The welcome video ${welcome} is missing or still processing.`);
+  ok(await repository.setProgramWelcomeVideo(programId, await videoId(welcome)), "set the welcome video");
+  console.log(`Home days with their month's class: ${set} in ${homeTemplates.length} home routines (${MONTHLY_VIDEOS.map((m) => `${m.month}: weeks ${m.weeks.join("-")}`).join("; ")}). Welcome: October's "BIENVENIDA".`);
+}
+
 async function main() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
@@ -78,6 +119,7 @@ async function main() {
   const program = (await repository.listPrograms()).find((p) => p.slug === slug);
   if (!program) fail(`The program "${slug}" does not exist: run pnpm seed:demo first.`);
   if (collapse) return collapseLevels(db, repository, program.id);
+  if (process.argv.includes("--monthly-videos")) return monthlyVideos(repository, program.id, bunnyEnv!);
 
   const templates = await repository.listTemplates(program.id);
   console.log(`Reading ${templates.reduce((n, t) => n + t.days.length, 0)} days of ${templates.length} routines…`);
