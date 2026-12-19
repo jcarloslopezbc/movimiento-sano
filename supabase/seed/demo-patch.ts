@@ -58,3 +58,49 @@ export function planCollapse(templates: readonly CollapseTemplate[]): DemoCollap
   }
   return { keep, drop };
 }
+
+// Real monthly classes from Bunny collections (user, 2026-12-19), two weeks per month, in order.
+// Days 1, 2, 4 and 5 are the Monday, Tuesday, Thursday and Friday classes; day 3 (Core pilates) is
+// the month's Wednesday or mobility class, or null when the month has none.
+type MonthVideos = { collection: string; month: string; weeks: [number, number]; days: Record<1 | 2 | 3 | 4 | 5, string | null> };
+export const MONTHLY_VIDEOS: readonly MonthVideos[] = [
+  {
+    collection: "fc548531-2ee4-42eb-852b-4070ffb4cd1f",
+    month: "MARZO 2025",
+    weeks: [1, 2],
+    days: { 1: "2caada9e-4dd0-4657-8c5a-162f998dec4c", 2: "f0073453-98db-499c-be08-f026167ef983", 3: "933efdce-0a27-4695-8695-9854fbff7385", 4: "cb927e81-61f6-48b4-8fbb-8d5e5d5843d2", 5: "530203eb-941d-4b34-82c0-4af826f7db4b" },
+  },
+  {
+    collection: "9c438769-0132-4a3f-b03e-d839467d5d17",
+    month: "AGOSTO 2025",
+    weeks: [3, 4],
+    days: { 1: "182d7134-a4c2-485f-8c09-f1aaef727c6c", 2: "1ae1bbfe-b146-4166-b377-34813355f2d5", 3: "ace622f7-cb26-426e-85f4-dfe214e852f2", 4: "f9797435-0739-4696-bdb4-2450a97225f8", 5: "e62e08bd-b056-4a55-bc71-0d6c6cd3398f" },
+  },
+  {
+    collection: "95b7e7b8-85c0-4b1a-be6d-1a872e9e14dc",
+    month: "OCTUBRE 2025",
+    weeks: [5, 6],
+    days: { 1: "c53afbe4-15b9-4272-afa6-174e96793995", 2: "3cb1d7cb-a7e5-4306-851f-300bc3871999", 3: null, 4: "9e447b83-e1a2-4d7d-87eb-b04d7807aceb", 5: "8c499433-e1ee-4d1e-b08d-a3b0ac2f2d4f" },
+  },
+  {
+    collection: "010c4b46-617d-4960-8f78-7650ce5b48e3",
+    month: "NOVIEMBRE 2025",
+    weeks: [7, 8],
+    days: { 1: "5cbf1897-4c7b-48d5-beab-f66492764e94", 2: "1efcbce5-301d-460f-826f-e3c936575c13", 3: null, 4: "9cc276e8-e878-4f0d-98f7-6c66ddab185a", 5: "da94c063-e031-4be4-ac0e-a4ea7cf19c59" },
+  },
+];
+// October's "BIENVENIDA" is the program's welcome video.
+export const WELCOME_VIDEO = "78a08810-79ef-44d7-8f99-534285efa3c1";
+
+export type HomeDay = { id: string; weekFrom: number; weekTo: number; dayIndex: number };
+
+// The class of each home day (by its first week and its day); days outside the months are left alone.
+export function planMonthlyVideos(homeDays: readonly HomeDay[]): { days: { dayId: string; guid: string | null }[]; welcome: string } {
+  const days: { dayId: string; guid: string | null }[] = [];
+  for (const day of homeDays) {
+    const month = MONTHLY_VIDEOS.find((m) => m.weeks[0] <= day.weekFrom && day.weekFrom <= m.weeks[1]);
+    if (!month || !(day.dayIndex in month.days)) continue;
+    days.push({ dayId: day.id, guid: month.days[day.dayIndex as 1 | 2 | 3 | 4 | 5] });
+  }
+  return { days, welcome: WELCOME_VIDEO };
+}
