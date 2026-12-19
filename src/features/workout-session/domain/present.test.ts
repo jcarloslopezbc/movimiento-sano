@@ -18,3 +18,28 @@ describe("formatIntensity", () => {
     expect(formatIntensity({ intensityType: null, intensityValue: null, intensityValueMax: null })).toBeNull();
   });
 });
+
+describe("formatIntensity with two scales", () => {
+  it("joins both intensities with a slash, like the guide writes them", () => {
+    expect(
+      formatIntensity({
+        intensityType: "rir",
+        intensityValue: 2,
+        intensityValueMax: null,
+        secondIntensityType: "rpe",
+        secondIntensityValue: 7,
+        secondIntensityValueMax: 8,
+      }),
+    ).toBe("RIR 2 / RPE 7-8");
+    expect(
+      formatIntensity({
+        intensityType: "rpe",
+        intensityValue: 8,
+        intensityValueMax: null,
+        secondIntensityType: null,
+        secondIntensityValue: null,
+        secondIntensityValueMax: null,
+      }),
+    ).toBe("RPE 8");
+  });
+});

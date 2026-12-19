@@ -61,6 +61,14 @@ describe("the base gym routine file", () => {
     expect(formatSetsScheme(dayExerciseInput(press, (name) => (name === press.exercise ? ID_A : ID_B)).setsScheme)).toBe("10-15×4");
   });
 
+  it("carries a second intensity, like RIR 2 / RPE 7-8", () => {
+    const row = { exercise: "Extensión en prensa", setsScheme: "8-10×3", intensityType: "rir", intensityValue: "2", secondIntensityType: "rpe", secondIntensityValue: "7", secondIntensityValueMax: "8" };
+    const raw = json as Raw;
+    const parsedRow = parseRoutinePlan({ ...raw, days: [{ ...raw.days[0], exercises: [row] }] }).days[0]?.exercises[0];
+    if (!parsedRow) throw new Error("The plan lost its row.");
+    expect(dayExerciseInput(parsedRow, () => ID_A)).toMatchObject({ intensityType: "rir", intensityValue: 2, secondIntensityType: "rpe", secondIntensityValue: 7, secondIntensityValueMax: 8 });
+  });
+
   it("is neutral: no personal data, log template or video-review instruction left", () => {
     const text = JSON.stringify(json);
     expect(text).not.toMatch(/\b(lau|whatsapp|pilates|plantilla)\b/i);

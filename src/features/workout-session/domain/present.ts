@@ -1,4 +1,4 @@
-import type { DayExercise } from "@/features/program/domain/day-exercise";
+import { intensitiesOf, type DayExercise, type ExerciseIntensities } from "@/features/program/domain/day-exercise";
 
 // Spanish text the student reads for an exercise's rest and intensity (S2).
 
@@ -11,9 +11,9 @@ export function formatRest(exercise: Pick<DayExercise, "restSeconds" | "restSeco
   return `Descanso ${range(exercise.restSeconds, exercise.restSecondsMax)} s`;
 }
 
-export function formatIntensity(exercise: Pick<DayExercise, "intensityType" | "intensityValue" | "intensityValueMax">): string | null {
-  const { intensityType: type, intensityValue: value, intensityValueMax: max } = exercise;
-  if (type === null || value === null) return null;
-  if (type === "pct_rm") return `${range(value, max)}% RM`;
-  return `${type === "rpe" ? "RPE" : "RIR"} ${range(value, max)}`;
+export function formatIntensity(exercise: ExerciseIntensities): string | null {
+  const parts = intensitiesOf(exercise).map(({ type, value, max }) =>
+    type === "pct_rm" ? `${range(value, max)}% RM` : `${type === "rpe" ? "RPE" : "RIR"} ${range(value, max)}`,
+  );
+  return parts.length === 0 ? null : parts.join(" / ");
 }

@@ -40,6 +40,10 @@ export type DayExerciseInput = {
   intensityType: IntensityType | null;
   intensityValue: number | null;
   intensityValueMax: number | null;
+  // An optional second intensity on another scale, shown after the first: "RIR 2 / RPE 7-8".
+  secondIntensityType: IntensityType | null;
+  secondIntensityValue: number | null;
+  secondIntensityValueMax: number | null;
   goalTag: GoalTag | null;
   supersetGroup: string | null;
   requiresReview: boolean;
@@ -171,8 +175,20 @@ function alternativeId(raw: RawField, exercise: RawField): FieldResult<string | 
   return UUID_PATTERN.test(value) && value !== text(exercise) ? { value } : { problem: "invalid" };
 }
 
+// The second intensity needs the first and another scale.
+function secondIntensity(first: FieldResult<IntensityType | null>, second: Intensity): { first: FieldResult<IntensityType | null>; second: Intensity } {
+  if (!("value" in second.type) || second.type.value === null || !("value" in first)) return { first, second };
+  if (first.value === null) return { first: { problem: "required" }, second };
+  return first.value === second.type.value ? { first, second: { ...second, type: { problem: "invalid" } } } : { first, second };
+}
+
 export function parseDayExerciseInput(raw: Raw<DayExerciseInput>): Validated<DayExerciseInput> {
-  const { type, value, max } = intensity(raw.intensityType, raw.intensityValue, raw.intensityValueMax);
+  const primary = intensity(raw.intensityType, raw.intensityValue, raw.intensityValueMax);
+  const { first: type, second } = secondIntensity(
+    primary.type,
+    intensity(raw.secondIntensityType, raw.secondIntensityValue, raw.secondIntensityValueMax),
+  );
+  const { value, max } = primary;
   const { start, end } = rest(raw.restSeconds, raw.restSecondsMax);
   return collect<DayExerciseInput>({
     exerciseId: exerciseId(raw.exerciseId),
@@ -184,6 +200,9 @@ export function parseDayExerciseInput(raw: Raw<DayExerciseInput>): Validated<Day
     intensityType: type,
     intensityValue: value,
     intensityValueMax: max,
+    secondIntensityType: second.type,
+    secondIntensityValue: second.value,
+    secondIntensityValueMax: second.max,
     goalTag: optionalOneOf(GOAL_TAGS, raw.goalTag),
     supersetGroup: optionalText(raw.supersetGroup),
     requiresReview: { value: checked(raw.requiresReview) },
@@ -197,15 +216,30 @@ export type BlockRpe = { position: number; weekOffset: number; rpeMin: number | 
 // The block's RPE range is the month's reference and the exercise's RPE is the prescription
 // (odd/tasks/e2-routine-standard.md S5): the blocks using this day whose range does not hold the
 // prescription, by position, so the CMS can warn without refusing the save.
+// The exercise's intensities, first then second; an exercise saved before the second one existed has none.
+export type ExerciseIntensities = Pick<DayExerciseInput, "intensityType" | "intensityValue" | "intensityValueMax"> &
+  Partial<Pick<DayExerciseInput, "secondIntensityType" | "secondIntensityValue" | "secondIntensityValueMax">>;
+
+export type IntensityValue = { type: IntensityType; value: number; max: number | null };
+
+export function intensitiesOf(exercise: ExerciseIntensities): IntensityValue[] {
+  const slots = [
+    { type: exercise.intensityType, value: exercise.intensityValue, max: exercise.intensityValueMax },
+    { type: exercise.secondIntensityType ?? null, value: exercise.secondIntensityValue ?? null, max: exercise.secondIntensityValueMax ?? null },
+  ];
+  return slots.flatMap(({ type, value, max }) => (type === null || value === null ? [] : [{ type, value, max }]));
+}
+
 export function blocksOutsideRpe(
-  exercise: Pick<DayExerciseInput, "intensityType" | "intensityValue" | "intensityValueMax">,
+  exercise: ExerciseIntensities,
   day: { weekFrom: number; weekTo: number },
   blocks: readonly BlockRpe[],
   weeksPerBlock: number,
 ): BlockRpe[] {
-  if (exercise.intensityType !== "rpe" || exercise.intensityValue === null) return [];
-  const low = exercise.intensityValue;
-  const high = exercise.intensityValueMax ?? low;
+  const rpe = intensitiesOf(exercise).find((intensity) => intensity.type === "rpe");
+  if (!rpe) return [];
+  const low = rpe.value;
+  const high = rpe.max ?? low;
   return blocks
     .filter((block) => {
       const weeks = weeksOfBlock(block.weekOffset, weeksPerBlock);
