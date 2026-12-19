@@ -141,10 +141,31 @@ create trigger programs_check_weeks_per_block
   for each row when (old.weeks_per_block is distinct from new.weeks_per_block)
   execute function public.programs_check_weeks_per_block();
 
+-- A block moved to another program keeps its weeks inside that program's length.
+create function public.blocks_check_length()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.weeks w where w.block_id = new.id and w.position > public.program_weeks_per_block(new.program_id)) then
+    raise exception 'a week falls outside the block''s weeks' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger blocks_check_length
+  before update of program_id on public.blocks
+  for each row when (old.program_id is distinct from new.program_id)
+  execute function public.blocks_check_length();
+
 revoke execute on function public.weeks_check_length() from public, anon, authenticated;
 revoke execute on function public.enrollment_week_check_length() from public, anon, authenticated;
 revoke execute on function public.program_week_check_length() from public, anon, authenticated;
 revoke execute on function public.programs_check_weeks_per_block() from public, anon, authenticated;
+revoke execute on function public.blocks_check_length() from public, anon, authenticated;
 
 -- S3: a block uses routine weeks week_offset + 1 .. week_offset + weeks_per_block.
 create or replace function public.workout_day_unlocked(day uuid)

@@ -3,7 +3,7 @@
 -- fatigue streak follow that length.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(43);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000008a01', 'bl-whole@test.local'),
@@ -205,6 +205,21 @@ select is((select count(*)::int from public.alerts where user_id = '00000000-000
   'week 8 of block 1 and week 1 of block 2 are consecutive weeks of an 8-week program');
 select is((select count(*)::int from public.alerts where user_id = '00000000-0000-0000-0000-000000008a05' and kind = 'high_fatigue_streak'), 0,
   'week 4 of block 1 and week 1 of block 2 are not consecutive in an 8-week program');
+
+-- Verifier follow-ups: a block moved to a shorter program and a program grown past a mapped routine
+-- are both refused.
+set local role postgres;
+insert into public.blocks (id, program_id, position, title) values
+  ('00000000-0000-0000-0000-00000000b804', '00000000-0000-0000-0000-00000000a801', 3, 'A3');
+insert into public.weeks (block_id, position) values ('00000000-0000-0000-0000-00000000b804', 7);
+select throws_ok($$update public.blocks set program_id = '00000000-0000-0000-0000-00000000a802' where id = '00000000-0000-0000-0000-00000000b804'$$,
+  '23514', null, 'a block with week 7 cannot move to a 4-week program');
+insert into public.workout_templates (id, program_id, environment, level, title, cover_weeks) values
+  ('00000000-0000-0000-0000-00000000c804', '00000000-0000-0000-0000-00000000a802', 'home', 'basic', 'R4 home', 4);
+insert into public.block_templates (block_id, workout_template_id, week_offset) values
+  ('00000000-0000-0000-0000-00000000b803', '00000000-0000-0000-0000-00000000c804', 0);
+select throws_ok($$update public.programs set weeks_per_block = 8 where id = '00000000-0000-0000-0000-00000000a802'$$,
+  'RT002', null, 'a program cannot grow past a mapped 4-week routine');
 
 select * from finish();
 rollback;
