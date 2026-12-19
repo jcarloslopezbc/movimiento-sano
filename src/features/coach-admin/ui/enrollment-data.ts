@@ -21,7 +21,8 @@ export type EnrollmentRow = {
   endsOn: string | null;
   source: "stripe" | "manual" | "transfer" | "membership";
   // The blocks it bought (the whole program: 1..its block count), for the coach's selector.
-  range: { first: number; last: number };
+  // `weeksPerBlock`: the weeks each block of the program has (4 or 8), for the week selector.
+  range: { first: number; last: number; weeksPerBlock: number };
   // Where the student is, when this enrollment holds her current block (odd/tasks/e21-week-by-completion.md S2, S7).
   position: Position | null;
   // Her latest moves in this program: her button (with the days she skipped and why) or a coach's (S5, S7).
@@ -62,7 +63,7 @@ type RawEnrollment = {
   program_id: string;
   block_from: number | null;
   block_to: number | null;
-  programs: { title: string } | null;
+  programs: { title: string; weeks_per_block: number } | null;
 };
 
 const LIMIT = 200;
@@ -73,7 +74,7 @@ export async function loadEnrollmentsPage(): Promise<{ enrollments: EnrollmentRo
   const [enrollments, programs] = await Promise.all([
     supabase
       .from("enrollments")
-      .select("id, user_id, program_id, status, starts_on, ends_on, source, block_from, block_to, programs(title)")
+      .select("id, user_id, program_id, status, starts_on, ends_on, source, block_from, block_to, programs(title, weeks_per_block)")
       .order("created_at", { ascending: false })
       .limit(LIMIT),
     supabase.from("programs").select("id, title").order("title"),
@@ -93,7 +94,7 @@ export async function loadEnrollmentsPage(): Promise<{ enrollments: EnrollmentRo
       startsOn: row.starts_on,
       endsOn: row.ends_on,
       source: row.source,
-      range: { first: row.block_from ?? 1, last: row.block_to ?? extras.blockCounts.get(row.program_id) ?? 1 },
+      range: { first: row.block_from ?? 1, last: row.block_to ?? extras.blockCounts.get(row.program_id) ?? 1, weeksPerBlock: row.programs?.weeks_per_block ?? 4 },
       position: extras.positions.get(row.id) ?? null,
       advances: extras.advances.get(`${row.user_id}|${row.program_id}`) ?? [],
     })),

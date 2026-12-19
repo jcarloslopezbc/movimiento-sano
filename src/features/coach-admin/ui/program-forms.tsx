@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 
-import { type Block, DEFAULT_MONTHS_PER_PERIOD, type Program, type ProgramOutline, type Week } from "@/features/program/domain/program";
+import { BLOCK_LENGTHS, type Block, DEFAULT_MONTHS_PER_PERIOD, DEFAULT_WEEKS_PER_BLOCK, type Program, type ProgramOutline, type Week } from "@/features/program/domain/program";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { CheckboxField, FormMessage, MarkdownField, SelectField, TextField } from "./fields";
@@ -43,11 +43,18 @@ export function ProgramForm({ program }: { program?: Program }) {
       />
       <TextField
         name="monthsPerPeriod"
-        label="Meses por periodo"
+        label="Bloques por periodo"
         state={state}
         defaultValue={program?.monthsPerPeriod ?? DEFAULT_MONTHS_PER_PERIOD}
         inputMode="numeric"
-        hint="Cuántos meses (bloques) forman un periodo de venta: 2 = bimestre. Lo ya vendido no cambia."
+        hint="Cuántos bloques forman un periodo de venta: 1 = se vende bloque por bloque. Lo ya vendido no cambia."
+      />
+      <SelectField
+        name="weeksPerBlock"
+        label="Semanas por bloque"
+        state={state}
+        defaultValue={String(program?.weeksPerBlock ?? DEFAULT_WEEKS_PER_BLOCK)}
+        options={BLOCK_LENGTHS.map((weeks) => ({ value: String(weeks), label: `${weeks} semanas` }))}
       />
       <CheckboxField name="isPublished" label="Publicado (visible para las alumnas inscritas)" state={state} defaultValue={program?.isPublished ? "on" : ""} />
       <FormMessage state={state} />
@@ -157,7 +164,7 @@ export function DeleteBlockButton({ programId, block }: { programId: string; blo
 
 // Blocks in their order. Reorder by dragging a row onto another, or with the arrow buttons
 // (keyboard and touch). Each move sends the block id and its target index.
-export function BlockList({ programId, blocks }: { programId: string; blocks: ProgramOutline["blocks"] }) {
+export function BlockList({ programId, blocks, weeksPerBlock }: { programId: string; blocks: ProgramOutline["blocks"]; weeksPerBlock: number }) {
   const [state, setState] = useState<FormState>(IDLE);
   const [pending, startTransition] = useTransition();
   const [dragged, setDragged] = useState<string | null>(null);
@@ -192,7 +199,7 @@ export function BlockList({ programId, blocks }: { programId: string; blocks: Pr
             <Link href={`/admin/programas/${programId}/bloques/${block.id}`} className="flex-1 font-semibold underline-offset-4 hover:underline">
               Bloque {block.position}: {block.title}
             </Link>
-            <span className="text-sm text-muted-foreground">{block.weeks.length}/4 semanas</span>
+            <span className="text-sm text-muted-foreground">{block.weeks.length}/{weeksPerBlock} semanas</span>
             <Button type="button" variant="ghost" size="icon-sm" disabled={pending || index === 0} aria-label={`Subir el bloque ${block.position}`} onClick={() => move(block.id, index - 1)}>
               ↑
             </Button>

@@ -50,6 +50,13 @@ describe("scopesFor", () => {
     expect(scopesFor(3)).toEqual(["week"]);
     expect(scopesFor(4)).toEqual(["week", "month"]);
   });
+
+  // odd/tasks/e24-block-length.md S4: the monthly close falls every 4th week of the block.
+  it("closes the month at weeks 4 and 8 of an 8-week block, not in between", () => {
+    expect(scopesFor(5)).toEqual(["week"]);
+    expect(scopesFor(7)).toEqual(["week"]);
+    expect(scopesFor(8)).toEqual(["week", "month"]);
+  });
 });
 
 describe("shouldPrompt", () => {

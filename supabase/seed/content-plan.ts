@@ -21,7 +21,7 @@ export const TRAINING_LEVELS = ["basic", "intermediate", "advanced"] as const;
 const BUNNY_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const rpe = z.number().min(1).max(10).nullable();
 
-const weekSchema = z.object({ position: z.number().int().min(1).max(4), focusMd: z.string().min(1).nullable() });
+const weekSchema = z.object({ position: z.number().int().min(1).max(8), focusMd: z.string().min(1).nullable() });
 
 const blockSchema = z.object({
   position: z.number().int().min(1),
@@ -55,6 +55,8 @@ const seedSchema = z.object({
     title: z.string().min(1),
     kind: z.enum(PROGRAM_KINDS),
     durationWeeks: z.number().int().min(1),
+    // How many weeks every block lasts (programs.weeks_per_block).
+    weeksPerBlock: z.union([z.literal(4), z.literal(8)]).default(4),
   }),
   blocks: z.array(blockSchema),
   library: z.array(libraryItemSchema),
@@ -79,8 +81,10 @@ export function parseSeedData(json: unknown): SeedData {
   const data = seedSchema.parse(json);
   assertUnique(data.blocks, (block) => String(block.position), "block positions");
   for (const block of data.blocks) {
-    const positions = block.weeks.map((week) => week.position).sort();
-    if (positions.join() !== "1,2,3,4") throw new Error(`Block ${block.position} must have weeks 1 to 4`);
+    const length = data.program.weeksPerBlock;
+    const positions = block.weeks.map((week) => week.position).sort((a, b) => a - b);
+    const expected = Array.from({ length }, (_, i) => i + 1);
+    if (positions.join() !== expected.join()) throw new Error(`Block ${block.position} must have weeks 1 to ${length}`);
     if (block.rpeMin !== null && block.rpeMax !== null && block.rpeMin > block.rpeMax) {
       throw new Error(`Block ${block.position}: rpeMin is above rpeMax`);
     }

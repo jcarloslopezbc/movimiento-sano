@@ -26,7 +26,8 @@ const PROGRAM: Props = {
   title: str("Program title"),
   kind: oneOf(PROGRAM_KINDS, "Program kind"),
   durationWeeks: int("Duration in weeks"),
-  monthsPerPeriod: int("Months (blocks) per sale period, 1-12"),
+  monthsPerPeriod: int("Blocks per sale period, 1-12"),
+  weeksPerBlock: int("Weeks in each block: 4 (default) or 8"),
 };
 const BLOCK: Props = {
   position: int("Position of the block in the program, 1 or more"),
@@ -105,7 +106,7 @@ function libraryRaw(raw: Record<string, RawValue>) {
 const NOT_FOUND = error("Not found: check the ids with the list tools.");
 
 const LABELS: Record<string, string> = {
-  slug: "el slug", title: "el título", kind: "el tipo", durationWeeks: "la duración (semanas)", monthsPerPeriod: "los meses por periodo",
+  slug: "el slug", title: "el título", kind: "el tipo", durationWeeks: "la duración (semanas)", monthsPerPeriod: "los bloques por periodo", weeksPerBlock: "las semanas por bloque",
   position: "la posición", quote: "la cita", goalMd: "el objetivo", guidelinesMd: "las pautas", rpeMin: "el RPE mínimo", rpeMax: "el RPE máximo",
   rirTarget: "las repeticiones en reserva", fatigueGate: "el umbral de fatiga", progressionRule: "la regla de progresión",
   environment: "el lugar", level: "el nivel", coverWeeks: "las semanas que cubre", progressionMd: "la progresión",
@@ -236,9 +237,10 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
       description: "Creates a program as a draft. It is always created unpublished; publishing needs the coach's confirmation (publish_program).",
       kind: "draft",
       properties: PROGRAM,
-      required: keys(PROGRAM),
+      required: keys(PROGRAM).filter((key) => key !== "weeksPerBlock"),
       run: async (args) => {
-        const raw = { ...pick(args, keys(PROGRAM)), isPublished: false };
+        // The block length is optional for the model: a program lasts 4 weeks per block unless said otherwise.
+        const raw = { weeksPerBlock: "4", ...pick(args, keys(PROGRAM)), isPublished: false };
         return savedOutcome(await saveProgram(content, raw as RawInput<never>), () => `Programa «${text(args.raw.title)}» creado sin publicar`);
       },
     }),
@@ -252,7 +254,7 @@ export function draftTools({ content, library }: AssistantToolDeps): AssistantTo
       write: async (repo, args) => {
         const current = (await repo.listPrograms()).find((program) => program.id === args.raw.programId);
         if (!current) return NOT_FOUND;
-        const stored = { ...current, durationWeeks: String(current.durationWeeks), monthsPerPeriod: String(current.monthsPerPeriod) };
+        const stored = { ...current, durationWeeks: String(current.durationWeeks), monthsPerPeriod: String(current.monthsPerPeriod), weeksPerBlock: String(current.weeksPerBlock) };
         const raw = merge(stored, args, keys(PROGRAM));
         raw.isPublished = current.isPublished;
         return savedOutcome(await saveProgram(repo, raw as RawInput<never>, current.id), () => `Programa «${text(raw.title)}» actualizado`);

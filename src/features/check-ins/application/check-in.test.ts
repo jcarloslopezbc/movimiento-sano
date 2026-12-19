@@ -4,7 +4,7 @@ import type { CheckInInput } from "../domain/check-in";
 import type { CheckInRepository } from "./ports";
 import { readCheckIn, saveCheckIn } from "./check-in";
 
-const ENROLLMENT = { id: "e-1", programId: "p-1", programTitle: "Guía", startsOn: "2026-12-01", blockCount: 12, position: { blockPosition: 1, weekInBlock: 1 } };
+const ENROLLMENT = { id: "e-1", programId: "p-1", programTitle: "Guía", startsOn: "2026-12-01", blockCount: 12, weeksPerBlock: 4, position: { blockPosition: 1, weekInBlock: 1 } };
 const DAYS = [
   { id: "d-1", dayIndex: 1, title: "Pierna", video: null },
   { id: "d-2", dayIndex: 2, title: "Torso", video: null },

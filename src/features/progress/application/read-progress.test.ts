@@ -12,6 +12,7 @@ const ENROLLMENT: ActiveEnrollment = {
   programTitle: "Guía anual",
   startsOn: "2026-12-01",
   blockCount: 12,
+  weeksPerBlock: 4,
   position: { blockPosition: 2, weekInBlock: 1 },
 };
 const BLOCKS = Array.from({ length: 12 }, (_, index) => ({ position: index + 1, title: `Bloque ${index + 1}`, purchased: index < 3 }));
@@ -82,6 +83,29 @@ describe("readProgress", () => {
     expect(progress.blocks[1]).toEqual({ position: 2, title: "Bloque 2", status: "current", weekInBlock: 1, done: 2, prescribed: 8 });
     expect(progress.blocks[2]).toEqual({ position: 3, title: "Bloque 3", status: "locked", opensAfterBlock: 2 });
     expect(progress.blocks[3]).toEqual({ position: 4, title: "Bloque 4", status: "not_purchased" });
+  });
+
+  // odd/tasks/e24-block-length.md S5: the screen shows the program's block length and all its weeks.
+  it("reports 4 weeks per block for a 4-week program", async () => {
+    expect(await readProgress(repository(), { userId: "u-1", today: "2027-01-04" })).toMatchObject({ weeksPerBlock: 4 });
+  });
+
+  it("covers the 8 weeks of an 8-week block: its length, sessions and prescribed days", async () => {
+    const repo = repository({
+      activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, weeksPerBlock: 8, position: { blockPosition: 2, weekInBlock: 6 } })),
+      routines: vi.fn(async () => [{ blockPosition: 2, weekOffset: 0, days: DAYS }]),
+      completedSessions: vi.fn(async () => [
+        { blockPosition: 2, week: 1, dayIndex: 1 },
+        { blockPosition: 2, week: 6, dayIndex: 2 },
+        { blockPosition: 2, week: 8, dayIndex: 1 },
+      ]),
+    });
+    const progress = await readProgress(repo, { userId: "u-1", today: "2027-01-04" });
+    if (progress.status !== "ready") throw new Error("not ready");
+    expect(progress.weeksPerBlock).toBe(8);
+    // Elapsed weeks 1-6 prescribe 2 days each; the week 8 session is not elapsed yet.
+    expect(progress.adherence).toEqual({ completed: 2, prescribed: 12, percent: 17 });
+    expect(progress.blocks[1]).toEqual({ position: 2, title: "Bloque 2", status: "current", weekInBlock: 6, done: 3, prescribed: 16 });
   });
 
   it("is ready without prescribed days when she has not answered onboarding or the block has no routine", async () => {

@@ -5,14 +5,14 @@ import { deleteProgram, moveBlock, saveBlock, saveProgram, saveWeek } from "./ed
 import { fakeRepository } from "./fake-repository.test-support";
 import type { WriteOutcome } from "./ports";
 
-const program = { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: "48", monthsPerPeriod: "2" };
+const program = { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: "48", monthsPerPeriod: "2", weeksPerBlock: "4" };
 
 describe("saveProgram", () => {
   it("saves a valid program and returns its id", async () => {
     const repository = fakeRepository();
     expect(await saveProgram(repository, program)).toEqual({ status: "saved", id: "new-id" });
     expect(repository.saveProgram).toHaveBeenCalledWith(
-      { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: false, monthsPerPeriod: 2 },
+      { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: false, monthsPerPeriod: 2, weeksPerBlock: 4 },
       undefined,
     );
   });
@@ -65,6 +65,19 @@ describe("saveBlock and saveWeek", () => {
       status: "invalid",
       errors: { position: "out_of_range" },
     });
+  });
+
+  // odd/tasks/e24-block-length.md S6: the block's program sets how many weeks it edits.
+  it("edits week 5-8 only in a block of an 8-week program", async () => {
+    expect(await saveWeek(fakeRepository(), "b1", { position: "5" })).toEqual({ status: "invalid", errors: { position: "out_of_range" } });
+    const eight = fakeRepository({ getWeeksPerBlockOfBlock: vi.fn(async () => 8) });
+    expect(await saveWeek(eight, "b1", { position: "8" })).toEqual({ status: "saved", id: "new-id" });
+    expect(await saveWeek(eight, "b1", { position: "9" })).toEqual({ status: "invalid", errors: { position: "out_of_range" } });
+  });
+
+  it("reports a week of a block that no longer exists", async () => {
+    const repository = fakeRepository({ getWeeksPerBlockOfBlock: vi.fn(async () => null) });
+    expect(await saveWeek(repository, "gone", { position: "1" })).toEqual({ status: "not_found" });
   });
 });
 

@@ -167,6 +167,12 @@ describe("technique_first", () => {
   it("applies the same hold in block 2", () => {
     expect(suggestProgression(input({ rule: "technique_first", position: 2, weekInBlock: 1, history: [{ sets: [set(9), set(9), set(9)] }] }))?.action).toBe("hold");
   });
+  it("holds again in weeks 5-6 of an 8-week block and adds reps in weeks 7-8", () => {
+    const partial = [{ sets: [set(9), set(9), set(9)] }];
+    expect(suggestProgression(input({ rule: "technique_first", position: 1, weekInBlock: 5, history: partial }))?.action).toBe("hold");
+    expect(suggestProgression(input({ rule: "technique_first", position: 1, weekInBlock: 6, history: partial }))?.action).toBe("hold");
+    expect(suggestProgression(input({ rule: "technique_first", position: 1, weekInBlock: 7, history: partial }))?.action).toBe("add_reps");
+  });
   it("adds reps in weeks 3-4", () => {
     expect(suggestProgression(input({ rule: "technique_first", position: 1, weekInBlock: 3, history: [{ sets: [set(9), set(9), set(9)] }] }))?.action).toBe("add_reps");
   });
@@ -194,6 +200,14 @@ describe("weekly_wave", () => {
   });
   it("W4 consolidates", () => {
     expect(wave(4)?.action).toBe("hold");
+  });
+  // odd/tasks/e24-block-length.md S8: weeks 5-8 of an 8-week block repeat the 4-week wave.
+  it("weeks 5-8 repeat the wave of weeks 1-4", () => {
+    expect(wave(5)).toMatchObject({ action: "improve_tempo" });
+    expect(wave(6)).toMatchObject({ action: "add_reps", amount: 2 });
+    expect(wave(7)).toMatchObject({ action: "add_load", amount: 2.5 });
+    expect(wave(8)?.action).toBe("hold");
+    expect(wave(5)?.reason).toContain("semana 1 de la ola");
   });
 });
 

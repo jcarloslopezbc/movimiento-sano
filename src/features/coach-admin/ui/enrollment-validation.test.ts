@@ -70,17 +70,23 @@ describe("parseEnrollmentEdit", () => {
 
 // odd/tasks/e21-week-by-completion.md S7: "Mover a bloque X · semana Y" within the enrollment's blocks.
 describe("parsePosition", () => {
+  // odd/tasks/e24-block-length.md S2/S6: the coach picks any week of an 8-week block.
+  it("accepts weeks 1-8 of an 8-week program and refuses week 9", () => {
+    expect(parsePosition({ block: "2", week: "8" }, { first: 2, last: 4 }, 8)).toEqual({ ok: true, value: { blockPosition: 2, weekInBlock: 8 } });
+    expect(parsePosition({ block: "2", week: "9" }, { first: 2, last: 4 }, 8)).toEqual({ ok: false, errors: { week: "Elige una semana del 1 al 8." } });
+  });
+
   it("accepts a block of the enrollment and a week 1-4", () => {
-    expect(parsePosition({ block: "3", week: "2" }, { first: 2, last: 4 })).toEqual({ ok: true, value: { blockPosition: 3, weekInBlock: 2 } });
-    expect(parsePosition({ block: "4", week: "4" }, { first: 2, last: 4 })).toEqual({ ok: true, value: { blockPosition: 4, weekInBlock: 4 } });
+    expect(parsePosition({ block: "3", week: "2" }, { first: 2, last: 4 }, 4)).toEqual({ ok: true, value: { blockPosition: 3, weekInBlock: 2 } });
+    expect(parsePosition({ block: "4", week: "4" }, { first: 2, last: 4 }, 4)).toEqual({ ok: true, value: { blockPosition: 4, weekInBlock: 4 } });
   });
 
   it("refuses a block outside the enrollment and weeks outside 1-4", () => {
     for (const block of ["1", "5", "x", "", "2.5"]) {
-      expect(parsePosition({ block, week: "1" }, { first: 2, last: 4 })).toMatchObject({ ok: false, errors: { block: expect.any(String) } });
+      expect(parsePosition({ block, week: "1" }, { first: 2, last: 4 }, 4)).toMatchObject({ ok: false, errors: { block: expect.any(String) } });
     }
     for (const week of ["0", "5", "", "x"]) {
-      expect(parsePosition({ block: "2", week }, { first: 2, last: 4 })).toMatchObject({ ok: false, errors: { week: expect.any(String) } });
+      expect(parsePosition({ block: "2", week }, { first: 2, last: 4 }, 4)).toMatchObject({ ok: false, errors: { week: expect.any(String) } });
     }
   });
 });

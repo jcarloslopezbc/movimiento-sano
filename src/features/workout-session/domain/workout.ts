@@ -12,7 +12,7 @@ export type Video = { provider: "bunny" | "youtube" | "loom"; providerId: string
 // The enrollment the app shows and where she is in its program (odd/tasks/e21-week-by-completion.md S2):
 // the position is stored in the database (`program_position`), never computed from dates; `id` is the
 // enrollment that holds her current block, where her sessions and check-ins go.
-export type ActiveEnrollment = { id: string; programId: string; programTitle: string; startsOn: string; blockCount: number; position: Position | null };
+export type ActiveEnrollment = { id: string; programId: string; programTitle: string; startsOn: string; blockCount: number; weeksPerBlock: number; position: Position | null };
 export type Environment = "gym" | "home";
 export type Profile = { environment: Environment; level: "basic" | "intermediate" | "advanced" };
 export type Routine = { templateId: string; title: string; weekOffset: number };

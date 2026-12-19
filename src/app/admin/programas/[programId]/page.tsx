@@ -54,7 +54,7 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
           Venta
         </h2>
         <p className="text-sm text-muted-foreground">
-          {program.monthsPerPeriod} {program.monthsPerPeriod === 1 ? "mes" : "meses"} por periodo: {periodCount(program.monthsPerPeriod, blockCount)} periodos en el programa.
+          {program.monthsPerPeriod} {program.monthsPerPeriod === 1 ? "bloque" : "bloques"} por periodo: {periodCount(program.monthsPerPeriod, blockCount)} periodos en el programa.
           Las compras van en orden, desde el periodo 1.
         </p>
         <OfferList programId={program.id} monthsPerPeriod={program.monthsPerPeriod} blockCount={blockCount} offers={offers} />
@@ -68,7 +68,7 @@ async function ProgramEditor({ params }: { params: PageProps<"/admin/programas/[
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-xl">Bloques</h2>
-        <BlockList programId={program.id} blocks={program.blocks} />
+        <BlockList programId={program.id} blocks={program.blocks} weeksPerBlock={program.weeksPerBlock} />
       </section>
       <Card>
         <CardContent className="flex flex-col gap-4">

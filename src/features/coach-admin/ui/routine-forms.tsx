@@ -103,9 +103,11 @@ export function DayVideo({ templateId, day, label }: { templateId: string; day: 
 export function BlockMappings({
   template,
   blocks,
+  weeksPerBlock,
 }: {
   template: WorkoutTemplate;
   blocks: Array<Pick<Block, "id" | "position" | "title">>;
+  weeksPerBlock: number;
 }) {
   const [state, action, pending] = useActionState(saveBlockMappingAction.bind(null, template.id), IDLE);
   const blockName = (mapping: BlockMapping) => {
@@ -119,7 +121,7 @@ export function BlockMappings({
       ) : (
         <ul aria-label="Bloques que usan la rutina" className="flex flex-col gap-2">
           {template.blocks.map((mapping) => {
-            const weeks = weeksOfBlock(mapping.weekOffset);
+            const weeks = weeksOfBlock(mapping.weekOffset, weeksPerBlock);
             return (
               <li key={mapping.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2">
                 <span>

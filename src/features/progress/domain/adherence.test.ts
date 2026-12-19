@@ -43,6 +43,10 @@ describe("completedCount", () => {
     expect(completedCount(sessions, 2)).toBe(1);
     expect(completedCount(sessions, 3)).toBe(0);
   });
+
+  it("counts every week of the block by default, 8-week blocks included", () => {
+    expect(completedCount([done(1, 1, 1), done(1, 5, 1), done(1, 8, 2)], 1)).toBe(3);
+  });
 });
 
 describe("adherence", () => {

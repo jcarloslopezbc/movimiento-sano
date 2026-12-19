@@ -23,6 +23,7 @@ export function readTools({ content, alerts, dashboard, today }: AssistantToolDe
             kind: program.kind,
             durationWeeks: program.durationWeeks,
             monthsPerPeriod: program.monthsPerPeriod,
+            weeksPerBlock: program.weeksPerBlock,
             isPublished: program.isPublished,
           })),
         ),

@@ -3,7 +3,6 @@
 // training days (a day repeats over a range of routine weeks) and the mapping of each block to
 // the routine weeks it uses. Pure validation, no I/O. Enums mirror the database.
 
-import { WEEKS_PER_BLOCK } from "./program";
 import type { LinkedVideo } from "./video";
 import {
   collect,
@@ -92,17 +91,17 @@ export function parseDayInput(raw: Raw<DayInput>, coverWeeks: number): Validated
   });
 }
 
-// A block's 4 weeks are routine weeks weekOffset + 1 .. weekOffset + 4, all inside the routine.
-export function parseBlockMappingInput(raw: Raw<BlockMappingInput>, coverWeeks: number): Validated<BlockMappingInput> {
+// A block's weeks are routine weeks weekOffset + 1 .. weekOffset + weeksPerBlock, all inside the routine.
+export function parseBlockMappingInput(raw: Raw<BlockMappingInput>, coverWeeks: number, weeksPerBlock: number): Validated<BlockMappingInput> {
   const blockId = text(raw.blockId);
   const blockField: FieldResult<string> = blockId ? { value: blockId } : { problem: "required" };
   return collect<BlockMappingInput>({
     blockId: blockField,
     // A routine shorter than a block (max < 0) accepts no offset at all.
-    weekOffset: integer(raw.weekOffset, 0, coverWeeks - WEEKS_PER_BLOCK),
+    weekOffset: integer(raw.weekOffset, 0, coverWeeks - weeksPerBlock),
   });
 }
 
-export function weeksOfBlock(weekOffset: number): { from: number; to: number } {
-  return { from: weekOffset + 1, to: weekOffset + WEEKS_PER_BLOCK };
+export function weeksOfBlock(weekOffset: number, weeksPerBlock: number): { from: number; to: number } {
+  return { from: weekOffset + 1, to: weekOffset + weeksPerBlock };
 }

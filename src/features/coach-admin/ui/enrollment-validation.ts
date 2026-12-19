@@ -87,16 +87,18 @@ export function parseEnrollmentEdit(input: EnrollmentEditInput, startsOn: string
 }
 
 // The coach's "Mover a bloque X · semana Y" (odd/tasks/e21-week-by-completion.md S7): a block the
-// enrollment bought (`first`..`last`) and a week 1-4. The database checks it again.
+// enrollment bought (`first`..`last`) and a week 1..the program's block length (4 or 8). The database
+// checks it again.
 export function parsePosition(
   input: { block: string; week: string },
   range: { first: number; last: number },
+  weeksPerBlock: number,
 ): { ok: true; value: { blockPosition: number; weekInBlock: number } } | { ok: false; errors: Errors } {
   const errors: Errors = {};
   const block = parseInteger(input.block.trim());
   const week = parseInteger(input.week.trim());
   if (block === null || block < range.first || block > range.last) errors.block = `Elige un bloque del ${range.first} al ${range.last}.`;
-  if (week === null || week < 1 || week > 4) errors.week = "Elige una semana del 1 al 4.";
+  if (week === null || week < 1 || week > weeksPerBlock) errors.week = `Elige una semana del 1 al ${weeksPerBlock}.`;
   if (Object.keys(errors).length > 0 || block === null || week === null) return { ok: false, errors };
   return { ok: true, value: { blockPosition: block, weekInBlock: week } };
 }

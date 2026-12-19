@@ -14,7 +14,7 @@ import { DeleteButton } from "./program-forms";
 
 export type CatalogOption = { value: string; label: string };
 // The day's weeks and the blocks using its routine, to warn about RPE outside their ranges.
-export type DayContext = { weekFrom: number; weekTo: number; blocks: BlockRpe[] };
+export type DayContext = { weekFrom: number; weekTo: number; blocks: BlockRpe[]; weeksPerBlock: number };
 
 // One exercise of the day: the catalog exercise and an optional alternative, the sets in the guide's
 // notation, rest and intensity (each a value or a range), tempo, goal, superset and the "send video
@@ -112,7 +112,7 @@ function summary(row: DayExercise): string {
 }
 
 function rpeWarning(row: DayExercise, context: DayContext): string | null {
-  const outside = blocksOutsideRpe(row, context, context.blocks);
+  const outside = blocksOutsideRpe(row, context, context.blocks, context.weeksPerBlock);
   if (outside.length === 0) return null;
   const ranges = outside.map((block) => `bloque ${block.position}: ${range(String(block.rpeMin ?? "–"), block.rpeMax === null ? null : String(block.rpeMax))}`);
   return `El RPE está fuera del rango del bloque (${ranges.join("; ")}).`;

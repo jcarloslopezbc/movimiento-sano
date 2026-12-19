@@ -32,14 +32,25 @@ describe("accessToday", () => {
 // odd/tasks/e21-week-by-completion.md S4.
 describe("nextPosition", () => {
   it("is the next week of the same block before week 4", () => {
-    expect(nextPosition({ blockPosition: 2, weekInBlock: 1 }, [])).toEqual({ blockPosition: 2, weekInBlock: 2 });
-    expect(nextPosition({ blockPosition: 2, weekInBlock: 3 }, [])).toEqual({ blockPosition: 2, weekInBlock: 4 });
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 1 }, [], 4)).toEqual({ blockPosition: 2, weekInBlock: 2 });
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 3 }, [], 4)).toEqual({ blockPosition: 2, weekInBlock: 4 });
   });
 
   it("is week 1 of the next block after week 4 only when she bought it", () => {
-    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2, 3])).toEqual({ blockPosition: 3, weekInBlock: 1 });
-    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2])).toBeNull();
-    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2, 4])).toBeNull();
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2, 3], 4)).toEqual({ blockPosition: 3, weekInBlock: 1 });
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2], 4)).toBeNull();
+    expect(nextPosition({ blockPosition: 2, weekInBlock: 4 }, [1, 2, 4], 4)).toBeNull();
+  });
+
+  // odd/tasks/e24-block-length.md S2: an 8-week block runs through week 8 before the next block.
+  it("advances week 4 to week 5 inside an 8-week block", () => {
+    expect(nextPosition({ blockPosition: 1, weekInBlock: 4 }, [1], 8)).toEqual({ blockPosition: 1, weekInBlock: 5 });
+    expect(nextPosition({ blockPosition: 1, weekInBlock: 7 }, [1], 8)).toEqual({ blockPosition: 1, weekInBlock: 8 });
+  });
+
+  it("leaves an 8-week block only after week 8, into the next block she bought", () => {
+    expect(nextPosition({ blockPosition: 1, weekInBlock: 8 }, [1, 2], 8)).toEqual({ blockPosition: 2, weekInBlock: 1 });
+    expect(nextPosition({ blockPosition: 1, weekInBlock: 8 }, [1], 8)).toBeNull();
   });
 });
 

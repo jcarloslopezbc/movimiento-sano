@@ -64,7 +64,7 @@ function Kpis({ progress }: { progress: Extract<ProgressPage, { status: "ready" 
   );
 }
 
-function BlockCard({ block }: { block: Exclude<BlockMapEntry, { status: "not_purchased" }> }) {
+function BlockCard({ block, weeksPerBlock }: { block: Exclude<BlockMapEntry, { status: "not_purchased" }>; weeksPerBlock: number }) {
   const title = (
     <div className="flex min-w-0 flex-col">
       <h3 className="font-display text-base font-bold">Bloque {block.position}</h3>
@@ -99,7 +99,7 @@ function BlockCard({ block }: { block: Exclude<BlockMapEntry, { status: "not_pur
               {title}
               <div className="flex shrink-0 flex-col items-end gap-1">
                 <Badge>Actual</Badge>
-                <p className="text-sm font-medium">Semana {block.weekInBlock} de 4 · En curso</p>
+                <p className="text-sm font-medium">Semana {block.weekInBlock} de {weeksPerBlock} · En curso</p>
                 <p className="text-sm text-muted-foreground tabular-nums">
                   {block.done}/{block.prescribed} sesiones
                 </p>
@@ -127,13 +127,13 @@ function BlockCard({ block }: { block: Exclude<BlockMapEntry, { status: "not_pur
   }
 }
 
-function BlockMap({ blocks }: { blocks: BlockMapEntry[] }) {
+function BlockMap({ blocks, weeksPerBlock }: { blocks: BlockMapEntry[]; weeksPerBlock: number }) {
   const items: React.ReactNode[] = [];
   let index = 0;
   while (index < blocks.length) {
     const block = blocks[index]!;
     if (block.status !== "not_purchased") {
-      items.push(<BlockCard key={block.position} block={block} />);
+      items.push(<BlockCard key={block.position} block={block} weeksPerBlock={weeksPerBlock} />);
       index += 1;
       continue;
     }
@@ -199,7 +199,7 @@ export function ProgressView({ progress }: { progress: ProgressPage }) {
           <LoadChart series={progress.weeklyTop} records={progress.records.records} today={progress.today} />
         </TabsPanel>
         <TabsPanel value="blocks">
-          <BlockMap blocks={progress.blocks} />
+          <BlockMap blocks={progress.blocks} weeksPerBlock={progress.weeksPerBlock} />
         </TabsPanel>
       </Tabs>
     </div>

@@ -72,6 +72,7 @@ async function RoutineEditor({ params }: { params: Params }) {
         <BlockMappings
           key={template.blocks.length}
           template={template}
+          weeksPerBlock={program.weeksPerBlock}
           blocks={program.blocks.map(({ id, position, title }) => ({ id, position, title }))}
         />
       </section>

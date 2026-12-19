@@ -9,21 +9,21 @@ test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run next-wee
 
 const PASSWORD = "siguiente semana 2026";
 
-// A published program with `blocks` blocks, each using one home/basic routine with `days` days every
-// week. She bought blocks 1..`bought`, answered onboarding and is stored at `position`; `completed`
+// A published program with `blocks` blocks of `weeksPerBlock` weeks (4 or 8), each using one home/basic
+// routine with `days` days every week. She bought blocks 1..`bought`, answered onboarding and is stored at `position`; `completed`
 // days of that week already have a completed session.
-function seed(email: string, options: { days: number; completed: number; blocks?: number; bought?: number; position?: [number, number] }) {
-  const { days, completed, blocks = 1, bought = blocks, position = [1, 1] } = options;
+function seed(email: string, options: { days: number; completed: number; blocks?: number; bought?: number; position?: [number, number]; weeksPerBlock?: number }) {
+  const { days, completed, blocks = 1, bought = blocks, position = [1, 1], weeksPerBlock = 4 } = options;
   const slug = uniqueEmail("nw").split("@")[0]!.toLowerCase();
   runSqlForEmail(
-    `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published)
-                values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id),
+    `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published, weeks_per_block)
+                values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true, ${weeksPerBlock}) returning id),
           b as (insert into public.blocks (program_id, position, title) select p.id, n, 'Bloque ' || n from p, generate_series(1, ${blocks}) n returning id),
           t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
-                select id, 'home', 'basic', 'Casa básico ${slug}', 4 from p returning id),
+                select id, 'home', 'basic', 'Casa básico ${slug}', ${weeksPerBlock} from p returning id),
           m as (insert into public.block_templates (block_id, workout_template_id, week_offset) select b.id, t.id, 0 from b, t),
           d as (insert into public.workout_days (workout_template_id, week_from, week_to, day_index, title)
-                select t.id, 1, 4, n, 'Día ' || n from t, generate_series(1, ${days}) n returning id)
+                select t.id, 1, ${weeksPerBlock}, n, 'Día ' || n from t, generate_series(1, ${days}) n returning id)
      select count(*) from d;
      insert into public.enrollments (user_id, program_id, status, starts_on, source, block_from, block_to)
      select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual', 1, ${bought}
@@ -145,6 +145,47 @@ test("after week 4 of her last bought block there is nowhere to go", async ({ pa
   await expect(page).toHaveURL(/\/app\/check-in$/);
   expect(position(email)).toBe("1:4");
   expect(advances(email)).toBe("");
+});
+
+// An 8-week block (odd/tasks/e24-block-length.md S2, S4, S5): week 4 closes the month but stays in the
+// block, week 5 follows; week 8 closes the month again and opens the next block she bought.
+test("in an 8-week block week 4 closes the month and moves on to week 5", async ({ page }) => {
+  const email = uniqueEmail("nw-eight");
+  await createUserWithPassword(email, PASSWORD);
+  seed(email, { days: 1, completed: 1, blocks: 2, position: [1, 4], weeksPerBlock: 8 });
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByText("En el siguiente paso haces tu cierre del mes: cuéntale a tu coach cómo te fue.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Pasar a la siguiente semana" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pasar a la semana 5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Check-in y cierre del mes" })).toBeVisible();
+  await page.getByRole("button", { name: "Pasar sin check-in" }).click();
+
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByText(/Bloque 1 · Semana 5/i).first()).toBeVisible();
+  expect(position(email)).toBe("1:5");
+  expect(advances(email)).toBe("1.4>1.5 [] -");
+
+  await page.goto("/app/progreso");
+  await page.getByRole("tab", { name: "Mapa de bloques (2)" }).click();
+  await expect(page.getByText("Semana 5 de 8 · En curso")).toBeVisible();
+});
+
+test("in an 8-week block week 8 closes the month and opens the next block she bought", async ({ page }) => {
+  const email = uniqueEmail("nw-eight-end");
+  await createUserWithPassword(email, PASSWORD);
+  seed(email, { days: 1, completed: 1, blocks: 2, position: [1, 8], weeksPerBlock: 8 });
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByText(/Bloque 1 · Semana 8/i).first()).toBeVisible();
+
+  await page.getByRole("link", { name: "Pasar a la siguiente semana" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pasar al bloque 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Check-in y cierre del mes" })).toBeVisible();
+  await page.getByRole("button", { name: "Pasar sin check-in" }).click();
+
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByText(/Bloque 2 · Semana 1/i).first()).toBeVisible();
+  expect(position(email)).toBe("2:1");
 });
 
 test("the coach sees why she skipped days and moves her with the selector", async ({ page }) => {

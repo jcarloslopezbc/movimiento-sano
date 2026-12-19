@@ -6,9 +6,7 @@ export type CompletedSession = { blockPosition: number; week: number; dayIndex: 
 // A routine day applies to routine weeks `weekFrom..weekTo` (as `workout_days` stores it).
 export type RoutineDay = { weekFrom: number; weekTo: number; dayIndex: number };
 
-const WEEKS_PER_BLOCK = 4;
-
-// Days prescribed in a block week: block weeks 1-4 are routine weeks `weekOffset + 1..4`.
+// Days prescribed in a block week: block weeks are routine weeks `weekOffset + 1..`.
 export function prescribedDays(days: RoutineDay[], weekOffset: number, weekInBlock: number): number {
   const routineWeek = weekOffset + weekInBlock;
   return days.filter((day) => day.weekFrom <= routineWeek && routineWeek <= day.weekTo).length;
@@ -25,8 +23,8 @@ export function prescribedDaysAcross(routines: { weekOffset: number; days: Routi
   return indexes.size;
 }
 
-// Sessions completed in a block (optionally up to a week), once per (block, week, day), like `completedDays`.
-export function completedCount(sessions: CompletedSession[], blockPosition: number, throughWeek: number = WEEKS_PER_BLOCK): number {
+// Sessions completed in a block (every week of it, 4 or 8, unless limited to a week), once per (block, week, day), like `completedDays`.
+export function completedCount(sessions: CompletedSession[], blockPosition: number, throughWeek: number = Number.POSITIVE_INFINITY): number {
   const keys = new Set<string>();
   for (const session of sessions) {
     if (session.blockPosition === blockPosition && session.week <= throughWeek) keys.add(`${session.week}:${session.dayIndex}`);

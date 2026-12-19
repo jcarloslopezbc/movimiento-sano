@@ -1,4 +1,4 @@
-import { WEEKS_PER_BLOCK } from "../domain/program";
+import { DEFAULT_WEEKS_PER_BLOCK } from "../domain/program";
 import {
   type BlockMappingInput,
   type DayInput,
@@ -26,6 +26,11 @@ function outOfRange<T>(field: keyof T): SaveResult<T, never> {
   return { status: "invalid", errors: { [field]: "out_of_range" } as Partial<Record<keyof T, "out_of_range">> };
 }
 
+// How many weeks the program's blocks have (4 when the program is unknown).
+async function weeksPerBlockOf(repository: ContentRepository, programId: string): Promise<number> {
+  return (await repository.getProgramOutline(programId))?.weeksPerBlock ?? DEFAULT_WEEKS_PER_BLOCK;
+}
+
 export async function saveTemplate(
   repository: ContentRepository,
   programId: string,
@@ -39,10 +44,11 @@ export async function saveTemplate(
     // Edits go through the routine's own program page only.
     if (!current || current.programId !== programId) return { status: "not_found" };
     // A shorter routine must still hold every day and every mapped block.
+    const weeksPerBlock = await weeksPerBlockOf(repository, programId);
     const usedWeeks = Math.max(
       0,
       ...current.days.map((day) => day.weekTo),
-      ...current.blocks.map((mapping) => mapping.weekOffset + WEEKS_PER_BLOCK),
+      ...current.blocks.map((mapping) => mapping.weekOffset + weeksPerBlock),
     );
     if (input.value.coverWeeks < usedWeeks) return outOfRange("coverWeeks");
   }
@@ -70,7 +76,7 @@ export async function saveBlockMapping(
 ): Promise<SaveResult<BlockMappingInput, "block_taken">> {
   const template = await repository.getTemplate(templateId);
   if (!template) return { status: "not_found" };
-  const input = parseBlockMappingInput(raw, template.coverWeeks);
+  const input = parseBlockMappingInput(raw, template.coverWeeks, await weeksPerBlockOf(repository, template.programId));
   if (!input.ok) return { status: "invalid", errors: input.errors };
   const outcome = await repository.saveBlockMapping(templateId, input.value, id);
   return outcome.status === "outside_routine" ? outOfRange("weekOffset") : saved(outcome, "block_taken");

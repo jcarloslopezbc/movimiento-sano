@@ -244,7 +244,7 @@ test("a coach builds a routine: days, block weeks and the limits of its length",
   await expect(assign().getByText("Usa un número entero.")).toBeVisible();
   await assign().getByLabel("Desde la semana").fill("6");
   await assign().getByRole("button", { name: "Asignar bloque" }).click();
-  await expect(assign().getByText("Las 4 semanas del bloque deben caber en la rutina.")).toBeVisible();
+  await expect(assign().getByText("Las semanas del bloque deben caber en la rutina.")).toBeVisible();
   await assign().getByLabel("Desde la semana").fill("5");
   await assign().getByRole("button", { name: "Asignar bloque" }).click();
   await expect(page.getByRole("list", { name: "Bloques que usan la rutina" })).toContainText("Bloque 2: Carga → semanas 5 a 8");
@@ -793,7 +793,7 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   // Periods are counted from the program's real blocks: 6 blocks are 3 periods of 2 months.
   for (const title of ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"]) await createBlock(page, title);
   const sale = page.getByRole("region", { name: "Venta" });
-  await expect(sale).toContainText("2 meses por periodo: 3 periodos en el programa.");
+  await expect(sale).toContainText("2 bloques por periodo: 3 periodos en el programa.");
   await expect(sale).toContainText("Este programa todavía no tiene ofertas.");
 
   // Field problems come back together; a second offer of the same size is refused.
@@ -845,17 +845,17 @@ test("a coach sets how the program is sold: months per period, offers, and the p
 
   // Months per period is saved with the program and kept by later saves.
   const data = page.getByRole("form", { name: "Datos del programa" });
-  await data.getByLabel("Meses por periodo").fill("3");
+  await data.getByLabel("Bloques por periodo").fill("3");
   await data.getByRole("button", { name: "Guardar programa" }).click();
   await expect(data).toContainText("Guardado.");
   await page.reload();
-  await expect(sale).toContainText("3 meses por periodo: 2 periodos en el programa.");
+  await expect(sale).toContainText("3 bloques por periodo: 2 periodos en el programa.");
   await expect(offers.nth(1)).toContainText("Año: Todo el programa (2 periodos)");
   await data.getByLabel("Título").fill("Programa a la venta 2");
   await data.getByRole("button", { name: "Guardar programa" }).click();
   await expect(data).toContainText("Guardado.");
   await page.reload();
-  await expect(data.getByLabel("Meses por periodo")).toHaveValue("3");
+  await expect(data.getByLabel("Bloques por periodo")).toHaveValue("3");
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByText("Editar Año").click();

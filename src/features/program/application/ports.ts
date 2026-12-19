@@ -26,6 +26,8 @@ export type WriteOutcome<T = undefined> =
 export interface ContentRepository {
   listPrograms(): Promise<Program[]>;
   getProgramOutline(programId: string): Promise<ProgramOutline | null>;
+  // Weeks per block of the program a block belongs to; null when the block does not exist.
+  getWeeksPerBlockOfBlock(blockId: string): Promise<number | null>;
   // Creates when `id` is missing, otherwise updates. Returns the row id.
   saveProgram(input: ProgramInput, id?: string): Promise<WriteOutcome<string>>;
   saveBlock(programId: string, input: BlockInput, id?: string): Promise<WriteOutcome<string>>;

@@ -36,7 +36,7 @@ async function must<T>(query: PromiseLike<{ data: T; error: { message: string } 
 }
 
 async function seedProgram(db: SupabaseClient, seed: SeedData) {
-  const { slug, title, kind, durationWeeks } = seed.program;
+  const { slug, title, kind, durationWeeks, weeksPerBlock } = seed.program;
   const found = await db.from("programs").select("id").eq("slug", slug).maybeSingle();
   if (found.error) fail(`Could not read the program: ${found.error.message}`);
   let programId = found.data?.id as string | undefined;
@@ -44,7 +44,7 @@ async function seedProgram(db: SupabaseClient, seed: SeedData) {
   if (!programId) {
     // Unpublished: students see it only after the coach reviews it in staging (spec §9.5).
     const program = await must(
-      db.from("programs").insert({ slug, title, kind, duration_weeks: durationWeeks, is_published: false }).select("id").single(),
+      db.from("programs").insert({ slug, title, kind, duration_weeks: durationWeeks, weeks_per_block: weeksPerBlock, is_published: false }).select("id").single(),
       "create the program",
     );
     programId = program.id as string;

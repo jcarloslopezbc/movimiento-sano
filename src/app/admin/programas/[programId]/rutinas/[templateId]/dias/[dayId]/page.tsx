@@ -50,7 +50,7 @@ async function DayEditor({ params }: { params: Params }) {
           dayId={day.id}
           catalog={catalog}
           rows={rows}
-          context={{ weekFrom: day.weekFrom, weekTo: day.weekTo, blocks }}
+          context={{ weekFrom: day.weekFrom, weekTo: day.weekTo, blocks, weeksPerBlock: program?.weeksPerBlock ?? 4 }}
         />
       </section>
       <Card>

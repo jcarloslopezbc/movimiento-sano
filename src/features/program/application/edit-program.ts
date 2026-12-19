@@ -61,7 +61,10 @@ export async function saveWeek(
   raw: RawInput<WeekInput>,
   id?: string,
 ): Promise<SaveResult<WeekInput, "position_taken">> {
-  const input = parseWeekInput(raw);
+  // The block's program sets how many weeks it has; the database checks it again.
+  const weeksPerBlock = await repository.getWeeksPerBlockOfBlock(blockId);
+  if (weeksPerBlock === null) return { status: "not_found" };
+  const input = parseWeekInput(raw, weeksPerBlock);
   if (!input.ok) return { status: "invalid", errors: input.errors };
   return saved(await repository.saveWeek(blockId, input.value, id), "position_taken");
 }
