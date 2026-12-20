@@ -228,6 +228,9 @@ export function FinishButton({ dayId, sessionClientId, completedHref }: { dayId:
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const queued = sync.statuses[`finish:${sessionClientId}`]?.state === "queued";
+  // The finish is queued on the phone before it is sent: only once the send is over and it is still
+  // waiting is she offline, not while the server answers.
+  const waitingOffline = queued && !pending;
   return (
     <div className="flex flex-col gap-2">
       <Button
@@ -245,7 +248,7 @@ export function FinishButton({ dayId, sessionClientId, completedHref }: { dayId:
       >
         Finalizar sesión
       </Button>
-      {queued ? (
+      {waitingOffline ? (
         <p role="status" className="text-sm font-semibold text-warning-foreground">
           Sin conexión: tu sesión se marcará como completada en cuanto vuelva la conexión.
         </p>
