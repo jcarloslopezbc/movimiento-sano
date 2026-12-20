@@ -1,5 +1,5 @@
 import type { ProgramKind, ProgressionRule } from "@/features/program/domain/program";
-import type { GoalTag, IntensityType } from "@/features/program/domain/day-exercise";
+import type { GoalTag, IntensityType, PerSide } from "@/features/program/domain/day-exercise";
 import type { TrainingEnvironment, TrainingLevel } from "@/features/program/domain/routine";
 
 // Spanish names the coach sees for the database enums.
@@ -37,6 +37,12 @@ export const INTENSITY_TYPE_LABELS: Record<IntensityType, string> = {
   rpe: "RPE",
   rir: "RIR",
   pct_rm: "% RM",
+};
+
+export const PER_SIDE_LABELS: Record<PerSide, string> = {
+  side: "Por lado",
+  leg: "Por pierna",
+  arm: "Por brazo",
 };
 
 export const GOAL_TAG_LABELS: Record<GoalTag, string> = {

@@ -33,8 +33,8 @@ export function planDemoPatch(templates: readonly PatchTemplate[]): DemoPatch {
 
 // The input that recreates a stored day exercise in another day.
 export function copyInput(row: DayExercise): DayExerciseInput {
-  const { exerciseId, alternativeExerciseId, setsScheme, restSeconds, restSecondsMax, tempo, intensityType, intensityValue, intensityValueMax, secondIntensityType, secondIntensityValue, secondIntensityValueMax, goalTag, supersetGroup, requiresReview, notesMd } = row;
-  return { exerciseId, alternativeExerciseId, setsScheme, restSeconds, restSecondsMax, tempo, intensityType, intensityValue, intensityValueMax, secondIntensityType, secondIntensityValue, secondIntensityValueMax, goalTag, supersetGroup, requiresReview, notesMd };
+  const { exerciseId, alternativeExerciseId, setsScheme, restSeconds, restSecondsMax, tempo, intensityType, intensityValue, intensityValueMax, secondIntensityType, secondIntensityValue, secondIntensityValueMax, perSide, goalTag, supersetGroup, requiresReview, notesMd } = row;
+  return { exerciseId, alternativeExerciseId, setsScheme, restSeconds, restSecondsMax, tempo, intensityType, intensityValue, intensityValueMax, secondIntensityType, secondIntensityValue, secondIntensityValueMax, perSide, goalTag, supersetGroup, requiresReview, notesMd };
 }
 
 export type CollapseTemplate = { id: string; environment: TrainingEnvironment; level: TrainingLevel | null; title: string };

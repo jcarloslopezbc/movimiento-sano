@@ -23,6 +23,7 @@ const FIELDS = [
   "secondIntensityType",
   "secondIntensityValue",
   "secondIntensityValueMax",
+  "perSide",
   "goalTag",
   "supersetGroup",
   "requiresReview",

@@ -3,7 +3,7 @@ import { deleteDayExercise, saveDayExercise } from "@/features/program/applicati
 import { saveExercise } from "@/features/program/application/edit-exercise";
 import { createLibraryItem, saveLibraryCategory, updateLibraryItem } from "@/features/program/application/edit-library";
 import { saveDay, saveTemplate } from "@/features/program/application/edit-routine";
-import { formatSetsScheme, GOAL_TAGS, INTENSITY_TYPES } from "@/features/program/domain/day-exercise";
+import { formatSetsScheme, GOAL_TAGS, INTENSITY_TYPES, PER_SIDE } from "@/features/program/domain/day-exercise";
 import { PROGRESSION_RULES, PROGRAM_KINDS } from "@/features/program/domain/program";
 import { TRAINING_ENVIRONMENTS, TRAINING_LEVELS } from "@/features/program/domain/routine";
 
@@ -67,6 +67,7 @@ const DAY_EXERCISE: Props = {
   secondIntensityType: oneOf(INTENSITY_TYPES, 'Second intensity scale, other than the first, as in "RIR 2 / RPE 7-8" (optional)'),
   secondIntensityValue: num("Second intensity value (optional)"),
   secondIntensityValueMax: num("Highest second intensity value (optional)"),
+  perSide: oneOf(PER_SIDE, 'The sets count per side, per leg or per arm, as in "10×3 por pierna" (optional)'),
   goalTag: oneOf(GOAL_TAGS, "Goal tag (optional)"),
   supersetGroup: str("Superset group label (optional)"),
   requiresReview: bool("Needs the coach's review"),
@@ -116,7 +117,7 @@ const LABELS: Record<string, string> = {
   weekFrom: "la semana inicial", weekTo: "la semana final", dayIndex: "el día de la semana", exerciseId: "el ejercicio",
   alternativeExerciseId: "el ejercicio alternativo", setsScheme: "las series", restSeconds: "el descanso (s)", restSecondsMax: "el descanso máximo (s)",
   tempo: "el tempo", intensityType: "la escala de intensidad", intensityValue: "la intensidad", intensityValueMax: "la intensidad máxima",
-  secondIntensityType: "la escala de la segunda intensidad", secondIntensityValue: "la segunda intensidad", secondIntensityValueMax: "la segunda intensidad máxima",
+  secondIntensityType: "la escala de la segunda intensidad", secondIntensityValue: "la segunda intensidad", secondIntensityValueMax: "la segunda intensidad máxima", perSide: "el lado de las series",
   goalTag: "la meta", supersetGroup: "el grupo de superserie", requiresReview: "la revisión de la coach", notesMd: "las notas",
   name: "el nombre", cuesMd: "las indicaciones técnicas", muscleGroups: "los grupos musculares", equipment: "el equipo",
   categoryIds: "las categorías", bodyZones: "las zonas del cuerpo", conditions: "las condiciones", whenToUseMd: "cuándo usarlo",

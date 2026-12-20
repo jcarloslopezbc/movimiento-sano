@@ -29,6 +29,7 @@ function row(id: string, position: number): DayExercise {
     secondIntensityType: null,
     secondIntensityValue: null,
     secondIntensityValueMax: null,
+    perSide: null,
     goalTag: null,
     supersetGroup: null,
     requiresReview: false,
