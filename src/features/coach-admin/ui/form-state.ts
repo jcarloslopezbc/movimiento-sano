@@ -21,7 +21,6 @@ const WHOLE_NUMBER = "Usa un número entero.";
 // Messages per field; `blockPosition` and `weekPosition` are the `position` of each entity.
 const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   slug: { invalid: "Usa minúsculas, números y guiones (por ejemplo guia-anual)." },
-  kind: { invalid: CHOOSE },
   categoryIds: { required: "Elige al menos una categoría.", invalid: "Revisa las categorías elegidas." },
   monthsPerPeriod: { invalid: WHOLE_NUMBER, out_of_range: "Elige de 1 a 12 bloques." },
   weeksPerBlock: { invalid: "Elige 4 u 8 semanas por bloque.", out_of_range: "Elige 4 u 8 semanas por bloque." },

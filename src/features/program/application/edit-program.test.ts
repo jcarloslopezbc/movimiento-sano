@@ -5,14 +5,14 @@ import { deleteProgram, moveBlock, saveBlock, saveProgram, saveWeek } from "./ed
 import { fakeRepository } from "./fake-repository.test-support";
 import type { WriteOutcome } from "./ports";
 
-const program = { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: "48", monthsPerPeriod: "2", weeksPerBlock: "4" };
+const program = { slug: "guia-anual", title: "Guía anual", durationWeeks: "48", monthsPerPeriod: "2", weeksPerBlock: "4" };
 
 describe("saveProgram", () => {
   it("saves a valid program and returns its id", async () => {
     const repository = fakeRepository();
     expect(await saveProgram(repository, program)).toEqual({ status: "saved", id: "new-id" });
     expect(repository.saveProgram).toHaveBeenCalledWith(
-      { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48, isPublished: false, monthsPerPeriod: 2, weeksPerBlock: 4 },
+      { slug: "guia-anual", title: "Guía anual", durationWeeks: 48, isPublished: false, monthsPerPeriod: 2, weeksPerBlock: 4 },
       undefined,
     );
   });

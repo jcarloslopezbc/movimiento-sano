@@ -6,7 +6,6 @@
 
 import { z } from "zod";
 
-export const PROGRAM_KINDS = ["annual_guide", "core_sano", "mujer_fuerte"] as const;
 export const PROGRESSION_RULES = [
   "single_variable",
   "fatigue_gate",
@@ -53,7 +52,6 @@ const seedSchema = z.object({
   program: z.object({
     slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
     title: z.string().min(1),
-    kind: z.enum(PROGRAM_KINDS),
     durationWeeks: z.number().int().min(1),
     // How many weeks every block lasts (programs.weeks_per_block).
     weeksPerBlock: z.union([z.literal(4), z.literal(8)]).default(4),

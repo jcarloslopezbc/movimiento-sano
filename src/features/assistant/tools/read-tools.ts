@@ -20,7 +20,6 @@ export function readTools({ content, alerts, dashboard, today }: AssistantToolDe
             id: program.id,
             slug: program.slug,
             title: program.title,
-            kind: program.kind,
             durationWeeks: program.durationWeeks,
             monthsPerPeriod: program.monthsPerPeriod,
             weeksPerBlock: program.weeksPerBlock,

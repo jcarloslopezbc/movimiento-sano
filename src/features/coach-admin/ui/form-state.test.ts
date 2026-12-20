@@ -16,7 +16,6 @@ describe("fieldErrorMessage", () => {
     ["rirTarget", "invalid", "Usa un número entero."],
     ["fatigueGate", "out_of_range", "Debe estar entre 1 y 10."],
     ["fatigueGate", "invalid", "Usa un número entero."],
-    ["kind", "invalid", "Elige una opción de la lista."],
     ["monthsPerPeriod", "out_of_range", "Elige de 1 a 12 bloques."],
     ["periods", "out_of_range", "Elige menos periodos de los que tiene el programa, o déjalo vacío para todo el programa."],
     ["priceMxn", "invalid", "Usa un precio en pesos con máximo dos decimales (por ejemplo 990 o 990.50)."],

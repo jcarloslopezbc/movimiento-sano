@@ -23,7 +23,6 @@ async function createProgram(page: Page, title: string, slug: string) {
   const form = page.getByRole("form", { name: "Nuevo programa" });
   await form.getByLabel("Título").fill(title);
   await form.getByLabel("Identificador").fill(slug);
-  await form.getByLabel("Tipo").selectOption({ label: "Core sano" });
   await form.getByLabel("Duración en semanas").fill("8");
   await form.getByRole("button", { name: "Crear programa" }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
@@ -54,7 +53,8 @@ test("a coach builds a program: invalid fields, blocks, Markdown preview, weeks,
   await form.getByRole("button", { name: "Crear programa" }).click();
   await expect(form.getByText("Usa minúsculas, números y guiones (por ejemplo guia-anual).")).toBeVisible();
   await expect(form.getByText("Debe ser al menos 1.")).toBeVisible();
-  await expect(form.getByText("Este campo es obligatorio.")).toBeVisible(); // kind
+  // A program has no kind (odd/tasks/e25-drop-program-kind.md S1).
+  await expect(form.getByLabel("Tipo")).toHaveCount(0);
   await expect(form.getByLabel("Título")).toHaveValue("Programa e2e");
 
   await createProgram(page, "Programa e2e", slug);
@@ -118,7 +118,6 @@ test("a coach builds a program: invalid fields, blocks, Markdown preview, weeks,
   const again = page.getByRole("form", { name: "Nuevo programa" });
   await again.getByLabel("Título").fill("Otro");
   await again.getByLabel("Identificador").fill(slug);
-  await again.getByLabel("Tipo").selectOption({ label: "Core sano" });
   await again.getByLabel("Duración en semanas").fill("8");
   await again.getByRole("button", { name: "Crear programa" }).click();
   await expect(again.getByText("Ya existe un programa con ese identificador.").first()).toBeVisible();
@@ -131,11 +130,11 @@ test("a failed save keeps the chosen options, and the next save stores them", as
   const form = page.getByRole("form", { name: "Nuevo programa" });
   await form.getByLabel("Título").fill("Opciones");
   await form.getByLabel("Identificador").fill("Mal Slug");
-  await form.getByLabel("Tipo").selectOption({ label: "Core sano" });
+  await form.getByLabel("Semanas por bloque").selectOption({ label: "8 semanas" });
   await form.getByLabel("Duración en semanas").fill("8");
   await form.getByRole("button", { name: "Crear programa" }).click();
   await expect(form.getByText("Usa minúsculas, números y guiones (por ejemplo guia-anual).")).toBeVisible();
-  await expect(form.getByLabel("Tipo")).toHaveValue("core_sano");
+  await expect(form.getByLabel("Semanas por bloque")).toHaveValue("8");
 
   await form.getByLabel("Identificador").fill(slug);
   await form.getByRole("button", { name: "Crear programa" }).click();

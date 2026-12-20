@@ -17,7 +17,6 @@ const program: Program = {
   id: PROGRAM_ID,
   slug: "guia",
   title: "Guía anual",
-  kind: "annual_guide",
   durationWeeks: 48,
   isPublished: false,
   monthsPerPeriod: 2,
@@ -100,14 +99,14 @@ describe("draft tools", () => {
   it("create_program goes through the use case and stays unpublished even if asked otherwise", async () => {
     const { content, tool } = setup();
     const outcome = await tool("create_program").run(
-      { slug: "nuevo", title: "Nuevo", kind: "core_sano", durationWeeks: 8, monthsPerPeriod: 2 },
+      { slug: "nuevo", title: "Nuevo", durationWeeks: 8, monthsPerPeriod: 2 },
       context,
     );
     expect(outcome).toMatchObject({ status: "ok", data: { id: "new-id" } });
     expect(content.saveProgram).toHaveBeenCalledWith(expect.objectContaining({ slug: "nuevo", isPublished: false }), undefined);
     // The schema does not even offer a publish flag; one sent anyway is rejected, never applied.
     const forced = await tool("create_program").run(
-      { slug: "x", title: "X", kind: "core_sano", durationWeeks: 8, monthsPerPeriod: 2, isPublished: true },
+      { slug: "x", title: "X", durationWeeks: 8, monthsPerPeriod: 2, isPublished: true },
       context,
     );
     expect(forced.status).toBe("error");
@@ -116,7 +115,7 @@ describe("draft tools", () => {
 
   it("returns an error outcome for invalid input without touching storage", async () => {
     const { content, tool } = setup();
-    const outcome = await tool("create_program").run({ slug: "Bad Slug", title: "", kind: "x", durationWeeks: 0, monthsPerPeriod: 2 }, context);
+    const outcome = await tool("create_program").run({ slug: "Bad Slug", title: "", durationWeeks: 0, monthsPerPeriod: 2 }, context);
     expect(outcome.status).toBe("error");
     expect(outcome.status === "error" && outcome.message).toMatch(/slug/);
     expect(content.saveProgram).not.toHaveBeenCalled();
@@ -134,7 +133,7 @@ describe("draft tools", () => {
 
   it("maps use case results like slug_taken to an error outcome", async () => {
     const { tool } = setup({ saveProgram: vi.fn(async () => ({ status: "conflict" as const })) });
-    const outcome = await tool("create_program").run({ slug: "guia", title: "A", kind: "core_sano", durationWeeks: 8, monthsPerPeriod: 2 }, context);
+    const outcome = await tool("create_program").run({ slug: "guia", title: "A", durationWeeks: 8, monthsPerPeriod: 2 }, context);
     expect(outcome).toMatchObject({ status: "error", message: expect.stringMatching(/slug/i) });
   });
 
@@ -147,10 +146,10 @@ describe("draft tools", () => {
 
   it("behaves like the admin: same result calling the use case directly", async () => {
     const direct = fakeRepository();
-    const result = await saveProgram(direct, { slug: "nuevo", title: "Nuevo", kind: "core_sano", durationWeeks: "8", monthsPerPeriod: "2", weeksPerBlock: "4" });
+    const result = await saveProgram(direct, { slug: "nuevo", title: "Nuevo", durationWeeks: "8", monthsPerPeriod: "2", weeksPerBlock: "4" });
     expect(result).toEqual({ status: "saved", id: "new-id" });
     const { content, tool } = setup();
-    await tool("create_program").run({ slug: "nuevo", title: "Nuevo", kind: "core_sano", durationWeeks: 8, monthsPerPeriod: 2 }, context);
+    await tool("create_program").run({ slug: "nuevo", title: "Nuevo", durationWeeks: 8, monthsPerPeriod: 2 }, context);
     expect(content.saveProgram).toHaveBeenCalledWith(...(vi.mocked(direct.saveProgram).mock.calls[0] ?? []));
   });
 });
@@ -254,7 +253,7 @@ describe("published program content (S6b)", () => {
     const { content, tool } = withProgram(true);
     expect((await tool("create_exercise").run({ name: "Peso muerto" }, context)).status).toBe("ok");
     expect(content.saveExercise).toHaveBeenCalledTimes(1);
-    expect((await tool("create_program").run({ slug: "otro", title: "Otro", kind: "core_sano", durationWeeks: 8, monthsPerPeriod: 2 }, context)).status).toBe("ok");
+    expect((await tool("create_program").run({ slug: "otro", title: "Otro", durationWeeks: 8, monthsPerPeriod: 2 }, context)).status).toBe("ok");
     expect(content.saveProgram).toHaveBeenCalledTimes(1);
   });
 });

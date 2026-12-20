@@ -22,9 +22,6 @@ import {
 
 export type { FieldProblem, Validated } from "./validation";
 
-export const PROGRAM_KINDS = ["annual_guide", "core_sano", "mujer_fuerte"] as const;
-export type ProgramKind = (typeof PROGRAM_KINDS)[number];
-
 // Rule ids from §6 (progression engine).
 export const PROGRESSION_RULES = [
   "single_variable",
@@ -48,7 +45,6 @@ export const DEFAULT_WEEKS_PER_BLOCK = 4;
 export type ProgramInput = {
   slug: string;
   title: string;
-  kind: ProgramKind;
   durationWeeks: number;
   isPublished: boolean;
   // Months (blocks) per sale period (odd/tasks/e2-sale-periods.md S1); required, so a form that
@@ -93,7 +89,6 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
   return collect<ProgramInput>({
     slug: !slug ? { problem: "required" } : SLUG_PATTERN.test(slug) ? { value: slug } : { problem: "invalid" },
     title: requiredText(raw.title),
-    kind: oneOf(PROGRAM_KINDS, raw.kind),
     durationWeeks: integer(raw.durationWeeks, 1, MAX_INTEGER),
     isPublished: { value: checked(raw.isPublished) },
     monthsPerPeriod: integer(raw.monthsPerPeriod, 1, MAX_MONTHS_PER_PERIOD),

@@ -20,7 +20,7 @@ const block = {
 };
 const data = {
   source: "test",
-  program: { slug: "guia-anual", title: "Guía anual", kind: "annual_guide", durationWeeks: 48 },
+  program: { slug: "guia-anual", title: "Guía anual", durationWeeks: 48 },
   blocks: [block],
   library: [{ categories: ["Movilidad articular"], guid: GUID, level: null, bodyZones: ["Cadera"], conditions: [] }],
 };
@@ -114,7 +114,6 @@ describe("enum lists", () => {
     const plan = await import("./content-plan");
     const program = await import("@/features/program/domain/program");
     const routine = await import("@/features/program/domain/routine");
-    expect(plan.PROGRAM_KINDS).toEqual(program.PROGRAM_KINDS);
     expect(plan.PROGRESSION_RULES).toEqual(program.PROGRESSION_RULES);
     expect(plan.TRAINING_LEVELS).toEqual(routine.TRAINING_LEVELS);
   });
