@@ -12,10 +12,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000001703', 'null@test.local'),
   ('00000000-0000-0000-0000-000000001704', 'long@test.local'),
   ('00000000-0000-0000-0000-000000001705', 'period@test.local');
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published, months_per_period) values
-  ('00000000-0000-0000-0000-00000000a171', 'real-count-two', 'Dos', 'annual_guide', 8, true, 1),
-  ('00000000-0000-0000-0000-00000000a172', 'real-count-long', 'Largo', 'annual_guide', 56, true, 2),
-  ('00000000-0000-0000-0000-00000000a173', 'real-count-empty', 'Vacío', 'annual_guide', 4, true, 2);
+insert into public.programs (id, slug, title, duration_weeks, is_published, months_per_period) values
+  ('00000000-0000-0000-0000-00000000a171', 'real-count-two', 'Dos', 8, true, 1),
+  ('00000000-0000-0000-0000-00000000a172', 'real-count-long', 'Largo', 56, true, 2),
+  ('00000000-0000-0000-0000-00000000a173', 'real-count-empty', 'Vacío', 4, true, 2);
 insert into public.blocks (id, program_id, position, title)
 select ('00000000-0000-0000-0000-00000000b1' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-00000000a171', n, 'Dos ' || n
 from generate_series(1, 2) as n;

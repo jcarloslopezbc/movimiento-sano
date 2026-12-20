@@ -12,8 +12,8 @@ const PASSWORD = "registro de prueba 2026";
 function enrollWithTwoDays(email: string) {
   const slug = uniqueEmail("reg").split("@")[0]!.toLowerCase();
   runSqlForEmail(
-    `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published)
-                values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id),
+    `with p as (insert into public.programs (slug, title, duration_weeks, is_published)
+                values ('${slug}', 'Programa ${slug}', 48, true) returning id),
           b as (insert into public.blocks (program_id, position, title) select id, 1, 'Bloque base' from p returning id),
           t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
                 select id, 'home', 'basic', 'Casa básico ${slug}', 4 from p returning id),

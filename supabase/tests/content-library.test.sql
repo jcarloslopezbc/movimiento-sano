@@ -8,8 +8,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000301', 'student@test.local'),
   ('00000000-0000-0000-0000-0000000003c0', 'coach@test.local');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000003c0';
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a301', 'library-test', 'Biblioteca', 'annual_guide', 48, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a301', 'library-test', 'Biblioteca', 48, true);
 insert into public.enrollments (user_id, program_id, status, starts_on, ends_on, source) values
   ('00000000-0000-0000-0000-000000000301', '00000000-0000-0000-0000-00000000a301', 'active',
    (now() at time zone 'America/Mexico_City')::date, null, 'manual');

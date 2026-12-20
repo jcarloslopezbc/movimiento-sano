@@ -6,10 +6,10 @@ create extension if not exists pgtap with schema extensions;
 select plan(3);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000801', 'shopper@test.local');
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published, months_per_period) values
-  ('00000000-0000-0000-0000-00000000a801', 'store-open', 'En venta', 'annual_guide', 48, true, 3),
-  ('00000000-0000-0000-0000-00000000a802', 'store-draft', 'Borrador', 'annual_guide', 48, false, 2),
-  ('00000000-0000-0000-0000-00000000a803', 'store-off', 'Sin ofertas', 'annual_guide', 48, true, 2);
+insert into public.programs (id, slug, title, duration_weeks, is_published, months_per_period) values
+  ('00000000-0000-0000-0000-00000000a801', 'store-open', 'En venta', 48, true, 3),
+  ('00000000-0000-0000-0000-00000000a802', 'store-draft', 'Borrador', 48, false, 2),
+  ('00000000-0000-0000-0000-00000000a803', 'store-off', 'Sin ofertas', 48, true, 2);
 insert into public.program_offers (program_id, title, periods, price_mxn, access_months, is_active) values
   ('00000000-0000-0000-0000-00000000a801', 'Trimestre', 1, 990, 6, true),
   ('00000000-0000-0000-0000-00000000a802', 'Año', null, 4490, 15, true),

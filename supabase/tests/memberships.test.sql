@@ -12,9 +12,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000e180c', 'coach@membership.test');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000e180c';
 
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-0000000e18a1', 'mem-uno', 'Uno', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e18a2', 'mem-dos', 'Dos', 'core_sano', 8, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-0000000e18a1', 'mem-uno', 'Uno', 8, true),
+  ('00000000-0000-0000-0000-0000000e18a2', 'mem-dos', 'Dos', 8, true);
 
 -- S1: plans and their programs.
 insert into public.membership_plans (id, title, description, is_active) values

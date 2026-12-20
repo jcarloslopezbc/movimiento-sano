@@ -10,9 +10,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000702', 'other@test.local'),
   ('00000000-0000-0000-0000-0000000007c0', 'coach@test.local');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000007c0';
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a701', 'transfer-test', 'Transferencia', 'annual_guide', 48, true),
-  ('00000000-0000-0000-0000-00000000a702', 'transfer-draft', 'Borrador', 'annual_guide', 48, false);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a701', 'transfer-test', 'Transferencia', 48, true),
+  ('00000000-0000-0000-0000-00000000a702', 'transfer-draft', 'Borrador', 48, false);
 -- The program has its 12 blocks: grants and unlocks read the program's real block count.
 insert into public.blocks (program_id, position, title)
 select '00000000-0000-0000-0000-00000000a701', n, 'Bloque ' || n from generate_series(1, 12) as n;

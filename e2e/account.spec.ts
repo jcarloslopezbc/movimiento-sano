@@ -16,8 +16,8 @@ async function enrolledStudent(page: import("@playwright/test").Page, name: stri
   runSqlForEmail(
     `update public.profiles set display_name = '${name}' where user_id = (select id from auth.users where email = :'email');
      with p as (
-       insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id
+       insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('${slug}', 'Programa ${slug}', 48, true) returning id
      ), o as (
        insert into public.program_offers (program_id, title, periods, price_mxn, access_months, is_active)
        select id, 'Bimestre ${slug}', 1, 5990, 6, true from p returning id, program_id

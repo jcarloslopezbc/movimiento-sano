@@ -306,8 +306,8 @@ test("a coach keeps the exercise catalog: lists, edits, and deletes only exercis
   // A routine day uses it: storage restricts the delete.
   runSqlForEmail(
     `with program as (
-       insert into public.programs (slug, title, kind, duration_weeks)
-       values ('ejercicio-' || substr(md5(:'email'), 1, 12), 'Programa del ejercicio', 'core_sano', 4) returning id),
+       insert into public.programs (slug, title, duration_weeks)
+       values ('ejercicio-' || substr(md5(:'email'), 1, 12), 'Programa del ejercicio', 4) returning id),
      routine as (
        insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
        select id, 'gym', 'basic', 'Rutina', 4 from program returning id),

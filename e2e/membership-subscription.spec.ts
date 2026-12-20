@@ -16,8 +16,8 @@ test("the storefront sells the auto-renewing price as a subscription that says h
   const planTitle = `Plan ${slug}`;
   runSqlForEmail(
     `with p as (
-       insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('${slug}', 'Programa ${slug}', 'core_sano', 8, true) returning id
+       insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('${slug}', 'Programa ${slug}', 8, true) returning id
      ), b as (
        insert into public.blocks (program_id, position, title) select id, g, 'Bloque ' || g from p, generate_series(1, 2) g
      ), plan as (

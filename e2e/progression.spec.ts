@@ -16,8 +16,8 @@ type Options = { fatigueGate: number | null; weeklyFatigue: number | null };
 function seed(email: string, { fatigueGate, weeklyFatigue }: Options) {
   const slug = uniqueEmail("prog").split("@")[0]!.toLowerCase();
   runSqlForEmail(
-    `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published)
-                values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id),
+    `with p as (insert into public.programs (slug, title, duration_weeks, is_published)
+                values ('${slug}', 'Programa ${slug}', 48, true) returning id),
           b1 as (insert into public.blocks (program_id, position, title, progression_rule, fatigue_gate)
                  select id, 1, 'Bloque base', 'single_variable', ${fatigueGate ?? "null"} from p returning id),
           b2 as (insert into public.blocks (program_id, position, title) select id, 2, 'Bloque dos' from p returning id),

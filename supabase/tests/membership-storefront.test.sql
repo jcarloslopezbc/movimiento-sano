@@ -6,9 +6,9 @@ create extension if not exists pgtap with schema extensions;
 select plan(3);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000e3801', 'ana@storefront-plan.test');
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-0000000e38a1', 'sf-plan-uno', 'Fuerza', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e38a2', 'sf-plan-borrador', 'Borrador', 'core_sano', 8, false);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-0000000e38a1', 'sf-plan-uno', 'Fuerza', 8, true),
+  ('00000000-0000-0000-0000-0000000e38a2', 'sf-plan-borrador', 'Borrador', 8, false);
 insert into public.membership_plans (id, title, is_active) values
   ('00000000-0000-0000-0000-0000000e38b1', 'Total', true),
   ('00000000-0000-0000-0000-0000000e38b2', 'Apagado', false);

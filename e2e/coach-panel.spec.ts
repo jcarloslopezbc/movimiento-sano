@@ -26,8 +26,8 @@ async function seedStudentWithAlerts(): Promise<string> {
   const slug = `panel-e2e-${Math.random().toString(16).slice(2, 10)}`;
   runSqlForEmail(
     `with p as (
-       insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('${slug}', 'Programa panel e2e', 'annual_guide', 48, true) returning id
+       insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('${slug}', 'Programa panel e2e', 48, true) returning id
      ), e as (
        insert into public.enrollments (user_id, program_id, status, starts_on, source, block_from, block_to)
        select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual', 1, 1

@@ -15,8 +15,8 @@ function program(): { slug: string; video: string } {
   const video = randomUUID();
   runSqlForEmail(
     `with v as (insert into public.videos (provider, provider_id, title) values ('bunny', '${video}', 'Introducción ${slug}') returning id)
-     insert into public.programs (slug, title, kind, duration_weeks, is_published, welcome_video_id)
-     select '${slug}', 'Mujer Fuerte ${slug}', 'core_sano', 48, true, id from v;`,
+     insert into public.programs (slug, title, duration_weeks, is_published, welcome_video_id)
+     select '${slug}', 'Mujer Fuerte ${slug}', 48, true, id from v;`,
     "",
   );
   return { slug, video };

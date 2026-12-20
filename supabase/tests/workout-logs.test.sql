@@ -10,8 +10,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-000000000a03';
 
 -- One program: block 1 (open) maps to routine R1; block 5 (locked for everyone) maps to R2.
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a401', 'logs-a', 'Logs', 'core_sano', 48, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a401', 'logs-a', 'Logs', 48, true);
 insert into public.blocks (id, program_id, position, title) values
   ('00000000-0000-0000-0000-00000000b401', '00000000-0000-0000-0000-00000000a401', 1, 'B1'),
   ('00000000-0000-0000-0000-00000000b405', '00000000-0000-0000-0000-00000000a401', 5, 'B5');
@@ -36,8 +36,8 @@ insert into public.enrollments (id, user_id, program_id, status, starts_on, sour
 
 -- Student A also has an enrollment in another program (regression: a session must pair an
 -- enrollment with a day of the same program).
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a402', 'logs-b', 'Logs B', 'core_sano', 48, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a402', 'logs-b', 'Logs B', 48, true);
 insert into public.enrollments (id, user_id, program_id, status, starts_on, source) values
   ('00000000-0000-0000-0000-000000002411', '00000000-0000-0000-0000-000000000a01', '00000000-0000-0000-0000-00000000a402', 'active', public.access_today(), 'manual');
 

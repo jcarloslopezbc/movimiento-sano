@@ -20,8 +20,8 @@ test("a student requests a bank transfer and sees the CLABE and her reference", 
   // The runner supplies one :'email' variable; fixtures are global rows named after the slug.
   runSqlForEmail(
     `with p as (
-       insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('${slug}', '${programTitle}', 'core_sano', 8, true) returning id
+       insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('${slug}', '${programTitle}', 8, true) returning id
      ), b as (
        -- A program with no blocks has nothing to sell.
        insert into public.blocks (program_id, position, title) select id, g, 'Bloque ' || g from p, generate_series(1, 2) g

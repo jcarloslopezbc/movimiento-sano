@@ -15,10 +15,10 @@ insert into auth.users (id, email) values
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-000000008ac0';
 
 -- A8 is an 8-week program with two blocks; B4 keeps the default length.
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published, weeks_per_block) values
-  ('00000000-0000-0000-0000-00000000a801', 'block-length-8', 'Ocho', 'annual_guide', 16, true, 8);
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a802', 'block-length-4', 'Cuatro', 'annual_guide', 4, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published, weeks_per_block) values
+  ('00000000-0000-0000-0000-00000000a801', 'block-length-8', 'Ocho', 16, true, 8);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a802', 'block-length-4', 'Cuatro', 4, true);
 insert into public.blocks (id, program_id, position, title) values
   ('00000000-0000-0000-0000-00000000b801', '00000000-0000-0000-0000-00000000a801', 1, 'A1'),
   ('00000000-0000-0000-0000-00000000b802', '00000000-0000-0000-0000-00000000a801', 2, 'A2'),

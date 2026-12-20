@@ -21,8 +21,8 @@ test("a student sees a membership plan with its prices and requests a transfer",
   // The program has an offer so a student may read its title (as on the program storefront).
   runSqlForEmail(
     `with p as (
-       insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('${slug}', '${programTitle}', 'core_sano', 8, true) returning id
+       insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('${slug}', '${programTitle}', 8, true) returning id
      ), b as (
        insert into public.blocks (program_id, position, title) select id, g, 'Bloque ' || g from p, generate_series(1, 2) g
      ), o as (

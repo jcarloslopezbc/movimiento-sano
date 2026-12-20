@@ -11,9 +11,9 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000e03', 'reads-coach@test.local', '{}');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-000000000e03';
 
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published, welcome_md) values
-  ('00000000-0000-0000-0000-00000000eb01', 'reads', 'Mujer Fuerte', 'core_sano', 48, true, 'Hola'),
-  ('00000000-0000-0000-0000-00000000eb02', 'reads-2', 'Otro', 'core_sano', 48, true, 'Otro');
+insert into public.programs (id, slug, title, duration_weeks, is_published, welcome_md) values
+  ('00000000-0000-0000-0000-00000000eb01', 'reads', 'Mujer Fuerte', 48, true, 'Hola'),
+  ('00000000-0000-0000-0000-00000000eb02', 'reads-2', 'Otro', 48, true, 'Otro');
 insert into public.enrollments (user_id, program_id, status, starts_on, source) values
   ('00000000-0000-0000-0000-000000000e01', '00000000-0000-0000-0000-00000000eb01', 'active', public.access_today(), 'manual'),
   ('00000000-0000-0000-0000-000000000e02', '00000000-0000-0000-0000-00000000eb01', 'active', public.access_today(), 'manual'),

@@ -15,12 +15,12 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000e2903', 'cai@mine.test'),
   ('00000000-0000-0000-0000-0000000e2904', 'dan@mine.test');
 
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-0000000e29a1', 'mine-beta', 'Beta', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e29a2', 'mine-alfa', 'Alfa', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e29a3', 'mine-oculto', 'Oculto', 'core_sano', 8, false),
-  ('00000000-0000-0000-0000-0000000e29a4', 'mine-fuera', 'Fuera del plan', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e29a5', 'mine-comprado', 'Comprado', 'core_sano', 8, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-0000000e29a1', 'mine-beta', 'Beta', 8, true),
+  ('00000000-0000-0000-0000-0000000e29a2', 'mine-alfa', 'Alfa', 8, true),
+  ('00000000-0000-0000-0000-0000000e29a3', 'mine-oculto', 'Oculto', 8, false),
+  ('00000000-0000-0000-0000-0000000e29a4', 'mine-fuera', 'Fuera del plan', 8, true),
+  ('00000000-0000-0000-0000-0000000e29a5', 'mine-comprado', 'Comprado', 8, true);
 insert into public.blocks (program_id, position, title)
   select p, g, 'Bloque ' || g
   from unnest(array['00000000-0000-0000-0000-0000000e29a1', '00000000-0000-0000-0000-0000000e29a2', '00000000-0000-0000-0000-0000000e29a3',

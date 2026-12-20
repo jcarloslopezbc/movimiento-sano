@@ -188,7 +188,7 @@ Postgres, all tables with `id uuid pk`, `created_at`, `updated_at`. Content tabl
 
 | Table | Key columns |
 | --- | --- |
-| `programs` | `slug`, `title`, `kind` (deprecated, E25: nullable, no longer read or written; dropped after the expand deploy), `duration_weeks`, `is_published`, `months_per_period` (1–12, default 2: blocks sold per period), `weeks_per_block` (4 by default, or 8: how many weeks every block lasts; it cannot shrink below stored weeks or past a mapped routine, `odd/tasks/e24-block-length.md`) |
+| `programs` | `slug`, `title`, `duration_weeks`, `is_published`, `months_per_period` (1–12, default 2: blocks sold per period), `weeks_per_block` (4 by default, or 8: how many weeks every block lasts; it cannot shrink below stored weeks or past a mapped routine, `odd/tasks/e24-block-length.md`) |
 | `program_offers` | `program_id`, `title`, `periods` (N periods, or null = the whole program; one offer per count and program), `price_mxn`, `access_months` (1–60), `is_active`; an offer never sells more than 12 blocks. Students read active offers of published programs (`odd/tasks/e2-sale-periods.md`, `odd/tasks/e3-payments.md`) |
 | `blocks` | `program_id`, `position` (1–12), `title`, `quote`, `goal_md`, `guidelines_md`, `rpe_min`, `rpe_max`, `rir_target`, `progression_rule` (enum, see §6) |
 | `weeks` | `block_id`, `position` (1 to the program's `weeks_per_block`), `focus_md` (e.g. "Week 3: add 2–5% load") |

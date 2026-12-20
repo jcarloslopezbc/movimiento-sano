@@ -10,8 +10,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000d03', 'diary-coach@test.local', '{}');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-000000000d03';
 
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000ad01', 'diary', 'Diary', 'core_sano', 48, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000ad01', 'diary', 'Diary', 48, true);
 insert into public.blocks (id, program_id, position, title) values
   ('00000000-0000-0000-0000-00000000bd01', '00000000-0000-0000-0000-00000000ad01', 1, 'B1');
 insert into public.workout_templates (id, program_id, environment, level, title, cover_weeks) values

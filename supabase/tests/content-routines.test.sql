@@ -4,9 +4,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(14);
 
-insert into public.programs (id, slug, title, kind, duration_weeks) values
-  ('00000000-0000-0000-0000-00000000a301', 'routines-a', 'A', 'core_sano', 8),
-  ('00000000-0000-0000-0000-00000000a302', 'routines-b', 'B', 'core_sano', 8);
+insert into public.programs (id, slug, title, duration_weeks) values
+  ('00000000-0000-0000-0000-00000000a301', 'routines-a', 'A', 8),
+  ('00000000-0000-0000-0000-00000000a302', 'routines-b', 'B', 8);
 insert into public.blocks (id, program_id, position, title) values
   ('00000000-0000-0000-0000-00000000b301', '00000000-0000-0000-0000-00000000a301', 1, 'A1'),
   ('00000000-0000-0000-0000-00000000b302', '00000000-0000-0000-0000-00000000a302', 1, 'B1');

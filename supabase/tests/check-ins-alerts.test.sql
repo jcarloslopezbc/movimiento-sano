@@ -26,8 +26,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000007a0c', 'ci-pending@test.local', '{}');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-000000007a03';
 
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a701', 'ci-a', 'Check-ins', 'core_sano', 48, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a701', 'ci-a', 'Check-ins', 48, true);
 insert into public.blocks (id, program_id, position, title) values
   ('00000000-0000-0000-0000-00000000b701', '00000000-0000-0000-0000-00000000a701', 1, 'B1');
 insert into public.workout_templates (id, program_id, environment, level, title, cover_weeks) values

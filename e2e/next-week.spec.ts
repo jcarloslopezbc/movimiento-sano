@@ -16,8 +16,8 @@ function seed(email: string, options: { days: number; completed: number; blocks?
   const { days, completed, blocks = 1, bought = blocks, position = [1, 1], weeksPerBlock = 4 } = options;
   const slug = uniqueEmail("nw").split("@")[0]!.toLowerCase();
   runSqlForEmail(
-    `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published, weeks_per_block)
-                values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true, ${weeksPerBlock}) returning id),
+    `with p as (insert into public.programs (slug, title, duration_weeks, is_published, weeks_per_block)
+                values ('${slug}', 'Programa ${slug}', 48, true, ${weeksPerBlock}) returning id),
           b as (insert into public.blocks (program_id, position, title) select p.id, n, 'Bloque ' || n from p, generate_series(1, ${blocks}) n returning id),
           t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
                 select id, 'home', 'basic', 'Casa básico ${slug}', ${weeksPerBlock} from p returning id),
