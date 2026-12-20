@@ -25,8 +25,8 @@ test("a coach saves the transfer details, sees a pending transfer and marks it r
   // A pending transfer as request_transfer would leave it, inserted as postgres for this student.
   runSqlForEmail(
     `with p as (
-       insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('pay-e2e-' || lower('${reference}'), 'Programa pagos e2e', 'annual_guide', 48, true) returning id
+       insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('pay-e2e-' || lower('${reference}'), 'Programa pagos e2e', 48, true) returning id
      ), b as (
        -- A program with no blocks has nothing to sell: marking the transfer received would leave it to refund.
        insert into public.blocks (program_id, position, title) select id, g, 'Bloque ' || g from p, generate_series(1, 12) g

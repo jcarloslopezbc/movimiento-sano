@@ -8,8 +8,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000401', 'student@test.local'),
   ('00000000-0000-0000-0000-0000000004c0', 'coach@test.local');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000004c0';
-insert into public.programs (id, slug, title, kind, duration_weeks) values
-  ('00000000-0000-0000-0000-00000000a401', 'day-exercises-test', 'A', 'core_sano', 8);
+insert into public.programs (id, slug, title, duration_weeks) values
+  ('00000000-0000-0000-0000-00000000a401', 'day-exercises-test', 'A', 8);
 insert into public.workout_templates (id, program_id, environment, level, title, cover_weeks) values
   ('00000000-0000-0000-0000-00000000c401', '00000000-0000-0000-0000-00000000a401', 'gym', 'basic', 'Gym', 4);
 insert into public.workout_days (id, workout_template_id, week_from, week_to, day_index, title) values

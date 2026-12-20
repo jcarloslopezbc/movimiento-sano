@@ -19,11 +19,11 @@ test("a member starts a program of her plan, lands on Today with it and then con
     `insert into public.onboarding_answers (user_id, goal, environment, level, postpartum_status, legal_version)
        select id, 'strength', 'home', 'basic', 'no', 'draft-2026-12-04' from auth.users where email = :'email';
      with a as (
-       insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('a-${slug}', '${alfa}', 'core_sano', 8, true) returning id
+       insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('a-${slug}', '${alfa}', 8, true) returning id
      ), b as (
-       insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('b-${slug}', '${beta}', 'core_sano', 8, true) returning id
+       insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('b-${slug}', '${beta}', 8, true) returning id
      ), blocks as (
        insert into public.blocks (program_id, position, title)
        select p.id, g, 'Bloque ' || g from (select id from a union all select id from b) p, generate_series(1, 2) g

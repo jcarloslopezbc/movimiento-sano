@@ -7,8 +7,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000e01', 'student@test.local'),
   ('00000000-0000-0000-0000-000000000ec0', 'coach@test.local');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-000000000ec0';
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000ea01', 'gate-test', 'Gate', 'core_sano', 8, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000ea01', 'gate-test', 'Gate', 8, true);
 insert into public.blocks (id, program_id, position, title) values
   ('00000000-0000-0000-0000-00000000eb01', '00000000-0000-0000-0000-00000000ea01', 1, 'One');
 

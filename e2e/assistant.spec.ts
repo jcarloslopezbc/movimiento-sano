@@ -24,7 +24,7 @@ function seedUnpublishedProgram(published = false) {
   const slug = `asistente-e2e-${tag}`;
   const title = `Programa asistente ${tag}`;
   const id = runSqlForEmail(
-    `insert into public.programs (slug, title, kind, duration_weeks, is_published) values ('${slug}', '${title}', 'annual_guide', 48, ${published}) returning id;`,
+    `insert into public.programs (slug, title, duration_weeks, is_published) values ('${slug}', '${title}', 48, ${published}) returning id;`,
     "unused@example.com",
   )
     .split("\n")[0]!

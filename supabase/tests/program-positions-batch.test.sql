@@ -9,8 +9,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000002202', 'batch-b@test.local'),
   ('00000000-0000-0000-0000-0000000022c0', 'batch-coach@test.local');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000022c0';
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a221', 'positions-batch', 'Lote', 'annual_guide', 8, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a221', 'positions-batch', 'Lote', 8, true);
 insert into public.blocks (program_id, position, title) values
   ('00000000-0000-0000-0000-00000000a221', 1, 'Uno'), ('00000000-0000-0000-0000-00000000a221', 2, 'Dos');
 insert into public.enrollments (id, user_id, program_id, status, starts_on, source) values
@@ -42,8 +42,8 @@ select is(has_function_privilege('anon', 'public.program_positions_of(uuid[], uu
 
 -- Review R3-003: a program without blocks still places her on block 1, week 1, so Today says her
 -- routine is being prepared instead of "not started".
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a222', 'positions-empty', 'Vacío', 'annual_guide', 4, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a222', 'positions-empty', 'Vacío', 4, true);
 insert into public.enrollments (user_id, program_id, status, starts_on, source) values
   ('00000000-0000-0000-0000-000000002202', '00000000-0000-0000-0000-00000000a222', 'active', public.access_today(), 'manual');
 set local role authenticated;

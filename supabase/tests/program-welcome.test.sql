@@ -13,16 +13,16 @@ update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-00
 
 insert into public.videos (id, provider, provider_id, title) values
   ('00000000-0000-0000-0000-00000000fa01', 'bunny', 'welcome-guid', 'Introducción');
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published, welcome_md, welcome_video_id) values
-  ('00000000-0000-0000-0000-00000000fb01', 'welcome', 'Mujer Fuerte', 'core_sano', 48, true, '¡Hola! Bienvenida.', '00000000-0000-0000-0000-00000000fa01');
+insert into public.programs (id, slug, title, duration_weeks, is_published, welcome_md, welcome_video_id) values
+  ('00000000-0000-0000-0000-00000000fb01', 'welcome', 'Mujer Fuerte', 48, true, '¡Hola! Bienvenida.', '00000000-0000-0000-0000-00000000fa01');
 insert into public.program_equipment (id, program_id, name, url, position) values
   ('00000000-0000-0000-0000-00000000fc01', '00000000-0000-0000-0000-00000000fb01', 'Aro de pilates', 'https://amzn.to/40mD3wv', 1),
   ('00000000-0000-0000-0000-00000000fc02', '00000000-0000-0000-0000-00000000fb01', 'Ligas de tela', null, 2);
 insert into public.videos (id, provider, provider_id, title) values
   ('00000000-0000-0000-0000-00000000fa02', 'bunny', 'other-welcome', 'Otra bienvenida'),
   ('00000000-0000-0000-0000-00000000fa03', 'bunny', 'unrelated', 'Sin relación');
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published, welcome_md, welcome_video_id) values
-  ('00000000-0000-0000-0000-00000000fb02', 'welcome-2', 'Otro', 'core_sano', 48, true, 'secreto B', '00000000-0000-0000-0000-00000000fa02');
+insert into public.programs (id, slug, title, duration_weeks, is_published, welcome_md, welcome_video_id) values
+  ('00000000-0000-0000-0000-00000000fb02', 'welcome-2', 'Otro', 48, true, 'secreto B', '00000000-0000-0000-0000-00000000fa02');
 insert into public.program_equipment (program_id, name, position) values
   ('00000000-0000-0000-0000-00000000fb02', 'Otro artículo', 1);
 insert into public.enrollments (user_id, program_id, status, starts_on, source) values

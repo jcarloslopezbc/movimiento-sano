@@ -19,9 +19,9 @@ update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-00
 
 insert into public.videos (id, provider, provider_id, library_id, title, duration_seconds) values
   ('00000000-0000-0000-0000-00000000e001', 'bunny', 'guid-1', 'lib-1', 'Hip hinge', 95);
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a001', 'content-test-annual', 'Guía anual', 'annual_guide', 48, true),
-  ('00000000-0000-0000-0000-00000000a002', 'content-test-core', 'Core sano', 'core_sano', 8, false);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a001', 'content-test-annual', 'Guía anual', 48, true),
+  ('00000000-0000-0000-0000-00000000a002', 'content-test-core', 'Core sano', 8, false);
 insert into public.blocks (id, program_id, position, title, rpe_min, rpe_max, rir_target, progression_rule) values
   ('00000000-0000-0000-0000-00000000b001', '00000000-0000-0000-0000-00000000a001', 1, 'Block 1', 6, 7, 3, 'technique_first'),
   ('00000000-0000-0000-0000-00000000b002', '00000000-0000-0000-0000-00000000a001', 2, 'Block 2', 6, 7, 3, 'technique_first'),
@@ -133,7 +133,7 @@ select ok(not public.block_unlocked('00000000-0000-0000-0000-000000000105', '000
 
 -- S3: students never write content or enrollments.
 select throws_ok(
-  $$insert into public.programs (slug, title, kind, duration_weeks) values ('x', 'x', 'core_sano', 8)$$,
+  $$insert into public.programs (slug, title, duration_weeks) values ('x', 'x', 8)$$,
   '42501', null, 'a student cannot create content');
 with changed as (update public.blocks set title = 'x' returning 1)
 select is(count(*)::int, 0, 'a student cannot edit content') from changed;

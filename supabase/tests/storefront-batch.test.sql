@@ -5,9 +5,9 @@ create extension if not exists pgtap with schema extensions;
 select plan(3);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000e5801', 'ana@batch.test');
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-0000000e58a1', 'batch-uno', 'Uno', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e58a2', 'batch-dos', 'Dos', 'core_sano', 8, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-0000000e58a1', 'batch-uno', 'Uno', 8, true),
+  ('00000000-0000-0000-0000-0000000e58a2', 'batch-dos', 'Dos', 8, true);
 insert into public.blocks (program_id, position, title)
   select p, g, 'Bloque ' || g
   from unnest(array['00000000-0000-0000-0000-0000000e58a1', '00000000-0000-0000-0000-0000000e58a2']::uuid[]) p, generate_series(1, 3) g;

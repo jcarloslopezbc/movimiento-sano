@@ -27,8 +27,8 @@ function answerOnboarding(email: string) {
 function enrollWithHistory(email: string): string {
   const slug = uniqueEmail("prg").split("@")[0]!.toLowerCase();
   runSqlForEmail(
-    `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published)
-                values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id),
+    `with p as (insert into public.programs (slug, title, duration_weeks, is_published)
+                values ('${slug}', 'Programa ${slug}', 48, true) returning id),
           b as (insert into public.blocks (program_id, position, title)
                 select p.id, n, 'Título del bloque ' || n from p, generate_series(1, 12) n returning id, position),
           t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)

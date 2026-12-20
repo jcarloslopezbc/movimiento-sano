@@ -32,8 +32,8 @@ function seed(email: string, days: number, completedDays: number, { libraryItem 
      where library_item_id = (select li.id from public.library_items li join public.videos v on v.id = li.video_id where v.provider_id = '${libraryVideo}')
        and category_id = (select id from public.library_categories where name = 'Hipopresivos');`;
   runSqlForEmail(
-    `with p as (insert into public.programs (slug, title, kind, duration_weeks, is_published)
-                values ('${slug}', 'Programa ${slug}', 'core_sano', 48, true) returning id),
+    `with p as (insert into public.programs (slug, title, duration_weeks, is_published)
+                values ('${slug}', 'Programa ${slug}', 48, true) returning id),
           b as (insert into public.blocks (program_id, position, title) select id, 1, 'Bloque base' from p returning id),
           t as (insert into public.workout_templates (program_id, environment, level, title, cover_weeks)
                 select id, 'home', 'basic', 'Casa básico ${slug}', 4 from p returning id),

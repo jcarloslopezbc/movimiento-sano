@@ -14,9 +14,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000505', 'later@test.local'),
   ('00000000-0000-0000-0000-0000000005c0', 'coach@test.local');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000005c0';
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-00000000a501', 'periods-test', 'Periodos', 'annual_guide', 48, true),
-  ('00000000-0000-0000-0000-00000000a502', 'periods-draft', 'Borrador', 'annual_guide', 48, false);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-00000000a501', 'periods-test', 'Periodos', 48, true),
+  ('00000000-0000-0000-0000-00000000a502', 'periods-draft', 'Borrador', 48, false);
 insert into public.blocks (id, program_id, position, title, goal_md)
 select ('00000000-0000-0000-0000-0000000b05' || lpad(n::text, 2, '0'))::uuid,
        '00000000-0000-0000-0000-00000000a501', n, 'Bloque ' || n, 'Objetivo ' || n

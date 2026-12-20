@@ -10,8 +10,8 @@ const PASSWORD = "onboarding de prueba 2026";
 function enroll(email: string) {
   const slug = uniqueEmail("onb").split("@")[0]!.toLowerCase();
   runSqlForEmail(
-    `insert into public.programs (slug, title, kind, duration_weeks, is_published)
-       values ('${slug}', 'Programa ${slug}', 'core_sano', 8, true);
+    `insert into public.programs (slug, title, duration_weeks, is_published)
+       values ('${slug}', 'Programa ${slug}', 8, true);
      insert into public.enrollments (user_id, program_id, status, starts_on, source)
      select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual'
        from auth.users u, public.programs p

@@ -4,8 +4,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
 
-insert into public.programs (id, slug, title, kind, duration_weeks) values
-  ('00000000-0000-0000-0000-00000000a501', 'routine-standard-test', 'A', 'core_sano', 8);
+insert into public.programs (id, slug, title, duration_weeks) values
+  ('00000000-0000-0000-0000-00000000a501', 'routine-standard-test', 'A', 8);
 insert into public.workout_templates (id, program_id, environment, level, title, cover_weeks) values
   ('00000000-0000-0000-0000-00000000c501', '00000000-0000-0000-0000-00000000a501', 'gym', 'basic', 'Gym', 8);
 insert into public.workout_days (id, workout_template_id, week_from, week_to, day_index, title) values

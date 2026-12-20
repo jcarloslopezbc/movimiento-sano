@@ -14,9 +14,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000e2901', 'ana@sub.test'),
   ('00000000-0000-0000-0000-0000000e2902', 'bea@sub.test');
 
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-0000000e29a1', 'sub-uno', 'Uno', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e29a2', 'sub-dos', 'Dos', 'core_sano', 8, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-0000000e29a1', 'sub-uno', 'Uno', 8, true),
+  ('00000000-0000-0000-0000-0000000e29a2', 'sub-dos', 'Dos', 8, true);
 insert into public.blocks (program_id, position, title)
   select p, g, 'Bloque ' || g
   from unnest(array['00000000-0000-0000-0000-0000000e29a1', '00000000-0000-0000-0000-0000000e29a2']::uuid[]) p,

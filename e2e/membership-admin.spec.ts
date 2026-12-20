@@ -24,9 +24,9 @@ test("a coach creates a plan, picks two programs, sets prices and confirms a mem
   const programA = `Programa A ${suffix}`;
   const programB = `Programa B ${suffix}`;
   runSqlForEmail(
-    `insert into public.programs (slug, title, kind, duration_weeks, is_published) values
-       ('mem-a-${suffix}', '${programA}', 'annual_guide', 48, true),
-       ('mem-b-${suffix}', '${programB}', 'core_sano', 8, false);`,
+    `insert into public.programs (slug, title, duration_weeks, is_published) values
+       ('mem-a-${suffix}', '${programA}', 48, true),
+       ('mem-b-${suffix}', '${programB}', 8, false);`,
     "unused@example.com",
   );
 

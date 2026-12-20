@@ -16,10 +16,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000e280c', 'coach@grant.test');
 update public.profiles set role = 'coach' where user_id = '00000000-0000-0000-0000-0000000e280c';
 
-insert into public.programs (id, slug, title, kind, duration_weeks, is_published) values
-  ('00000000-0000-0000-0000-0000000e28a1', 'grant-uno', 'Uno', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e28a2', 'grant-dos', 'Dos', 'core_sano', 8, true),
-  ('00000000-0000-0000-0000-0000000e28a3', 'grant-fuera', 'Fuera del plan', 'core_sano', 8, true);
+insert into public.programs (id, slug, title, duration_weeks, is_published) values
+  ('00000000-0000-0000-0000-0000000e28a1', 'grant-uno', 'Uno', 8, true),
+  ('00000000-0000-0000-0000-0000000e28a2', 'grant-dos', 'Dos', 8, true),
+  ('00000000-0000-0000-0000-0000000e28a3', 'grant-fuera', 'Fuera del plan', 8, true);
 insert into public.blocks (program_id, position, title)
   select p, g, 'Bloque ' || g
   from unnest(array['00000000-0000-0000-0000-0000000e28a1', '00000000-0000-0000-0000-0000000e28a2', '00000000-0000-0000-0000-0000000e28a3']::uuid[]) p,
