@@ -14,7 +14,7 @@ Branch: feat/e26-production. Delivery: ask-on-risk. Runners: workflow lint (acti
 
 ## Tasks
 
-- [ ] T1 S2 Create the production Supabase project, `[remotes.production]` in `config.toml`, config push, migrations applied. Route: inline. Risk: item 2 (auth settings, credentials). Done: project, remote, 53 migrations. Pending: `config push` (needs a production Resend SMTP key), `PRODUCTION_DB_URL` secret (auto mode blocked `gh secret set`), IP forwarding in the dashboard, dedicated `SUPABASE_AUTH_SECRET_KEY`.
+- [ ] T1 S2 Create the production Supabase project, `[remotes.production]` in `config.toml`, config push, migrations applied. Route: inline. Risk: item 2 (auth settings, credentials). Done: project, remote, 53 migrations. Pending: `config push` (needs a production Resend SMTP key), IP forwarding in the dashboard, dedicated `SUPABASE_AUTH_SECRET_KEY`.
 - [ ] T2 S3 Release workflow (`.github/workflows/release.yml`) and repository secrets/variables. Route: inline. Risk: item 5 (deploy, CI). Workflow written; staging deploy moved to `.github/scripts/coolify-deploy.sh` (same steps). Pending: variables `COOLIFY_PRODUCTION_APP_UUID`, `PRODUCTION_URL`; a first release run.
 - [ ] T3 S4 Coolify production app, DNS `app.lauravizcaya.com`, environment variables. Route: inline (needs Coolify access and DNS from the user). Risk: item 5.
 - [x] T4 S5 Docs: ADR 0001 and spec §3.4 (production row, release step). Route: inline. Risk: none.
@@ -24,3 +24,4 @@ Branch: feat/e26-production. Delivery: ask-on-risk. Runners: workflow lint (acti
 - L1 (2026-12-20): user: "quiero que ya crees un ambiente de produccion".
 - L2 (2026-12-20): user: "de momento quiero usar el mismo plan free de supabase y si ese seria el dominio app.lauravizcaya.com". Checked: org `lafabrica` has `movimiento-sano-staging` active and `CRM-Test` inactive, so a second active Free project fits.
 - L3 (2026-12-20): created Supabase project `movimiento-sano-production` (ref `ltsivzfdgzytkugrqjms`, us-east-1, Free). Database password and session pooler URL (`aws-2-us-east-1.pooler.supabase.com`) kept in `~/.movimiento-sano-production/` (mode 600), outside the repo, for the user to move to the password manager. `supabase db push` applied all 53 migrations; dry run afterwards: up to date. Did not create the Resend key here (the key would land in the conversation). Auto mode blocked `gh secret set PRODUCTION_DB_URL` and a docker-run actionlint; workflows checked only as valid YAML (js-yaml).
+- L4 (2026-12-20): user approved ("si"): `gh secret set PRODUCTION_DB_URL` from the private file; listed in the repository secrets.
