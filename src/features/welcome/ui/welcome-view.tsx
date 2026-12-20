@@ -64,7 +64,7 @@ export function WelcomeView({ welcome }: { welcome: WelcomePage }) {
 export function WelcomeLink({ programTitle, status }: { programTitle: string; status: Exclude<WelcomeStatus, "seen"> }) {
   const badge = status === "new" ? "Nuevo" : "Actualizado";
   return (
-    <Link href="/app/bienvenida" className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 shadow-card ring-2 ring-primary">
+    <Link href="/app/bienvenida" className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 shadow-card ring-2 ring-primary">
       <span className="flex items-center gap-2.5">
         <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
           <PackageIcon aria-hidden="true" className="size-4.5" />
