@@ -1,6 +1,6 @@
 # ADR 0001: Hosting and environments
 
-Status: accepted (production database pending final confirmation)
+Status: accepted (production database on the Free plan for now, 2026-12-20)
 Date: 2026-11-24
 
 ## Context
@@ -14,7 +14,7 @@ The platform is a Next.js PWA plus Supabase (Postgres, Auth, Storage). The team 
 3. **Database**:
    - local: Supabase CLI.
    - staging: dedicated Supabase Cloud project on the Free plan.
-   - production: Supabase Cloud Pro (recommended; to be confirmed before launch).
+   - production: Supabase Cloud. Pro is recommended (daily backups, PITR, no pausing); on 2026-12-20 the team chose the Free plan for now: project `movimiento-sano-production` (ref `ltsivzfdgzytkugrqjms`). Accepted risks until it moves to Pro: no automatic backups of student data (including health answers) and the project pauses after a period without activity. Moving to Pro needs no app change; update the pooler values in `supabase/config.toml` `[remotes.production]`.
 4. The CRM's self-hosted Supabase instance is not used for this project.
 
 ## Alternatives considered
