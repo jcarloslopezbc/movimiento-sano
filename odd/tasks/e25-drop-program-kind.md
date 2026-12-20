@@ -1,7 +1,7 @@
 # E25 Drop the program kind
 
 Objective: programs no longer carry a fixed kind (`annual_guide`, `core_sano`, `mujer_fuerte`); a program is told apart by its title and categories, so a new program (Laura's "Sistema de Fuerza Progresiva 2027") needs no migration.
-Branch: feat/e25-drop-program-kind (stacked on feat/per-side-reps, PR #136); T1 in PR #137. Delivery: ask-on-risk, expand then contract (two deploys). Runners: pgTAP (`supabase test db`), vitest, Playwright.
+Branch: feat/e25-drop-program-kind (stacked on feat/per-side-reps, PR #136); T1 in PR #137, T2 in PR #138. Status: closed. Delivery: ask-on-risk, expand then contract (two deploys). Runners: pgTAP (`supabase test db`), vitest, Playwright.
 
 ## Specs
 
@@ -26,4 +26,5 @@ Branch: feat/e25-drop-program-kind (stacked on feat/per-side-reps, PR #136); T1 
 - L5 (2026-12-19): user: "sí, fusiona los tres en ese orden". #135, #136, #137 merged into main (9c226da); Publish image applied migrations to staging and deployed it to Coolify, health check green.
 - L6 (2026-12-19): T2 inline. RED: `program-kind-dropped.test.sql` (renamed from `program-kind-optional`) fails `hasnt_column` and `hasnt_type` before the migration. GREEN: pgTAP 876, vitest 1392, tsc and `next build` clean. Fixtures: 30 pgTAP and 20 e2e files lose the kind column and value. Full e2e (3 workers): 141 pass, 2 fail: `coach-panel.spec.ts:106` (local environment, as in L3) and `cms.spec.ts:471` (library categories, unrelated to programs; passes 3/3 alone; under parallel load another test deleted its video).
 
-- L7 (2026-12-19): T2 commit dbb9fea. Independent verifier: PASS on S1–S4, no blockers (no runtime reference to programs.kind or program_kind; every rewritten INSERT keeps columns and values aligned; pgTAP 876, vitest 1392). E25 complete in code; PR #138 against main (pending merge, user decision).
+- L7 (2026-12-19): T2 commit dbb9fea. Independent verifier: PASS on S1–S4, no blockers (no runtime reference to programs.kind or program_kind; every rewritten INSERT keeps columns and values aligned; pgTAP 876, vitest 1392). E25 complete in code; PR #138 against main.
+- L8 (2026-12-19): PR #138 merged after green CI (d3a5c8c); Publish image applied `20261219180000_drop_program_kind.sql` to staging and deployed it to Coolify. User: "sí, anótalo y cierra la E25". Feature closed.
