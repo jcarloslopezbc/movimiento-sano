@@ -113,7 +113,7 @@ Deployment style: modular monolith (one deployable Next.js app). Modules talk on
 | --- | --- | --- | --- |
 | local | `next dev` | Supabase CLI (`supabase start`, Docker) | Seed scripts |
 | staging | Coolify app `movimiento-sano-staging` (uuid `alwjzyqprc4qph9i4xrdci1s`, project "Laura Vizcaya", env `staging`) at `https://staging.lauravizcaya.com`, image `ghcr.io/jcarloslopezbc/movimiento-sano:main`, limits 512 MB / 0.5 CPU | Supabase Cloud, Free plan: project `movimiento-sano-staging` (ref `whlwseelcddbssdxicde`, `us-east-1`, org `lafabrica`) | Seed + test users; pilot cohort |
-| production | Coolify app on the VPS at `https://app.lauravizcaya.com`, image `ghcr.io/jcarloslopezbc/movimiento-sano:production` (moved only by a release tag) | Supabase Cloud, Free plan for now (decision 2026-12-20, ADR 0001): project `movimiento-sano-production` (ref `ltsivzfdgzytkugrqjms`, `us-east-1`, org `lafabrica`). No automatic backups and pauses after inactivity until it moves to Pro | Real students |
+| production | Coolify app `movimiento-sano-production` (uuid `4s1wqbbjuy0accfrxoompbzz`, project "Laura Vizcaya", env `production`) at `https://app.lauravizcaya.com` (DNS A record to the VPS, `31.220.21.206`), limits 512 MB / 0.5 CPU, image `ghcr.io/jcarloslopezbc/movimiento-sano:production` (moved only by a release tag) | Supabase Cloud, Free plan for now (decision 2026-12-20, ADR 0001): project `movimiento-sano-production` (ref `ltsivzfdgzytkugrqjms`, `us-east-1`, org `lafabrica`). No automatic backups and pauses after inactivity until it moves to Pro | Real students |
 
 Rules:
 
