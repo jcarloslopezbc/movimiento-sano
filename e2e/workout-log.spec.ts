@@ -170,6 +170,69 @@ test("a student logs her sets, finds them after a reload, finishes the day and g
   await expect(page.getByRole("button", { name: "Guardar serie" })).toHaveCount(0);
 });
 
+// Online, the finish is sent right away: while the server answers, she is not told she is offline.
+test("finishing online does not say she is offline while the finish is being sent", async ({ page }) => {
+  const email = uniqueEmail("finish-online");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithTwoDays(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  // Holds the finish request until the screen was checked, as a slow network would.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let requested!: () => void;
+  const sent = new Promise<void>((resolve) => (requested = resolve));
+  await page.route("**/app**", async (route) => {
+    if (route.request().method() !== "POST" || !route.request().headers()["next-action"]) return route.fallback();
+    requested();
+    await released;
+    await route.fallback();
+  });
+
+  await page.getByRole("button", { name: "Finalizar sesión" }).click();
+  await sent;
+  await page.waitForTimeout(500);
+  await expect(page.getByText("Sin conexión: tu sesión se marcará como completada en cuanto vuelva la conexión.")).toHaveCount(0);
+  release();
+
+  const days = page.getByRole("navigation", { name: "Días de la semana" });
+  await expect(days.getByRole("link", { name: "Día 1 · Completado" })).toBeVisible();
+  await expect(page.getByText("Sin conexión: tu sesión se marcará como completada en cuanto vuelva la conexión.")).toHaveCount(0);
+});
+
+// Online, a set is sent right away: while the server answers, it is not shown as waiting on the phone.
+test("saving a set online does not show it as waiting on the phone while it is being sent", async ({ page }) => {
+  const email = uniqueEmail("set-online");
+  await createUserWithPassword(email, PASSWORD);
+  enrollWithTwoDays(email);
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page.getByRole("heading", { level: 1, name: "Pierna en casa" })).toBeVisible();
+
+  // Holds the set request until the screen was checked, as a slow network would.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let requested!: () => void;
+  const sent = new Promise<void>((resolve) => (requested = resolve));
+  await page.route("**/app**", async (route) => {
+    if (route.request().method() !== "POST" || !route.request().headers()["next-action"]) return route.fallback();
+    requested();
+    await released;
+    await route.fallback();
+  });
+
+  const first = page.getByRole("list", { name: "Ejercicios" }).getByRole("listitem").nth(0).getByRole("group", { name: "Serie 1" });
+  await first.getByLabel("Peso (kg)").fill("40");
+  await first.getByLabel("Repeticiones").fill("10");
+  await first.getByRole("button", { name: "Guardar serie" }).click();
+  await sent;
+  await page.waitForTimeout(500);
+  await expect(first.getByText("Guardada en el teléfono")).toHaveCount(0);
+  release();
+  await expect(first.getByText("Guardada", { exact: true })).toBeVisible();
+  await expect(first.getByText("Guardada en el teléfono")).toHaveCount(0);
+});
+
 // Offline logging (odd/tasks/e5-workout-session.md S5): with the screen open and no network, sets and
 // the finish stay on the phone and reach the server once, in order, when the network returns.
 test("without network her sets and the finish wait on the phone and are sent once when it returns", async ({ page, context }) => {
