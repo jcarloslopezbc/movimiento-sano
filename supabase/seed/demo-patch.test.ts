@@ -39,6 +39,7 @@ describe("copyInput", () => {
       id: "r1", dayId: "g1", position: 2, exerciseName: "Sentadilla", alternativeExerciseName: null,
       exerciseId: "e1", alternativeExerciseId: null, setsScheme: [{ count: 3, unit: "reps", amount: 10 }],
       restSeconds: 90, restSecondsMax: null, tempo: "2-0-1-0", intensityType: "rpe", intensityValue: 8, intensityValueMax: null,
+      secondIntensityType: "rir", secondIntensityValue: 2, secondIntensityValueMax: null,
       goalTag: null, supersetGroup: null, requiresReview: false, notesMd: "Nota",
     };
     const { id, dayId, position, exerciseName, alternativeExerciseName, ...expected } = row;

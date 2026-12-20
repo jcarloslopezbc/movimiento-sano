@@ -775,15 +775,36 @@ test("a coach writes a routine in the standard format: ranges, max reps, time, a
   await expect(second).toContainText("20s×1 + 30s×1 + 40s×1 + 20min×1 @escaladora · RPE 6.5");
   await expect(second.getByRole("note")).toHaveCount(0);
 
+  // Two scales on one exercise, as the guide writes "RIR 2 / RPE 6-7".
+  await form.getByLabel("Ejercicio").selectOption({ label: barbell });
+  await form.getByLabel("Series").fill("8-10×3");
+  await form.getByLabel("Intensidad", { exact: true }).selectOption({ label: "RIR" });
+  await form.getByLabel("Valor de intensidad").fill("2");
+  await form.getByLabel("Segunda intensidad", { exact: true }).selectOption({ label: "RIR" });
+  await form.getByLabel("Valor de la segunda intensidad").fill("3");
+  await form.getByRole("button", { name: "Agregar ejercicio" }).click();
+  await expect(form.getByText("Elige una escala distinta de la primera intensidad.")).toBeVisible();
+  await form.getByLabel("Segunda intensidad", { exact: true }).selectOption({ label: "RPE" });
+  await form.getByLabel("Valor de la segunda intensidad").fill("6");
+  await form.getByLabel("Valor máximo de la segunda intensidad").fill("7");
+  await form.getByRole("button", { name: "Agregar ejercicio" }).click();
+  const third = list.getByRole("listitem").nth(2);
+  await expect(third).toContainText("8-10×3 · RIR 2 / RPE 6 a 7");
+  await expect(third.getByRole("note")).toHaveCount(0);
+
   // The row's form reads back the stored values.
   await page.reload();
-  await page.getByText(`Editar ${barbell}`).click();
+  await page.getByText(`Editar ${barbell}`).first().click();
   const edit = page.getByRole("form", { name: `Datos de 1. ${barbell}` });
   await expect(edit.getByLabel("Series")).toHaveValue("10-15×4 + máx×1");
   await expect(edit.getByLabel("Alternativa")).toHaveValue(/.+/);
   await expect(edit.getByLabel("Alternativa").locator("option:checked")).toHaveText(machine);
   await expect(edit.getByLabel("Descanso máximo (segundos)")).toHaveValue("300");
   await expect(edit.getByLabel("Valor máximo de intensidad")).toHaveValue("10");
+  await page.getByText(`Editar ${barbell}`).nth(1).click();
+  const editThird = page.getByRole("form", { name: `Datos de 3. ${barbell}` });
+  await expect(editThird.getByLabel("Segunda intensidad", { exact: true }).locator("option:checked")).toHaveText("RPE");
+  await expect(editThird.getByLabel("Valor máximo de la segunda intensidad")).toHaveValue("7");
 });
 
 test("a coach sets how the program is sold: months per period, offers, and the period of each routine", async ({ page }) => {

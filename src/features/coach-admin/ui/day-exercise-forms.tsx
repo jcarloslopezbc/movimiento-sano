@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 
-import { type BlockRpe, blocksOutsideRpe, type DayExercise, formatSetsScheme } from "@/features/program/domain/day-exercise";
+import { type BlockRpe, blocksOutsideRpe, type DayExercise, formatSetsScheme, intensitiesOf } from "@/features/program/domain/day-exercise";
 import { formatDuration } from "@/features/program/domain/video";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -79,6 +79,30 @@ export function DayExerciseForm({
           inputMode="decimal"
           hint="Solo para un rango (por ejemplo RPE 9 a 10)."
         />
+        <SelectField
+          name="secondIntensityType"
+          label="Segunda intensidad"
+          state={state}
+          defaultValue={row?.secondIntensityType}
+          options={options(INTENSITY_TYPE_LABELS)}
+          emptyLabel="Sin segunda intensidad"
+          hint="Otra escala junto a la primera (por ejemplo RIR 2 / RPE 7 a 8)."
+        />
+        <TextField
+          name="secondIntensityValue"
+          label="Valor de la segunda intensidad"
+          state={state}
+          defaultValue={row?.secondIntensityValue}
+          inputMode="decimal"
+        />
+        <TextField
+          name="secondIntensityValueMax"
+          label="Valor máximo de la segunda intensidad"
+          state={state}
+          defaultValue={row?.secondIntensityValueMax}
+          inputMode="decimal"
+          hint="Solo para un rango."
+        />
         <TextField name="tempo" label="Tempo" state={state} defaultValue={row?.tempo} hint="Por ejemplo 3-1-2-0 o TUT2." />
         <SelectField name="goalTag" label="Objetivo" state={state} defaultValue={row?.goalTag} options={options(GOAL_TAG_LABELS)} emptyLabel="Sin objetivo" />
         <TextField name="supersetGroup" label="Superserie" state={state} defaultValue={row?.supersetGroup} hint="Misma letra = superserie (por ejemplo A)." />
@@ -98,9 +122,9 @@ const range = (from: string, to: string | null) => (to === null ? from : `${from
 function summary(row: DayExercise): string {
   return [
     formatSetsScheme(row.setsScheme),
-    row.intensityType && row.intensityValue !== null
-      ? `${INTENSITY_TYPE_LABELS[row.intensityType]} ${range(String(row.intensityValue), row.intensityValueMax === null ? null : String(row.intensityValueMax))}`
-      : null,
+    intensitiesOf(row)
+      .map(({ type, value, max }) => `${INTENSITY_TYPE_LABELS[type]} ${range(String(value), max === null ? null : String(max))}`)
+      .join(" / ") || null,
     row.restSeconds !== null
       ? `descanso ${range(formatDuration(row.restSeconds), row.restSecondsMax === null ? null : formatDuration(row.restSecondsMax))}`
       : null,

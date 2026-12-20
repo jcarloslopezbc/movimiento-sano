@@ -360,6 +360,9 @@ export type DayExerciseRow = {
   intensity_type: DayExercise["intensityType"];
   intensity_value: number | string | null;
   intensity_value_max: number | string | null;
+  second_intensity_type: DayExercise["secondIntensityType"];
+  second_intensity_value: number | string | null;
+  second_intensity_value_max: number | string | null;
   goal_tag: DayExercise["goalTag"];
   requires_review: boolean;
   notes_md: string | null;
@@ -369,7 +372,7 @@ export type DayExerciseRow = {
 
 export const DAY_EXERCISE_COLUMNS =
   "id, workout_day_id, position, exercise_id, alternative_exercise_id, superset_group, sets_scheme, rest_seconds, rest_seconds_max, " +
-  "tempo, intensity_type, intensity_value, intensity_value_max, goal_tag, requires_review, notes_md, " +
+  "tempo, intensity_type, intensity_value, intensity_value_max, second_intensity_type, second_intensity_value, second_intensity_value_max, goal_tag, requires_review, notes_md, " +
   "exercise:exercises!day_exercises_exercise_id_fkey(name), alternative:exercises!day_exercises_alternative_exercise_id_fkey(name)";
 
 const isPositiveInteger = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
@@ -440,6 +443,9 @@ export function toDayExercises(rows: DayExerciseRow[]): DayExercise[] {
       intensityType: row.intensity_type,
       intensityValue: toNumber(row.intensity_value),
       intensityValueMax: toNumber(row.intensity_value_max),
+      secondIntensityType: row.second_intensity_type,
+      secondIntensityValue: toNumber(row.second_intensity_value),
+      secondIntensityValueMax: toNumber(row.second_intensity_value_max),
       goalTag: row.goal_tag,
       supersetGroup: row.superset_group,
       requiresReview: row.requires_review,
@@ -460,6 +466,9 @@ function dayExerciseRow(input: DayExerciseInput) {
     intensity_type: input.intensityType,
     intensity_value: input.intensityValue,
     intensity_value_max: input.intensityValueMax,
+    second_intensity_type: input.secondIntensityType,
+    second_intensity_value: input.secondIntensityValue,
+    second_intensity_value_max: input.secondIntensityValueMax,
     goal_tag: input.goalTag,
     superset_group: input.supersetGroup,
     requires_review: input.requiresReview,

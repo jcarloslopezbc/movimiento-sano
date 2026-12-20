@@ -91,6 +91,9 @@ describe("parseDayExerciseInput", () => {
         intensityType: "rpe",
         intensityValue: "7.5",
         intensityValueMax: "8",
+        secondIntensityType: "rir",
+        secondIntensityValue: "2",
+        secondIntensityValueMax: "",
         alternativeExerciseId: ALTERNATIVE,
         goalTag: "strength",
         supersetGroup: " A ",
@@ -108,6 +111,9 @@ describe("parseDayExerciseInput", () => {
         intensityType: "rpe",
         intensityValue: 7.5,
         intensityValueMax: 8,
+        secondIntensityType: "rir",
+        secondIntensityValue: 2,
+        secondIntensityValueMax: null,
         alternativeExerciseId: ALTERNATIVE,
         goalTag: "strength",
         supersetGroup: "A",
@@ -126,6 +132,9 @@ describe("parseDayExerciseInput", () => {
         intensityType: null,
         intensityValue: null,
         intensityValueMax: null,
+        secondIntensityType: null,
+        secondIntensityValue: null,
+        secondIntensityValueMax: null,
         alternativeExerciseId: null,
         goalTag: null,
         supersetGroup: null,
@@ -205,6 +214,42 @@ describe("parseDayExerciseInput", () => {
     });
   });
 
+  it("reads a second intensity on another scale, like RIR 2 / RPE 7-8", () => {
+    const rir2 = { exerciseId: EXERCISE, intensityType: "rir", intensityValue: "2" };
+    expect(parseDayExerciseInput({ ...rir2, secondIntensityType: "rpe", secondIntensityValue: "7", secondIntensityValueMax: "8" })).toMatchObject({
+      ok: true,
+      value: { intensityType: "rir", intensityValue: 2, secondIntensityType: "rpe", secondIntensityValue: 7, secondIntensityValueMax: 8 },
+    });
+    expect(parseDayExerciseInput({ ...rir2, secondIntensityType: "rir", secondIntensityValue: "3" })).toEqual({
+      ok: false,
+      errors: { secondIntensityType: "invalid" },
+    });
+    expect(parseDayExerciseInput({ exerciseId: EXERCISE, secondIntensityType: "rpe", secondIntensityValue: "7" })).toEqual({
+      ok: false,
+      errors: { intensityType: "required" },
+    });
+  });
+
+  it("checks the second intensity like the first: type and value together, within its scale", () => {
+    const rir2 = { exerciseId: EXERCISE, intensityType: "rir", intensityValue: "2" };
+    expect(parseDayExerciseInput({ ...rir2, secondIntensityValue: "7" })).toEqual({
+      ok: false,
+      errors: { secondIntensityType: "required" },
+    });
+    expect(parseDayExerciseInput({ ...rir2, secondIntensityType: "rpe" })).toEqual({
+      ok: false,
+      errors: { secondIntensityValue: "required" },
+    });
+    expect(parseDayExerciseInput({ ...rir2, secondIntensityType: "rpe", secondIntensityValue: "11" })).toEqual({
+      ok: false,
+      errors: { secondIntensityValue: "out_of_range" },
+    });
+    expect(parseDayExerciseInput({ ...rir2, secondIntensityType: "rpe", secondIntensityValue: "8", secondIntensityValueMax: "7" })).toEqual({
+      ok: false,
+      errors: { secondIntensityValueMax: "out_of_range" },
+    });
+  });
+
   it("reads a rest range ending above its start, and needs its start", () => {
     expect(parseDayExerciseInput({ exerciseId: EXERCISE, restSeconds: "120", restSecondsMax: "300" })).toMatchObject({
       ok: true,
@@ -252,6 +297,12 @@ describe("blocksOutsideRpe", () => {
     expect(blocksOutsideRpe(rpe(8.5), weeks3to6, blocks, 4)).toEqual([block(1, 0, 7, 8)]);
     expect(blocksOutsideRpe(rpe(9, 10), weeks3to6, blocks, 4)).toEqual(blocks);
     expect(blocksOutsideRpe(rpe(5), weeks1to2, [block(4, 0, 6, null)], 4)).toEqual([block(4, 0, 6, null)]);
+  });
+
+  it("checks an RPE given as the second intensity", () => {
+    const rir2rpe = { intensityType: "rir" as const, intensityValue: 2, intensityValueMax: null, secondIntensityType: "rpe" as const, secondIntensityValue: 9, secondIntensityValueMax: 10 };
+    expect(blocksOutsideRpe(rir2rpe, weeks1to2, [block(1, 0, 6, 7)], 4)).toEqual([block(1, 0, 6, 7)]);
+    expect(blocksOutsideRpe({ ...rir2rpe, secondIntensityValue: 6, secondIntensityValueMax: 7 }, weeks1to2, [block(1, 0, 6, 7)], 4)).toEqual([]);
   });
 
   it("does not warn without an RPE prescription, or against a block without a range", () => {
