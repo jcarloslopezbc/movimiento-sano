@@ -103,6 +103,30 @@ describe("readToday", () => {
     expect(repo.latestSetValues).toHaveBeenCalledWith(["x-1", "x-2"], "s-9");
   });
 
+  // Access by progress (odd/tasks/e27-strength-launch.md S7): a finished enrollment is read-only.
+  describe("a finished program", () => {
+    const finishedEnrollment = { ...ENROLLMENT, finished: true, byProgress: true, blockCount: 6, position: { blockPosition: 1, weekInBlock: 4 } };
+
+    it("still shows the routine of her last week, and says what she finished and that she can buy the next block", async () => {
+      const repo = repository({ activeEnrollment: vi.fn(async () => finishedEnrollment), purchasedBlocks: vi.fn(async () => [1]) });
+      const today = await readToday(repo, { userId: "u-1", today: "2026-12-01" });
+      expect(today).toMatchObject({ status: "ready", blockPosition: 1, weekInBlock: 4, day: DAYS[0], finished: { scope: "blocks", firstBlock: 1, lastBlock: 1, canBuyMore: true } });
+      expect(repo.purchasedBlocks).toHaveBeenCalledWith("p-1");
+    });
+
+    it("says she finished the whole program when she bought every block", async () => {
+      const repo = repository({ activeEnrollment: vi.fn(async () => finishedEnrollment), purchasedBlocks: vi.fn(async () => [1, 2, 3, 4, 5, 6]) });
+      expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toMatchObject({ finished: { scope: "program", canBuyMore: false } });
+    });
+
+    it("leaves an open program without the finished mark", async () => {
+      const repo = repository({ purchasedBlocks: vi.fn(async () => [1]) });
+      const today = await readToday(repo, { userId: "u-1", today: "2026-12-01" });
+      expect(today).not.toHaveProperty("finished");
+      expect(repo.purchasedBlocks).not.toHaveBeenCalled();
+    });
+  });
+
   // Gradual publishing (odd/tasks/e27-strength-launch.md S6).
   describe("what is not published yet", () => {
     const GYM = { environment: "gym" as const, templateId: "t-2", title: "Gimnasio básico", weekOffset: 4 };

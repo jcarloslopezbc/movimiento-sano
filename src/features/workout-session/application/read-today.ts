@@ -1,5 +1,6 @@
 import { suggestProgression } from "@/features/progression/domain/progression";
 
+import { finishedProgram } from "../domain/finished";
 import { nextDayIndex, routineWeek } from "../domain/today";
 import type { DaySummary, Environment, RoutineVersion, Today } from "../domain/workout";
 import type { WorkoutRepository } from "./ports";
@@ -59,6 +60,8 @@ export async function readToday(
   const days = dayIndexes.map((index) => (index === dayIndex ? day : weeks.flatMap((week) => week.days).find((candidate) => candidate.dayIndex === index)!));
 
   const key = { enrollmentId: enrollment.id, dayId: day.id, blockPosition: position.blockPosition, week: position.weekInBlock };
+  // Her program is finished (odd/tasks/e27-strength-launch.md S7): what she bought tells what she finished.
+  const finishedRead = enrollment.finished ? settledLater(repository.purchasedBlocks(enrollment.programId)) : null;
   const [session, diary, exercises] = await Promise.all([
     repository.openSession(key),
     completedDays.includes(day.dayIndex) ? repository.sessionDiary({ enrollmentId: enrollment.id, blockPosition: position.blockPosition, week: position.weekInBlock, dayIndex: day.dayIndex }) : null,
@@ -72,6 +75,8 @@ export async function readToday(
     repository.latestWeeklyFatigue(enrollment.id),
     repository.blockProgression(block.id),
   ]);
+
+  const purchased = finishedRead ? await finishedRead : [];
 
   return {
     status: "ready",
@@ -89,6 +94,7 @@ export async function readToday(
     day,
     session,
     diary,
+    ...(finishedRead ? { finished: finishedProgram(purchased.length > 0 ? purchased : [position.blockPosition], enrollment.blockCount) } : {}),
     exercises: exercises.map((exercise) => ({
       ...exercise,
       loggedSets: loggedSets.filter((set) => set.dayExerciseId === exercise.id),

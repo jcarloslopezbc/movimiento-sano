@@ -65,6 +65,13 @@ describe("presentOffer", () => {
     expect(regular).not.toHaveProperty("launchNote");
   });
 
+  // odd/tasks/e27-strength-launch.md S7
+  it("says a progress program's access is by progress instead of counting months", () => {
+    const view = presentOffer(base, { monthsPerPeriod: 1, nextBlock: 1, blockCount: 6, accessMode: "progress" });
+    expect(view.access).toBe("Acceso por avance: entrena a tu ritmo; al terminar conservas tus rutinas para consultarlas.");
+    expect(presentOffer(base, { monthsPerPeriod: 1, nextBlock: 1, blockCount: 6, accessMode: "months" }).access).toBe("Acceso por 6 meses");
+  });
+
   it("has nothing included when nothing is left to buy", () => {
     expect(presentOffer(base, { monthsPerPeriod: 2, nextBlock: null, blockCount: 12 }).includes).toBeNull();
   });

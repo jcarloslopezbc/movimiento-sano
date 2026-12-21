@@ -9,6 +9,7 @@ import { formatLongDate } from "@/shared/domain/long-date";
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
+import { FinishedCard } from "./finished-card";
 import { OfflineSyncProvider } from "./offline-sync";
 import type { TodayScreen } from "./today-data";
 import { TodayDays } from "./today-days-view";
@@ -90,7 +91,8 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
       // The next-week button (odd/tasks/e21-week-by-completion.md S3): above the workout once the week
       // is done, so it is the first thing she sees; below it while days are pending.
       const { shown } = today;
-      const weekDone = isWeekDone(shown.days, shown.completedDays);
+      // A finished program has no next week to move to (odd/tasks/e27-strength-launch.md S7).
+      const weekDone = !shown.finished && isWeekDone(shown.days, shown.completedDays);
       return (
         <OfflineSyncProvider userId={shown.userId}>
           <TodaySnapshotWriter userId={shown.userId} environment={today.environment} pages={today.week} />
@@ -104,13 +106,14 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
               }
             />
           ) : null}
+          {shown.finished ? <FinishedCard finished={shown.finished} programTitle={shown.programTitle} /> : null}
           {shown.unpublishedVersion ? (
             <p role="status" className="rounded-lg bg-muted px-4 py-3 text-sm">
               {unpublishedVersionNotice(shown.unpublishedVersion)}
             </p>
           ) : null}
           <TodayDays shown={shown} week={today.week} welcomeLink={welcomeLink} />
-          {weekDone ? null : <NextWeekCard weekDone={false} />}
+          {weekDone || shown.finished ? null : <NextWeekCard weekDone={false} />}
         </OfflineSyncProvider>
       );
     }

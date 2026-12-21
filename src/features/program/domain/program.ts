@@ -42,6 +42,11 @@ export const BLOCK_LENGTHS = [4, 8] as const;
 export const DEFAULT_WEEKS_PER_BLOCK = 4;
 // Public description shown in the storefront (odd/tasks/e27-strength-launch.md S2); mirrors the column check.
 export const MAX_DESCRIPTION_LENGTH = 4000;
+// How a program's access works (odd/tasks/e27-strength-launch.md S7): `months` ends after the offer's
+// months (the default); `progress` has no end date, logging closes when she finishes what she bought.
+export const ACCESS_MODES = ["months", "progress"] as const;
+export type AccessMode = (typeof ACCESS_MODES)[number];
+export const DEFAULT_ACCESS_MODE: AccessMode = "months";
 
 
 export type ProgramInput = {
@@ -60,6 +65,8 @@ export type ProgramInput = {
   // Pre-sale (odd/tasks/e27-strength-launch.md S4): purchases made before this Mexico City calendar day
   // (YYYY-MM-DD) start on it; null clears it. Absent (undefined) = storage leaves it as it is.
   accessFrom?: string | null;
+  // Absent (undefined) = the form did not send it, so storage leaves it as it is.
+  accessMode?: AccessMode;
 };
 
 export type BlockInput = {
@@ -116,6 +123,11 @@ function accessFrom(raw: RawField): FieldResult<string | null | undefined> {
   return real ? { value } : { problem: "invalid" };
 }
 
+function accessMode(raw: RawField): FieldResult<AccessMode | undefined> {
+  if (raw === undefined || !text(raw)) return { value: undefined };
+  return oneOf(ACCESS_MODES, raw);
+}
+
 export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInput> {
   const slug = text(raw.slug).toLowerCase();
   return collect<ProgramInput>({
@@ -127,6 +139,7 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
     weeksPerBlock: blockLength(raw.weeksPerBlock),
     description: description(raw.description),
     accessFrom: accessFrom(raw.accessFrom),
+    accessMode: accessMode(raw.accessMode),
   });
 }
 

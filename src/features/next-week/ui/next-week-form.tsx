@@ -19,7 +19,21 @@ function dayList(days: number[]): string {
 
 // odd/tasks/e21-week-by-completion.md S5, S6: the days she left undone with an optional reason for her
 // coach, then the week's check-in (skippable), then the move.
-export function NextWeekForm({ from, missingDays, askCheckIn, monthly }: { from: Position; missingDays: number[]; askCheckIn: boolean; monthly: boolean }) {
+// `finishing` (odd/tasks/e27-strength-launch.md S7): the last week of what she bought in a program sold by
+// progress; the same step closes it, so the buttons say "terminar".
+export function NextWeekForm({
+  from,
+  missingDays,
+  askCheckIn,
+  monthly,
+  finishing = false,
+}: {
+  from: Position;
+  missingDays: number[];
+  askCheckIn: boolean;
+  monthly: boolean;
+  finishing?: boolean;
+}) {
   const [state, action, pending] = useActionState(advanceAction, INITIAL);
   const values = state.values ?? initialValues(null);
 
@@ -68,11 +82,11 @@ export function NextWeekForm({ from, missingDays, askCheckIn, monthly }: { from:
 
       <div className="flex flex-col gap-3">
         <Button type="submit" name="intent" value="advance" size="lg" className="w-full" disabled={pending}>
-          {pending ? "Guardando…" : askCheckIn ? "Guardar check-in y pasar" : "Pasar a la siguiente semana"}
+          {pending ? "Guardando…" : askCheckIn ? (finishing ? "Guardar check-in y terminar" : "Guardar check-in y pasar") : finishing ? "Terminar" : "Pasar a la siguiente semana"}
         </Button>
         {askCheckIn ? (
           <Button type="submit" name="intent" value="skip" size="lg" variant="secondary" className="w-full" disabled={pending}>
-            Pasar sin check-in
+            {finishing ? "Terminar sin check-in" : "Pasar sin check-in"}
           </Button>
         ) : null}
         <Link href="/app" className={buttonVariants({ variant: "ghost", className: "w-full" })}>

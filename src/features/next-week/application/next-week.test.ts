@@ -125,6 +125,42 @@ describe("advanceToNextWeek", () => {
     expect(repo.advanceWeek).not.toHaveBeenCalled();
   });
 
+  // odd/tasks/e27-strength-launch.md S7: the last week of what she bought finishes a program sold by progress.
+  describe("the last week of a program sold by progress", () => {
+    const last = { blockPosition: 2, weekInBlock: 4 };
+    const byProgress = (overrides: Partial<NextWeekRepository> = {}) =>
+      weeks({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, byProgress: true, position: last })), advanceWeek: vi.fn(async () => ({ position: last, moved: false })), ...overrides });
+
+    it("finishes: the check-in is saved first, then the database closes the enrollment", async () => {
+      const repo = byProgress();
+      const saved = checkIns();
+      const outcome = await advanceToNextWeek({ weeks: repo, checkIns: saved }, { ...REQUEST, from: last, reason: "gracias", checkIn: ANSWERS });
+      expect(outcome).toEqual({ status: "finished" });
+      expect(saved.save).toHaveBeenCalledTimes(1);
+      expect(repo.advanceWeek).toHaveBeenCalledWith({ programId: "p-1", from: last, missingDays: [], reason: "gracias" });
+    });
+
+    it("does not finish when the check-in cannot be saved", async () => {
+      const repo = byProgress();
+      const outcome = await advanceToNextWeek({ weeks: repo, checkIns: checkIns({ save: vi.fn(async () => Promise.reject(new Error("down"))) }) }, { ...REQUEST, from: last, reason: null, checkIn: ANSWERS });
+      expect(outcome.status).not.toBe("finished");
+      expect(repo.advanceWeek).not.toHaveBeenCalled();
+    });
+
+    it("is offered by the screen only there, and not once the enrollment is finished or in a program sold by months", async () => {
+      expect(await readNextWeek(byProgress(), REQUEST)).toMatchObject({ to: null, finishes: true });
+      const finished = weeks({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, byProgress: true, finished: true, position: last })) });
+      expect(await readNextWeek(finished, REQUEST)).not.toHaveProperty("finishes");
+      const months = weeks({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: last })) });
+      expect(await readNextWeek(months, REQUEST)).not.toHaveProperty("finishes");
+    });
+
+    it("lets her stay when the week she moves from is not the last one, as before", async () => {
+      const repo = byProgress({ activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, byProgress: true, position: { blockPosition: 2, weekInBlock: 3 } })) });
+      expect(await readNextWeek(repo, REQUEST)).not.toHaveProperty("finishes");
+    });
+  });
+
   it("is unavailable without an enrollment, and an error when the move fails", async () => {
     expect(await advanceToNextWeek({ weeks: weeks({ activeEnrollment: vi.fn(async () => null) }), checkIns: checkIns() }, { ...REQUEST, from, reason: null, checkIn: null })).toEqual({ status: "unavailable" });
     const failing = weeks({ advanceWeek: vi.fn(async () => Promise.reject(new Error("down"))) });

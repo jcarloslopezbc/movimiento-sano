@@ -902,6 +902,17 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await page.reload();
   await expect(data.getByLabel("Acceso a partir del (AAAA-MM-DD)")).toHaveValue("2027-01-15");
 
+  // How the access works (odd/tasks/e27-strength-launch.md S7): months by default, by progress when chosen, kept by later saves.
+  await expect(data.getByLabel("Duración del acceso")).toHaveValue("months");
+  await data.getByLabel("Duración del acceso").selectOption({ label: "Por avance: registra hasta terminar lo que compró; después solo consulta" });
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Guardado.");
+  await data.getByLabel("Título").fill("Programa a la venta 5");
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Guardado.");
+  await page.reload();
+  await expect(data.getByLabel("Duración del acceso")).toHaveValue("progress");
+
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByText("Editar Año").click();
   await page.getByRole("button", { name: "Borrar oferta" }).last().click();

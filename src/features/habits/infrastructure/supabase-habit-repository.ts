@@ -28,6 +28,12 @@ export function createSupabaseHabitRepository(supabase: SupabaseClient): HabitRe
       if (error) fail("check the habit", error);
     },
 
+    async canLog(userId) {
+      const { data, error } = await supabase.rpc("student_can_log", { student: userId });
+      if (error) fail("read whether she can log habits", error);
+      return data !== false;
+    },
+
     async uncheck(userId, habitId, day) {
       const { error } = await supabase.from("habit_checks").delete().eq("user_id", userId).eq("habit_id", habitId).eq("day", day);
       if (error) fail("uncheck the habit", error);

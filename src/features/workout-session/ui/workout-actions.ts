@@ -8,7 +8,7 @@ import { finishSession, logSet } from "../application/log-set";
 import { accessToday } from "../domain/today";
 import type { SetValues } from "../domain/workout";
 import { createSupabaseWorkoutRepository } from "../infrastructure/supabase-workout-repository";
-import { SESSION_ENDED } from "./session-messages";
+import { SESSION_ENDED, WRITE_REFUSED } from "./session-messages";
 
 // Server actions of the Today screen (odd/tasks/e5-workout-session.md S3): the student client
 // under her own session, never the service role; RLS is the last word on whose rows these are.
@@ -34,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIGNED_OUT = SESSION_ENDED;
 const UNAVAILABLE = "No pudimos guardar. Inténtalo de nuevo en un momento.";
 const OTHER_USER = "Esta serie es de otra cuenta y no se guardó.";
-const REFUSED = "No pudimos guardar esto. Recarga la página e inténtalo de nuevo.";
+const REFUSED = WRITE_REFUSED;
 
 function number(value: unknown): number | null {
   return typeof value === "number" ? value : null;

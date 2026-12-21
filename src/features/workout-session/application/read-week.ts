@@ -23,6 +23,7 @@ const READS = [
   "recentSessions",
   "latestWeeklyFatigue",
   "sessionDiary",
+  "purchasedBlocks",
 ] as const satisfies readonly (keyof WorkoutRepository)[];
 
 // The days of a week share their enrollment, block, routines and check-ins: each read with the same

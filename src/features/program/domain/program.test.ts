@@ -67,6 +67,22 @@ describe("parseProgramInput", () => {
     }
   });
 
+  // odd/tasks/e27-strength-launch.md S7: how a program's access works.
+  it("reads the access mode, and leaves it alone when the form omits it", () => {
+    const parsed = (accessMode: string | undefined) => {
+      const result = parseProgramInput({ ...valid, accessMode });
+      return result.ok ? result.value.accessMode : "invalid";
+    };
+    expect(parsed("progress")).toBe("progress");
+    expect(parsed("months")).toBe("months");
+    expect(parsed(undefined)).toBeUndefined();
+    expect(parsed("")).toBeUndefined();
+  });
+
+  it("rejects an unknown access mode", () => {
+    expect(parseProgramInput({ ...valid, accessMode: "forever" })).toEqual({ ok: false, errors: { accessMode: "invalid" } });
+  });
+
   it("leaves a program unpublished unless asked", () => {
     const parsed = parseProgramInput(valid);
     expect(parsed.ok && parsed.value.isPublished).toBe(false);

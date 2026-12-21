@@ -6,7 +6,7 @@ import { accessToday } from "@/features/workout-session/domain/today";
 import type { CheckoutOffer, MembershipCheckoutPrice } from "../domain/checkout";
 import type { MembershipPlanOffer, MembershipPriceOffer } from "../domain/membership-offers";
 import { CheckoutRejectedError, type EnrollmentRepository, TransferRefusedError } from "../application/ports";
-import { buildPreview, type PreviewRow, type OutlineBlock, type PaymentStatus, StorefrontOffer, StorefrontProgram, TransferPayment, TransferRefusal } from "../domain/storefront";
+import { type AccessMode, buildPreview, type PreviewRow, type OutlineBlock, type PaymentStatus, StorefrontOffer, StorefrontProgram, TransferPayment, TransferRefusal } from "../domain/storefront";
 
 // `offer_price` is the price in force (SQL function of program_offers, a computed column): the one rule for it.
 type OfferRow = { id: string; program_id: string; title: string; offer_price: number | string; access_months: number; is_active: boolean };
@@ -118,6 +118,7 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
             // A buyer who waits for the start has bought it too.
             preview: enrolled.has(id) || waiting.has(id) ? [] : buildPreview(previewRows.get(id) ?? []),
             accessFrom: program?.access_from ?? null,
+            accessMode: program?.access_mode ?? "months",
             waitingFrom: waiting.get(id) ?? null,
           };
         }),
@@ -260,7 +261,7 @@ export function isPermanentRefusal(code: string | undefined): boolean {
   return code.startsWith("22") || code.startsWith("23") || code === "P0002";
 }
 
-type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null; access_from?: string | null };
+type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null; access_from?: string | null; access_mode?: AccessMode };
 type WaitingRow = { program_id: string; starts_on: string; ends_on: string | null };
 type StorefrontOfferRow = {
   id: string;
