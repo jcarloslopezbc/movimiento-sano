@@ -6,7 +6,7 @@
 -- purchases) and grants the enrollment (block or whole program) by the same rule of every purchase.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(38);
 
 -- Fixtures (as postgres): one published program that starts later, sold by progress, with a block
 -- and a whole-program offer; transfers enabled with the bank details.
@@ -196,6 +196,19 @@ set local role anon;
 select throws_ok($$select public.claim_guest_payments()$$, '42501', null, 'a visitor cannot claim guest payments');
 reset role;
 select lives_ok($$select public.claim_guest_payments()$$, 'the service role may claim too');
+
+-- A userless pending transfer with no guest email (deleted account) is not a guest transfer:
+-- confirming it must mark it unfulfilled through grant_payment, never paid without access.
+insert into public.payments (user_id, email, program_id, offer_id, offer_periods, access_months, provider, provider_session_id, amount_mxn, status)
+values (null, null, '00000000-0000-0000-0000-00000000a801', '00000000-0000-0000-0000-00000000f801',
+        1, 12, 'transfer', 'MS-DEAD0001', 899, 'pending');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000008c0", "role": "authenticated"}';
+select results_eq(
+  $$select status::text from public.confirm_transfer((select id from public.payments where provider_session_id = 'MS-DEAD0001'))$$,
+  $$values ('unfulfilled')$$,
+  'confirming a userless transfer without a guest email marks it unfulfilled, not paid');
+reset role;
 
 select * from finish();
 rollback;

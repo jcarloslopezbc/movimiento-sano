@@ -65,13 +65,18 @@ begin
   if not public.is_staff() then
     raise exception 'only staff confirm transfers' using errcode = 'insufficient_privilege';
   end if;
-  select * into strict pay from public.payments where id = payment and provider = 'transfer';
-  if pay.user_id is null then
+  -- Lock the row: a concurrent `claim_guest_payments` must not link the payment between our read
+  -- and our update, or the transfer would end up owned, paid and without an enrollment. Under
+  -- READ COMMITTED, FOR UPDATE waits for the claim and re-reads its committed row.
+  select * into strict pay from public.payments where id = payment and provider = 'transfer' for update;
+  if pay.user_id is null and pay.email is not null then
     if pay.status = 'pending' then
       update public.payments set status = 'paid' where id = pay.id returning * into pay;
     end if;
     return pay;
   end if;
+  -- A userless row without a guest email (an account was deleted) is not a guest transfer:
+  -- `grant_payment` leaves it unfulfilled, like before this migration.
   return public.grant_payment(pay.id);
 end;
 $$;

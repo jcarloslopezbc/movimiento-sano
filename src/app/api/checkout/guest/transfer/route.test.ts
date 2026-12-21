@@ -57,7 +57,10 @@ describe("POST /api/checkout/guest/transfer", () => {
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("https://www.lauravizcaya.com/lanzamiento/transferencia?ref=MS-ABCD1234");
     expect(mocks.catalog.findLaunchOffer).toHaveBeenCalledWith("block");
-    expect(mocks.rpc).toHaveBeenCalledWith("request_guest_transfer", { offer: "offer-1", email: "ana@correo.com" });
+    expect(mocks.rpc).toHaveBeenCalledWith("request_guest_transfer", {
+      p_offer: "offer-1",
+      p_email: "ana@correo.com",
+    });
   });
 
   it("answers a JSON client with the reference", async () => {

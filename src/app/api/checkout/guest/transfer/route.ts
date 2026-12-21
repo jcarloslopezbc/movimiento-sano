@@ -46,7 +46,10 @@ export async function POST(request: Request) {
     const offer = await createSupabaseGuestOfferCatalog(service).findLaunchOffer(plan);
     if (!offer) return reject("no_disponible");
 
-    const { data, error } = await service.rpc("request_guest_transfer", { offer: offer.id, email: email.value });
+    const { data, error } = await service.rpc("request_guest_transfer", {
+      p_offer: offer.id,
+      p_email: email.value,
+    });
     if (error) {
       // Refused for good (transfers off, or the offer is not on sale); anything else is storage.
       if (error.code === "55000" || error.code === "P0002") return reject("no_disponible");
