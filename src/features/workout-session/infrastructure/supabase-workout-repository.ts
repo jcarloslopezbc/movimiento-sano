@@ -52,12 +52,20 @@ export async function programPosition(
   return row ? { position: { blockPosition: row.block_position, weekInBlock: row.week }, enrollmentId: row.enrollment_id } : null;
 }
 
+// The enrollments of hers in the program that are finished (`finished_on`, set by the database in the
+// "next week" step): the one holding her position tells whether logging is closed.
+async function finishedEnrollmentIds(supabase: SupabaseClient, userId: string, programId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("enrollments").select("id, finished_on").eq("user_id", userId).eq("program_id", programId);
+  if (error) fail("her finished enrollments", error);
+  return (data ?? []).filter((row) => row.finished_on != null).map((row) => row.id as string);
+}
+
 export function createSupabaseWorkoutRepository(supabase: SupabaseClient): WorkoutRepository {
   return {
     async activeEnrollment(userId, today) {
       const { data, error } = await supabase
         .from("enrollments")
-        .select("id, program_id, starts_on, program:programs(title, weeks_per_block)")
+        .select("id, program_id, starts_on, program:programs(title, weeks_per_block, access_mode)")
         .eq("user_id", userId)
         .eq("status", "active")
         .lte("starts_on", today)
@@ -68,9 +76,13 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         .limit(1)
         .maybeSingle();
       if (error) fail("the enrollment", error);
-      const program = data?.program as { title: string; weeks_per_block: number } | null | undefined;
+      const program = data?.program as { title: string; weeks_per_block: number; access_mode: "months" | "progress" } | null | undefined;
       if (!data || !program) return null;
-      const [blockCount, at] = await Promise.all([blockCountOf(supabase, data.program_id), programPosition(supabase, userId, data.program_id)]);
+      const [blockCount, at, finishedIds] = await Promise.all([
+        blockCountOf(supabase, data.program_id),
+        programPosition(supabase, userId, data.program_id),
+        finishedEnrollmentIds(supabase, userId, data.program_id),
+      ]);
       return {
         id: at?.enrollmentId ?? data.id,
         programId: data.program_id,
@@ -79,6 +91,9 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         blockCount,
         weeksPerBlock: program.weeks_per_block,
         position: at?.position ?? null,
+        // The enrollment holding her position is closed (odd/tasks/e27-strength-launch.md S7).
+        finished: finishedIds.includes(at?.enrollmentId ?? data.id),
+        byProgress: program.access_mode === "progress",
       };
     },
 

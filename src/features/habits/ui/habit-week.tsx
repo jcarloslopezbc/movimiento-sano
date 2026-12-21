@@ -81,7 +81,7 @@ export function HabitWeekCard({ week }: { week: HabitWeek }) {
                           type="checkbox"
                           aria-label={`${habit.title}, ${DAY_NAMES[index]}`}
                           checked={checked.has(key)}
-                          disabled={!day.open}
+                          disabled={!day.open || week.readOnly}
                           onChange={(event) => toggle(habit.id, day.date, event.target.checked)}
                           className="size-6 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-40"
                         />
@@ -93,6 +93,7 @@ export function HabitWeekCard({ week }: { week: HabitWeek }) {
             </tbody>
           </table>
         </div>
+        {week.readOnly ? <p className="text-sm text-muted-foreground">Terminaste tu programa: tus hábitos quedan solo para consulta.</p> : null}
         {message ? (
           <p role="alert" className="text-sm font-semibold text-destructive">
             {message}

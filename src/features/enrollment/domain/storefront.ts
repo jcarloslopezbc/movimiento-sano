@@ -5,6 +5,9 @@ import { formatLongDate } from "@/shared/domain/long-date";
 
 import type { MembershipPlanOffer } from "./membership-offers";
 
+// How a program's access works (mirrors `programs.access_mode`).
+export type AccessMode = "months" | "progress";
+
 export type StorefrontOffer = {
   id: string;
   title: string;
@@ -89,6 +92,8 @@ export type StorefrontProgram = {
   // Pre-sale (odd/tasks/e27-strength-launch.md S4): the day purchases of the program start on (YYYY-MM-DD),
   // known before her first purchase; null without one.
   accessFrom: string | null;
+  // How the access works (odd/tasks/e27-strength-launch.md S7): by months of the offer, or by progress.
+  accessMode: AccessMode;
   // The day her own purchase starts, only while it is still ahead (RLS keeps a waiting enrollment closed).
   waitingFrom: string | null;
 };
@@ -124,9 +129,12 @@ function plural(count: number, one: string, many: string): string {
 }
 
 // `blockCount`: how many blocks the program has (its outline, which lists every block).
-export type OfferContext = Pick<StorefrontProgram, "monthsPerPeriod" | "nextBlock" | "blockCount">;
+// `accessMode` (odd/tasks/e27-strength-launch.md S7) changes how the access is described; omitted = months.
+export type OfferContext = Pick<StorefrontProgram, "monthsPerPeriod" | "nextBlock" | "blockCount"> & { accessMode?: AccessMode };
 
 export type OfferView = { price: string; includes: string | null; access: string; regularPrice?: string; launchNote?: string };
+
+const PROGRESS_ACCESS = "Acceso por avance: entrena a tu ritmo; al terminar conservas tus rutinas para consultarlas.";
 
 // What an offer gives her: the block range counted from her next block (the same rule as
 // `grant_payment`: periods x months per period blocks, never past the program's last block).
@@ -137,7 +145,7 @@ export function presentOffer(
   return {
     price: formatPrice(offer.priceMxn),
     includes: includesLabel(offer, context),
-    access: `Acceso por ${plural(offer.accessMonths, "mes", "meses")}`,
+    access: context.accessMode === "progress" ? PROGRESS_ACCESS : `Acceso por ${plural(offer.accessMonths, "mes", "meses")}`,
     ...(offer.launch
       ? { regularPrice: formatPrice(offer.launch.regularPriceMxn), launchNote: `Precio de lanzamiento hasta el ${formatLongDate(offer.launch.until)}` }
       : {}),

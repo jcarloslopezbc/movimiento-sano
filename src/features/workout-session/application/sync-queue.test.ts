@@ -85,6 +85,22 @@ describe("flushQueue", () => {
     expect(result).toEqual({ sent: ["b"], rejected: [{ id: "a", message: "Revisa los datos de la serie." }], pending: 0 });
   });
 
+  // odd/tasks/e27-strength-launch.md S7: her program was finished while the sets waited on the phone.
+  it("drops every entry of a finished program once, so a later flush has nothing to retry", async () => {
+    const store = createMemoryQueueStore();
+    await enqueue(store, set("a"), 1);
+    await enqueue(store, set("b"), 2);
+    await enqueue(store, finish(), 3);
+    const refused: SendOutcome = { status: "rejected", message: "Si ya terminaste este programa, solo puedes consultarlo." };
+    const { sent, send } = recorder({ a: refused, b: refused, "finish:session": refused });
+    const first = await flushQueue(store, ME, send);
+    expect(first.rejected.map((item) => item.id)).toEqual(["a", "b", "finish:session"]);
+    expect(first.pending).toBe(0);
+    sent.length = 0;
+    expect(await flushQueue(store, ME, send)).toEqual({ sent: [], rejected: [], pending: 0 });
+    expect(sent).toEqual([]);
+  });
+
   it("sends the finish of a session after its sets, even a set edited after she finished", async () => {
     const store = createMemoryQueueStore();
     await enqueue(store, set("a"), 1);

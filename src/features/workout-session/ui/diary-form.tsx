@@ -18,8 +18,9 @@ const CHOICE = "inline-flex min-h-11 min-w-11 cursor-pointer items-center justif
 const FIELD = "w-full rounded-lg border border-input bg-card px-3.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25";
 const INITIAL: DiaryFormState = { status: "idle", message: null };
 
-export function SessionCloseCard({ diary }: { diary: SessionDiaryRecord }) {
-  const [editing, setEditing] = useState(() => !isDiaryFilled(diary));
+// `readOnly`: her program is finished (odd/tasks/e27-strength-launch.md S7), the diary is only read.
+export function SessionCloseCard({ diary, readOnly = false }: { diary: SessionDiaryRecord; readOnly?: boolean }) {
+  const [editing, setEditing] = useState(() => !readOnly && !isDiaryFilled(diary));
   const [state, action, pending] = useActionState(async (previous: DiaryFormState, form: FormData) => {
     const next = await saveDiaryAction(previous, form);
     if (next.status === "saved") setEditing(false);
@@ -109,9 +110,11 @@ export function SessionCloseCard({ diary }: { diary: SessionDiaryRecord }) {
               {current.feeling !== null ? <Answer label="¿Cómo te sentiste?">{current.feeling}</Answer> : null}
               {current.toImprove !== null ? <Answer label="¿En qué tienes que mejorar?">{current.toImprove}</Answer> : null}
             </dl>
-            <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setEditing(true)}>
-              Editar diario
-            </Button>
+            {readOnly ? null : (
+              <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setEditing(true)}>
+                Editar diario
+              </Button>
+            )}
           </section>
         )}
       </CardContent>

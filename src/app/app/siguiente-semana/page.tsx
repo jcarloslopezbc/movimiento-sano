@@ -21,6 +21,23 @@ async function NextWeek() {
   await requireOnboarded();
   const page = await loadNextWeek();
   if (page.status !== "ready") redirect("/app");
+  // The last week of what she bought in a program sold by progress: the same step finishes it (odd/tasks/e27-strength-launch.md S7).
+  if (!page.to && page.finishes) {
+    return (
+      <>
+        <header className="flex flex-col gap-1">
+          <p className="text-sm font-bold tracking-wide text-primary uppercase">
+            Bloque {page.from.blockPosition} · Semana {page.from.weekInBlock}
+          </p>
+          <h1 className="font-display text-2xl font-bold">Terminar lo que compraste</h1>
+        </header>
+        <p className="text-muted-foreground">
+          Es tu última semana. Al terminar, tus rutinas y tu progreso siguen disponibles para consultarlos, pero ya no podrás registrar series, diario, hábitos ni check-ins de este programa.
+        </p>
+        <NextWeekForm from={page.from} missingDays={page.missingDays} askCheckIn={page.askCheckIn} monthly={page.monthly} finishing />
+      </>
+    );
+  }
   if (!page.to) {
     return (
       <>

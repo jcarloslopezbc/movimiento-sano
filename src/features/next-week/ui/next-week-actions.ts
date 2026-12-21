@@ -51,6 +51,7 @@ export async function advanceAction(_previous: NextWeekFormState, form: FormData
   );
   switch (outcome.status) {
     case "advanced":
+    case "finished":
     case "moved_on":
       redirect("/app");
     case "stayed":

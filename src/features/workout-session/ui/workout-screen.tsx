@@ -9,6 +9,7 @@ import { Card } from "@/shared/ui/primitives/card";
 
 import { formatIntensity, formatRest } from "../domain/present";
 import { showsConcepts } from "../domain/concepts";
+import { isDiaryFilled } from "../domain/session-diary";
 import { ConceptsDialog } from "./concepts-dialog";
 import { DemoDialog } from "./demo-dialog";
 import { SessionCloseCard } from "./diary-form";
@@ -59,10 +60,12 @@ const GOAL_BADGES: Record<GoalTag, { label: string; variant: "default" | "warnin
 // `welcomeLink`: Today online adds the way back to her program welcome (odd/tasks/e23-welcome-unread.md S2).
 export function WorkoutScreen({ today, welcomeLink }: { today: WorkoutDay; welcomeLink?: React.ReactNode }) {
   const completed = today.completedDays.includes(today.day.dayIndex);
+  // A finished program is read-only (odd/tasks/e27-strength-launch.md S7): the routine without inputs.
+  const locked = completed || Boolean(today.finished);
   const rails = supersetRails(today.exercises);
   const dayVideo = playable(today.day.video);
   return (
-    <SessionProgressProvider total={completed ? 0 : countPlannedSets(today.exercises)} savedKeys={savedSetKeys(today.exercises)}>
+    <SessionProgressProvider total={locked ? 0 : countPlannedSets(today.exercises)} savedKeys={savedSetKeys(today.exercises)}>
       <RestTimerProvider>
         <div className="flex flex-col gap-4">
           <header className="sticky top-0 z-20 -mx-4 flex flex-col gap-1 border-b bg-background/95 px-4 pt-4 pb-3 backdrop-blur">
@@ -70,7 +73,7 @@ export function WorkoutScreen({ today, welcomeLink }: { today: WorkoutDay; welco
               <p className="eyebrow">
                 Bloque {today.blockPosition} · Semana {today.weekInBlock} · Día {today.day.dayIndex}
               </p>
-              {completed ? null : <SyncStatus />}
+              {locked ? null : <SyncStatus />}
             </div>
             <h1 className="text-[1.75rem]">{today.day.title}</h1>
             <p className="text-sm text-muted-foreground">
@@ -102,11 +105,11 @@ export function WorkoutScreen({ today, welcomeLink }: { today: WorkoutDay; welco
 
           <VersionSwitch today={today} />
 
-          {completed ? null : <SyncNotice />}
+          {locked ? null : <SyncNotice />}
 
           {completed ? (
-            today.diary ? (
-              <SessionCloseCard diary={today.diary} />
+            today.diary && !(today.finished && !isDiaryFilled(today.diary)) ? (
+              <SessionCloseCard diary={today.diary} readOnly={Boolean(today.finished)} />
             ) : (
               <p className="rounded-xl bg-success p-3 text-sm font-semibold text-success-foreground">Completado. ¡Buen trabajo!</p>
             )
@@ -150,13 +153,13 @@ export function WorkoutScreen({ today, welcomeLink }: { today: WorkoutDay; welco
                       <span className="text-xs text-muted-foreground">Alterna los ejercicios antes de descansar</span>
                     </div>
                   ) : null}
-                  <ExerciseCard exercise={exercise} today={today} completed={completed} />
+                  <ExerciseCard exercise={exercise} today={today} completed={locked} />
                 </li>
               );
             })}
           </ol>
 
-          {completed ? null : (
+          {locked ? null : (
             <div className="sticky bottom-(--student-nav-height) z-20 -mx-4 flex flex-col gap-2.5 border-t bg-card/95 px-4 py-3 backdrop-blur">
               <RestTimerBar />
               <FinishButton

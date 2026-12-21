@@ -32,7 +32,7 @@ describe("toProgramOutline", () => {
       title: "Guía anual",
       duration_weeks: 48,
       is_published: true,
-      months_per_period: 2, weeks_per_block: 4, description_md: null, access_from: null,
+      months_per_period: 2, weeks_per_block: 4, description_md: null, access_from: null, access_mode: "months",
       blocks: [
         {
           id: "b2",
@@ -852,6 +852,17 @@ describe("offers", () => {
     const omitted = fakeClient({ data: { id: "p1" } });
     await createSupabaseContentRepository(omitted.client).saveProgram(base, "p1");
     expect(omitted.calls.row).not.toHaveProperty("access_from");
+  });
+
+  // odd/tasks/e27-strength-launch.md S7: the access mode is written when sent, kept when omitted.
+  it("writes the access mode, and leaves the column alone when it is not sent", async () => {
+    const base = { slug: "guia-anual", title: "Guía anual", durationWeeks: 48, isPublished: false, monthsPerPeriod: 3, weeksPerBlock: 8 };
+    const sent = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(sent.client).saveProgram({ ...base, accessMode: "progress" }, "p1");
+    expect(sent.calls.row).toMatchObject({ access_mode: "progress" });
+    const omitted = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(omitted.client).saveProgram(base, "p1");
+    expect(omitted.calls.row).not.toHaveProperty("access_mode");
   });
 });
 

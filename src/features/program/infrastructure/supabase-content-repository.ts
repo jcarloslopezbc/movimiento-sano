@@ -3,7 +3,7 @@ import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContentRepository, WriteOutcome } from "../application/ports";
-import type { Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
+import type { AccessMode, Block, BlockInput, Program, ProgramInput, ProgramOutline, Week, WeekInput } from "../domain/program";
 import { type DayExercise, type DayExerciseInput, SET_UNITS, type SetGroup } from "../domain/day-exercise";
 import type { Exercise, ExerciseInput } from "../domain/exercise";
 import type { LibraryCategory, LibraryCategoryInput, LibraryItem, LibraryItemInput } from "../domain/library";
@@ -25,6 +25,7 @@ type ProgramRow = {
   weeks_per_block: number;
   description_md: string | null;
   access_from: string | null;
+  access_mode: AccessMode;
 };
 type WeekRow = { id: string; block_id: string; position: number; focus_md: string | null; is_published: boolean };
 type BlockRow = {
@@ -43,7 +44,7 @@ type BlockRow = {
   weeks?: WeekRow[];
 };
 
-const PROGRAM_COLUMNS = "id, slug, title, duration_weeks, is_published, months_per_period, weeks_per_block, description_md, access_from";
+const PROGRAM_COLUMNS = "id, slug, title, duration_weeks, is_published, months_per_period, weeks_per_block, description_md, access_from, access_mode";
 const BLOCK_COLUMNS =
   "id, program_id, position, title, quote, goal_md, guidelines_md, rpe_min, rpe_max, rir_target, fatigue_gate, progression_rule";
 const WEEK_COLUMNS = "id, block_id, position, focus_md, is_published";
@@ -59,6 +60,7 @@ export function toProgram(row: ProgramRow): Program {
     weeksPerBlock: row.weeks_per_block,
     description: row.description_md,
     accessFrom: row.access_from,
+    accessMode: row.access_mode,
   };
 }
 
@@ -124,6 +126,7 @@ function programRow(input: ProgramInput) {
     // Omitted when the form did not send it, so the column keeps its value.
     ...(input.description === undefined ? {} : { description_md: input.description }),
     ...(input.accessFrom === undefined ? {} : { access_from: input.accessFrom }),
+    ...(input.accessMode === undefined ? {} : { access_mode: input.accessMode }),
   };
 }
 

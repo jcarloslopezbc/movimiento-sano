@@ -14,6 +14,7 @@ function repository(overrides: Partial<HabitRepository> = {}): HabitRepository {
     checks: vi.fn(async () => [{ habitId: "h-1", day: "2026-12-07" }, { habitId: "h-1", day: "2026-12-09" }]),
     check: vi.fn(async () => undefined),
     uncheck: vi.fn(async () => undefined),
+    canLog: vi.fn(async () => true),
     ...overrides,
   };
 }
@@ -29,6 +30,12 @@ describe("readHabitWeek", () => {
       { id: "h-2", title: "Tomar dos litros de agua.", checked: [] },
     ]);
     expect(repo.checks).toHaveBeenCalledWith("u-1", "2026-12-07", "2026-12-13");
+  });
+
+  // odd/tasks/e27-strength-launch.md S7: a student whose programs are all finished only reads her habits.
+  it("is read-only when she can no longer log, and open otherwise", async () => {
+    expect((await readHabitWeek(repository({ canLog: vi.fn(async () => false) }), { userId: "u-1", today: "2026-12-09" })).readOnly).toBe(true);
+    expect((await readHabitWeek(repository(), { userId: "u-1", today: "2026-12-09" })).readOnly).toBe(false);
   });
 });
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 
-import { BLOCK_LENGTHS, type Block, DEFAULT_MONTHS_PER_PERIOD, DEFAULT_WEEKS_PER_BLOCK, type Program, type ProgramOutline, type Week } from "@/features/program/domain/program";
+import { type AccessMode, BLOCK_LENGTHS, type Block, DEFAULT_ACCESS_MODE, DEFAULT_MONTHS_PER_PERIOD, DEFAULT_WEEKS_PER_BLOCK, type Program, type ProgramOutline, type Week } from "@/features/program/domain/program";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { CheckboxField, FormMessage, MarkdownField, SelectField, TextField } from "./fields";
@@ -18,6 +18,11 @@ import {
   saveProgramAction,
   saveWeekAction,
 } from "./program-actions";
+
+const ACCESS_MODE_OPTIONS: ReadonlyArray<{ value: AccessMode; label: string }> = [
+  { value: "months", label: "Por meses (según la oferta)" },
+  { value: "progress", label: "Por avance: registra hasta terminar lo que compró; después solo consulta" },
+];
 
 export function ProgramForm({ program }: { program?: Program }) {
   const [state, action, pending] = useActionState(saveProgramAction.bind(null, program?.id ?? null), IDLE);
@@ -54,6 +59,13 @@ export function ProgramForm({ program }: { program?: Program }) {
         state={state}
         defaultValue={String(program?.weeksPerBlock ?? DEFAULT_WEEKS_PER_BLOCK)}
         options={BLOCK_LENGTHS.map((weeks) => ({ value: String(weeks), label: `${weeks} semanas` }))}
+      />
+      <SelectField
+        name="accessMode"
+        label="Duración del acceso"
+        state={state}
+        defaultValue={program?.accessMode ?? DEFAULT_ACCESS_MODE}
+        options={ACCESS_MODE_OPTIONS}
       />
       <TextField
         name="accessFrom"

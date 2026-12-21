@@ -12,7 +12,22 @@ export type Video = { provider: "bunny" | "youtube" | "loom"; providerId: string
 // The enrollment the app shows and where she is in its program (odd/tasks/e21-week-by-completion.md S2):
 // the position is stored in the database (`program_position`), never computed from dates; `id` is the
 // enrollment that holds her current block, where her sessions and check-ins go.
-export type ActiveEnrollment = { id: string; programId: string; programTitle: string; startsOn: string; blockCount: number; weeksPerBlock: number; position: Position | null };
+// `finished`: the enrollment holding her position is closed (odd/tasks/e27-strength-launch.md S7): she reads
+// the program, nothing new is logged; `byProgress`: the program is sold by progress, so finishing is possible.
+export type ActiveEnrollment = {
+  id: string;
+  programId: string;
+  programTitle: string;
+  startsOn: string;
+  blockCount: number;
+  weeksPerBlock: number;
+  position: Position | null;
+  finished?: boolean;
+  byProgress?: boolean;
+};
+
+// What she finished in a program sold by progress: the whole program or the blocks she bought.
+export type FinishedProgram = { scope: "program" | "blocks"; firstBlock: number; lastBlock: number; canBuyMore: boolean };
 export type Environment = "gym" | "home";
 export type Profile = { environment: Environment; level: "basic" | "intermediate" | "advanced" };
 export type Routine = { templateId: string; title: string; weekOffset: number };
@@ -67,4 +82,6 @@ export type Today =
       exercises: LoggedExercise[];
       // The diary of the day once completed (odd/tasks/e14-wix-parity.md S3); null while pending or unwritten.
       diary: SessionDiaryRecord | null;
+      // Her program is finished (odd/tasks/e27-strength-launch.md S7): the routine is shown without inputs.
+      finished?: FinishedProgram;
     };

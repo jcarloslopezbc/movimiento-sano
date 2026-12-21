@@ -69,6 +69,7 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   goalTag: { invalid: CHOOSE },
   progressionRule: { invalid: CHOOSE },
   description: { out_of_range: "Máximo 4000 caracteres." },
+  accessMode: { invalid: "Elige cómo dura el acceso." },
   accessFrom: { invalid: "Usa una fecha real con el formato AAAA-MM-DD (por ejemplo 2027-01-15)." },
   durationWeeks: { invalid: WHOLE_NUMBER, out_of_range: "Debe ser al menos 1." },
   blockPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número de 1 en adelante." },
