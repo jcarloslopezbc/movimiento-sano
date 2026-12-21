@@ -12,14 +12,15 @@ import { AppOutdatedNotice } from "@/features/workout-session/ui/app-outdated-no
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      {/* Guided PWA install on first entry; dismissible and in the page flow, never over the
+          content or the bottom tabs (odd/tasks/app-launch-sale.md T4). */}
+      <InstallGuide />
       {children}
       <Suspense>
         <StudentBottomNav />
       </Suspense>
       <OfflineLinkGuard />
       <AppOutdatedNotice />
-      {/* Guided PWA install on first entry; dismissible, never blocks training (odd/tasks/app-launch-sale.md T4). */}
-      <InstallGuide />
     </>
   );
 }

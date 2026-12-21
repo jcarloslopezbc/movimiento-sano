@@ -16,11 +16,25 @@ import {
 } from "../domain/install";
 import { promptInstall, readInstallPromptSnapshot, subscribeInstallPrompt } from "./install-prompt-store";
 
-// The banner shares the fixed placement above the bottom tabs with the other notices
-// (student-shell, e20-offline-today.md S5).
-const BANNER_PLACEMENT =
-  "fixed inset-x-4 bottom-[calc(var(--student-nav-height)+0.75rem)] z-40 mx-auto max-w-2xl";
-const BUTTON_PLACEMENT = "fixed end-4 bottom-[calc(var(--student-nav-height)+0.75rem)] z-30";
+// The guide lives in the page flow at the top of the student app, never over the content or the
+// bottom tabs: a fixed overlay intercepted clicks on mobile (e2e mobile-chrome failures).
+const GUIDE_PLACEMENT = "mx-auto my-3 w-[calc(100%-2rem)] max-w-2xl";
+
+function readDismissed(): boolean {
+  try {
+    return isInstallGuideDismissed(window.localStorage);
+  } catch {
+    return false;
+  }
+}
+
+function writeDismissed(): void {
+  try {
+    dismissInstallGuide(window.localStorage);
+  } catch {
+    // Storage can be blocked (private modes): the guide stays dismissible for this visit.
+  }
+}
 
 type GuideEnvironment = { platform: InstallPlatform; installed: boolean; dismissed: boolean };
 
@@ -34,13 +48,13 @@ const notifyEnvironment = () => environmentListeners.forEach((listener) => liste
 function loadEnvironment() {
   environment = {
     ...readEnvironment(),
-    dismissed: isInstallGuideDismissed(window.localStorage),
+    dismissed: readDismissed(),
   };
   notifyEnvironment();
 }
 
 function dismissEnvironment() {
-  dismissInstallGuide(window.localStorage);
+  writeDismissed();
   if (environment) environment = { ...environment, dismissed: true };
   notifyEnvironment();
 }
@@ -132,7 +146,7 @@ export function InstallGuide() {
         role="dialog"
         aria-modal={false}
         aria-labelledby="install-guide-title"
-        className={`${BANNER_PLACEMENT} rounded-xl border bg-card p-4 shadow-raised outline-none`}
+        className={`${GUIDE_PLACEMENT} rounded-xl border bg-card p-4 shadow-raised outline-none`}
       >
         <h2 id="install-guide-title" className="font-display text-base font-bold">
           {mode === "prompt" ? "Instala Movimiento Sano en tu teléfono" : steps.title}
@@ -161,17 +175,13 @@ export function InstallGuide() {
     );
   }
 
-  // She dismissed the guide: a small way back in, without asking her every visit.
+  // She dismissed the guide: a small in-flow way back in, without asking her every visit.
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="sm"
-      onClick={() => setRevealed(true)}
-      className={BUTTON_PLACEMENT}
-    >
-      <Download aria-hidden={true} data-icon="inline-start" />
-      Instalar app
-    </Button>
+    <div className={GUIDE_PLACEMENT}>
+      <Button type="button" variant="secondary" size="sm" onClick={() => setRevealed(true)}>
+        <Download aria-hidden={true} data-icon="inline-start" />
+        Instalar app
+      </Button>
+    </div>
   );
 }
