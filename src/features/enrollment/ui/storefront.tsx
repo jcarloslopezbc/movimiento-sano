@@ -43,7 +43,9 @@ function LockedPreview({ heading, blocks }: { heading: string; blocks: PreviewBl
                     {block.weeks.map((week) => (
                       <li key={week.position} className="flex flex-col gap-0.5">
                         <span className="font-semibold">Semana {week.position}</span>
-                        {week.days.length > 0 ? (
+                        {!week.published ? (
+                          <span className="text-muted-foreground">Próximamente</span>
+                        ) : week.days.length > 0 ? (
                           <ul className="flex flex-col gap-0.5 text-muted-foreground">
                             {week.days.map((day) => (
                               <li key={day.index}>{dayLabel(day)}</li>

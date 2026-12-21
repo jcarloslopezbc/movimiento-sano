@@ -25,13 +25,19 @@ export async function readToday(
   const position = enrollment.position;
   if (!position) return { status: "not_started", programTitle: enrollment.programTitle, startsOn: enrollment.startsOn };
   const completedRead = settledLater(repository.completedDays(enrollment.id, position.blockPosition, position.weekInBlock));
+  const openRead = settledLater(repository.weekPublished(enrollment.programId, position.blockPosition, position.weekInBlock));
   const profile = await profileRead;
   if (!profile) return { status: "no_onboarding" };
 
   const block = await repository.block(enrollment.programId, position.blockPosition);
   const found = block ? await repository.routinesForBlock(block.id, profile.level) : [];
   const notReady = { status: "no_routine", programTitle: enrollment.programTitle, blockPosition: position.blockPosition, blockTitle: block?.title ?? null } as const;
-  if (!block || found.length === 0) return notReady;
+  // Her week is not published (staff have not opened it yet): she is told, not left waiting for a routine (S6).
+  const weekSoon = { ...notReady, status: "week_soon", weekInBlock: position.weekInBlock } as const;
+  if (block && !(await openRead)) return weekSoon;
+  if (!block) return notReady;
+  // No routine she can read: every version of her level is unpublished, or there is none yet.
+  if (found.length === 0) return (await repository.unpublishedVersions(block.id, profile.level)).length > 0 ? weekSoon : notReady;
 
   // Her onboarding environment first: it opens by default and leads the switch.
   const routines = [...found].sort((a, b) => Number(b.environment === profile.environment) - Number(a.environment === profile.environment));
@@ -45,6 +51,9 @@ export async function readToday(
   const dayIndex = request.dayIndex && dayIndexes.includes(request.dayIndex) ? request.dayIndex : next;
   const having = weeks.filter((week) => week.days.some((day) => day.dayIndex === dayIndex));
   const shown = having.find((week) => week.routine.environment === request.environment) ?? having[0]!;
+  // Her version is unpublished: the one shown instead is published, and she is told (never a silent fallback).
+  const unpublished = found.some((candidate) => candidate.environment === profile.environment) ? [] : await repository.unpublishedVersions(block.id, profile.level);
+  const unpublishedVersion = unpublished.includes(profile.environment) ? profile.environment : null;
   const routine = shown.routine;
   const day = shown.days.find((candidate) => candidate.dayIndex === dayIndex)!;
   const days = dayIndexes.map((index) => (index === dayIndex ? day : weeks.flatMap((week) => week.days).find((candidate) => candidate.dayIndex === index)!));
@@ -73,6 +82,7 @@ export async function readToday(
     routineTitle: routine.title,
     environment: routine.environment,
     versions: having.map((week) => week.routine.environment),
+    ...(unpublishedVersion ? { unpublishedVersion } : {}),
     days,
     nextDayIndex: next,
     completedDays,

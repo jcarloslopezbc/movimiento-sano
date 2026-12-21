@@ -29,6 +29,7 @@ function repository(overrides: Partial<ProgressRepository> = {}): ProgressReposi
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
     blocks: vi.fn(async () => BLOCKS),
     routines: vi.fn(async () => [1, 2, 3].map((blockPosition) => ({ blockPosition, weekOffset: 0, days: DAYS }))),
+    unpublishedWeeks: vi.fn(async () => []),
     completedSessions: vi.fn(async () => []),
     weightedSets: vi.fn(async () => []),
     ...overrides,
@@ -147,5 +148,19 @@ describe("readProgress", () => {
     const progress = await readProgress(repo, { userId: "u-1", today: "2027-01-04" });
     // Block weeks 1-2 map to routine weeks 7-8; weeks 3-4 would be routine weeks 9-10 (no day).
     expect(progress).toMatchObject({ blocks: expect.arrayContaining([expect.objectContaining({ position: 2, prescribed: 2 })]) });
+  });
+
+  // odd/tasks/e27-strength-launch.md S6: the days of an unpublished week are not prescribed to her yet.
+  it("does not count the days prescribed in a week that is not published", async () => {
+    const repo = repository({
+      activeEnrollment: vi.fn(async () => ({ ...ENROLLMENT, position: { blockPosition: 2, weekInBlock: 3 } })),
+      routines: vi.fn(async () => [{ blockPosition: 2, weekOffset: 0, days: DAYS }]),
+      unpublishedWeeks: vi.fn(async () => [{ blockPosition: 2, week: 2 }]),
+    });
+    const progress = await readProgress(repo, { userId: "u-1", today: "2027-01-04" });
+    if (progress.status !== "ready") throw new Error("not ready");
+    // Weeks 1 and 3 elapsed with 2 days each; week 2 is not published.
+    expect(progress.adherence).toMatchObject({ prescribed: 4 });
+    expect(progress.blocks[1]).toMatchObject({ prescribed: 6 });
   });
 });

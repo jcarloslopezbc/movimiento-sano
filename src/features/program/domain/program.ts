@@ -78,11 +78,14 @@ export type BlockInput = {
 export type WeekInput = {
   position: number;
   focusMd: string | null;
+  // Students read the days of a published week only (odd/tasks/e27-strength-launch.md S6). Left out
+  // when the form did not send it, so the column keeps its value (true for a new week).
+  isPublished?: boolean;
 };
 
 export type Program = ProgramInput & { id: string };
 export type Block = BlockInput & { id: string; programId: string };
-export type Week = WeekInput & { id: string; blockId: string };
+export type Week = WeekInput & { id: string; blockId: string; isPublished: boolean };
 export type ProgramOutline = Program & { blocks: Array<Block & { weeks: Week[] }> };
 
 
@@ -153,6 +156,7 @@ export function parseWeekInput(raw: Raw<WeekInput>, weeksPerBlock: number): Vali
   return collect<WeekInput>({
     position: integer(raw.position, 1, weeksPerBlock),
     focusMd: optionalText(raw.focusMd),
+    isPublished: raw.isPublished === undefined ? { value: undefined } : { value: checked(raw.isPublished) },
   });
 }
 

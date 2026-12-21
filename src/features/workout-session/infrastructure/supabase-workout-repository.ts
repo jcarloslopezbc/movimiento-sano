@@ -7,7 +7,7 @@ import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
 
 import { RefusedWriteError, type WorkoutRepository } from "../application/ports";
 import type { Position } from "../domain/today";
-import type { ExerciseSession, LoggedSet, RoutineVersion, SetValues, Video } from "../domain/workout";
+import type { Environment, ExerciseSession, LoggedSet, RoutineVersion, SetValues, Video } from "../domain/workout";
 import { writeError } from "./write-error";
 
 // Student client: RLS returns only what she has unlocked (blocks, routines, days, exercises,
@@ -139,6 +139,19 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       });
       // One routine per environment: hers, else the one for every level.
       return pickRoutinePerEnvironment(versions).map(({ environment, templateId, title, weekOffset }) => ({ environment, templateId, title, weekOffset }));
+    },
+
+    async weekPublished(programId, blockPosition, week) {
+      const { data, error } = await supabase.rpc("program_week_published", { program: programId, block_position: blockPosition, week });
+      if (error) fail("whether the week is published", error);
+      return data !== false;
+    },
+
+    async unpublishedVersions(blockId, level) {
+      const { data, error } = await supabase.rpc("block_unpublished_versions", { block: blockId });
+      if (error) fail("the unpublished versions", error);
+      const rows = (data ?? []) as { environment: Environment; level: string | null }[];
+      return [...new Set(rows.filter((row) => row.level === null || row.level === level).map((row) => row.environment))];
     },
 
     async days(templateId, week) {
@@ -359,6 +372,8 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
         missing_days: missingDays,
         reason,
       });
+      // The week she would enter is not published: she stays where she is (S6), the screen says so.
+      if (error?.message.startsWith("week_not_open:")) return { position: from, moved: false };
       if (error) throw new Error(`Could not advance the week: ${error.message}`, { cause: error });
       const row = ((data ?? []) as { block_position: number; week: number; moved: boolean }[])[0];
       if (!row) throw new Error("Could not advance the week: no answer");

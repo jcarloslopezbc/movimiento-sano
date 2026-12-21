@@ -31,6 +31,8 @@ function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutReposito
     upcomingEnrollment: vi.fn(async () => null),
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
     block: vi.fn(async () => ({ id: "b-1", title: "Bloque 1" })),
+    weekPublished: vi.fn(async () => true),
+    unpublishedVersions: vi.fn(async () => []),
     blockProgression: vi.fn(async () => null),
     routinesForBlock: vi.fn(async () => [HOME, GYM]),
     days: vi.fn(async (templateId: string) => (templateId === "t-home" ? HOME_DAYS : GYM_DAYS)),

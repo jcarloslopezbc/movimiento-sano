@@ -5,6 +5,7 @@
 
 import type { LinkedVideo } from "./video";
 import {
+  checked,
   collect,
   type FieldResult,
   integer,
@@ -32,6 +33,9 @@ export type TemplateInput = {
   coverWeeks: number;
   // How the routine progresses week by week (Markdown), optional.
   progressionMd: string | null;
+  // Students read the days of a published version only (odd/tasks/e27-strength-launch.md S6). Left
+  // out when the form did not send it, so the column keeps its value (true for a new routine).
+  isPublished?: boolean;
 };
 
 export type DayInput = {
@@ -50,6 +54,7 @@ export type WorkoutDay = DayInput & { id: string; templateId: string; videoId: s
 export type BlockMapping = BlockMappingInput & { id: string; templateId: string };
 export type WorkoutTemplate = TemplateInput & {
   id: string;
+  isPublished: boolean;
   programId: string;
   days: WorkoutDay[];
   blocks: BlockMapping[];
@@ -62,6 +67,7 @@ export function parseTemplateInput(raw: Raw<TemplateInput>): Validated<TemplateI
     title: requiredText(raw.title),
     coverWeeks: integer(raw.coverWeeks, 1, MAX_SMALLINT),
     progressionMd: optionalText(raw.progressionMd),
+    isPublished: raw.isPublished === undefined ? { value: undefined } : { value: checked(raw.isPublished) },
   });
 }
 

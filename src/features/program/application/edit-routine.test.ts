@@ -16,6 +16,7 @@ const template: WorkoutTemplate = {
   id: "t1",
   programId: "p1",
   environment: "gym",
+  isPublished: true,
   level: "basic",
   title: "Gym",
   coverWeeks: 8,

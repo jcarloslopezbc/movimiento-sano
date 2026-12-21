@@ -10,6 +10,8 @@ const READS = [
   "activeEnrollment",
   "profile",
   "block",
+  "weekPublished",
+  "unpublishedVersions",
   "blockProgression",
   "routinesForBlock",
   "days",

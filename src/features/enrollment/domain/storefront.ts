@@ -23,7 +23,9 @@ export type OutlineBlock = { period: number; position: number; title: string; pu
 // The locked breakdown of a program she has not bought (odd/tasks/e27-strength-launch.md S3):
 // names only, never exercises, sets, videos or guidelines.
 export type PreviewDay = { index: number; title: string };
-export type PreviewWeek = { position: number; days: PreviewDay[] };
+// `published` false: the week is not published yet, the storefront says "Próximamente" instead of its days
+// (odd/tasks/e27-strength-launch.md S6).
+export type PreviewWeek = { position: number; published: boolean; days: PreviewDay[] };
 export type PreviewBlock = { position: number; title: string; goal: string | null; weeks: PreviewWeek[] };
 
 // One row of `storefront_program_preview()`: a block, and one of its days when it has any.
@@ -36,6 +38,7 @@ export type PreviewRow = {
   week_position: number | null;
   day_index: number | null;
   day_title: string | null;
+  week_published: boolean;
 };
 
 // Rows (already ordered) to blocks, each with every week 1..weeks_per_block, empty ones included.
@@ -48,9 +51,14 @@ export function buildPreview(rows: readonly PreviewRow[]): PreviewBlock[] {
         position: row.block_position,
         title: row.block_title,
         goal: row.block_goal_md,
-        weeks: Array.from({ length: row.weeks_per_block }, (_, index) => ({ position: index + 1, days: [] })),
+        weeks: Array.from({ length: row.weeks_per_block }, (_, index) => ({ position: index + 1, published: true, days: [] })),
       };
       blocks.set(row.block_position, block);
+    }
+    if (row.week_position !== null && !row.week_published) {
+      const closed = block.weeks.find((week) => week.position === row.week_position);
+      if (closed) closed.published = false;
+      continue;
     }
     if (row.week_position === null || row.day_index === null || row.day_title === null) continue;
     block.weeks.find((week) => week.position === row.week_position)?.days.push({ index: row.day_index, title: row.day_title });

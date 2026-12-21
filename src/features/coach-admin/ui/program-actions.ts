@@ -32,7 +32,7 @@ const BLOCK_FIELDS = [
   "fatigueGate",
   "progressionRule",
 ] as const;
-const WEEK_FIELDS = ["position", "focusMd"] as const;
+const WEEK_FIELDS = ["position", "focusMd", "isPublished"] as const;
 
 function read<F extends string>(formData: FormData, fields: readonly F[]): Record<F, string> {
   const values = {} as Record<F, string>;

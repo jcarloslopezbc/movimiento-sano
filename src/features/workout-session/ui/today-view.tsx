@@ -28,6 +28,14 @@ function Message({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+const VERSION_NAMES = { gym: "de gimnasio", home: "en casa" } as const;
+
+// Her version is not published (odd/tasks/e27-strength-launch.md S6): the other one is shown, and she is told.
+function unpublishedVersionNotice(unpublished: "gym" | "home"): string {
+  const other = unpublished === "gym" ? "home" : "gym";
+  return `La versión ${VERSION_NAMES[unpublished]} todavía no está publicada. Mientras tanto puedes entrenar la versión ${VERSION_NAMES[other]}.`;
+}
+
 // `welcomeLink`: the way back to her program welcome, shown next to the program name.
 export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeLink?: React.ReactNode }) {
   switch (today.status) {
@@ -68,6 +76,16 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
           <ProgramsLink />
         </Message>
       );
+    case "week_soon":
+      return (
+        <Message title={`La semana ${today.weekInBlock} se abre pronto.`}>
+          <p className="text-muted-foreground">
+            {today.programTitle}, bloque {today.blockPosition}
+            {today.blockTitle ? `: ${today.blockTitle}` : ""}. Tu coach la publicará en cuanto esté lista y la verás aquí.
+          </p>
+          <ProgramsLink />
+        </Message>
+      );
     case "ready": {
       // The next-week button (odd/tasks/e21-week-by-completion.md S3): above the workout once the week
       // is done, so it is the first thing she sees; below it while days are pending.
@@ -85,6 +103,11 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
                 </Suspense>
               }
             />
+          ) : null}
+          {shown.unpublishedVersion ? (
+            <p role="status" className="rounded-lg bg-muted px-4 py-3 text-sm">
+              {unpublishedVersionNotice(shown.unpublishedVersion)}
+            </p>
           ) : null}
           <TodayDays shown={shown} week={today.week} welcomeLink={welcomeLink} />
           {weekDone ? null : <NextWeekCard weekDone={false} />}
