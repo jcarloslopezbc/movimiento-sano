@@ -205,6 +205,7 @@ describe("readStorefront for a student who bought the program", () => {
     const rows: Record<string, unknown> = {
       program_offers: [],
       programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1, description_md: "Descripción" }],
+      enrollments: [{ program_id: "pg1", starts_on: "2020-01-01", ends_on: null }],
       payment_settings: null,
       membership_plans: [],
       membership_prices: [],
@@ -231,6 +232,56 @@ describe("readStorefront for a student who bought the program", () => {
     const [program] = (await createSupabaseEnrollmentRepository(supabase).readStorefront("student-1")).programs;
     expect(program?.outline).toEqual([{ period: 1, position: 1, title: "Fuerza 01", purchased: true, unlocked: true }]);
     expect(program?.preview).toEqual([]);
+  });
+});
+
+describe("readStorefront for a staff account that also has a purchase", () => {
+  // Staff read every program row (RLS lets them manage them): only her own enrollments make a
+  // program hers, and the storefront fields of a program on sale come from storefront_programs().
+  it("keeps the locked preview and the access mode of a program she has not bought", async () => {
+    const rows: Record<string, unknown> = {
+      program_offers: [{ id: "o2", program_id: "pg2", title: "Un bloque", price_mxn: "998.00", offer_price: "899.00", promo_until: "2026-12-31", periods: 1, access_months: 12 }],
+      programs: [
+        { id: "pg1", title: "Mujer Fuerte", months_per_period: 2, description_md: null, weeks_per_block: 4, access_from: null, access_mode: "months" },
+        { id: "pg2", title: "Sistema de Fuerza Progresiva", months_per_period: 1, description_md: "Descripción", weeks_per_block: 8, access_from: null, access_mode: "months" },
+      ],
+      enrollments: [{ program_id: "pg1", starts_on: "2020-01-01", ends_on: null }],
+      payment_settings: null,
+      membership_plans: [],
+      membership_prices: [],
+    };
+    const rpcs: Record<string, unknown> = {
+      storefront_programs: [{ id: "pg2", title: "Sistema de Fuerza Progresiva", months_per_period: 1, description_md: "Descripción", access_from: "2027-01-15", access_mode: "progress", weeks_per_block: 8 }],
+      storefront_program_preview: [
+        { program_id: "pg2", block_position: 1, block_title: "Fuerza 01", block_goal_md: null, weeks_per_block: 8, week_position: 1, day_index: 1, day_title: "Tren inferior", week_published: true },
+      ],
+      next_purchasable_blocks: [{ program_id: "pg2", next_block: 1 }],
+      program_block_counts: [{ program_id: "pg2", block_count: 6 }],
+      program_outline: [{ period: 1, block_position: 1, block_title: "Semana 1", purchased: true, unlocked: true }],
+      membership_plan_programs_on_sale: [],
+    };
+    const supabase = {
+      from: (table: string) => {
+        const result = { data: rows[table] ?? null, error: null };
+        const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
+        for (const method of ["select", "eq", "gt", "order"]) chain[method] = () => chain;
+        return chain;
+      },
+      rpc: async (name: string) => ({ data: rpcs[name] ?? null, error: null }),
+    } as unknown as SupabaseClient;
+    const { programs } = await createSupabaseEnrollmentRepository(supabase).readStorefront("staff-1");
+    const bought = programs.find((program) => program.id === "pg1");
+    expect(bought).toMatchObject({ outline: [{ period: 1, position: 1, title: "Semana 1", purchased: true, unlocked: true }], preview: [] });
+    const onSale = programs.find((program) => program.id === "pg2");
+    expect(onSale).toMatchObject({
+      accessFrom: "2027-01-15",
+      accessMode: "progress",
+      weeksPerBlock: 8,
+      outline: [],
+      preview: [{ position: 1, title: "Fuerza 01", goal: null }],
+    });
+    expect(onSale?.preview[0]?.weeks).toHaveLength(8);
+    expect(onSale?.preview[0]?.weeks[0]).toEqual({ position: 1, published: true, days: [{ index: 1, title: "Tren inferior" }] });
   });
 });
 
