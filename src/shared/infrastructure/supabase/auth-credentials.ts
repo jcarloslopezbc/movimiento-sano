@@ -16,6 +16,28 @@ export function clientIpFrom(forwardedFor: string | null | undefined): string | 
   return last && !last.includes("%") && isIP(last) !== 0 ? last : undefined;
 }
 
+// The public checkout endpoints can also be reached through the landing nginx proxy: it overwrites
+// `X-Client-IP` with the real TCP peer (`$remote_addr`), while the app's reverse proxy appends the
+// landing proxy's own address as the last X-Forwarded-For entry. `X-Client-IP` is trusted ONLY when
+// that last entry is a landing proxy listed in `LANDING_PROXY_IPS`; a direct caller cannot forge it
+// (their own address ends the chain) and can never bypass the per-IP limit by rotating the header.
+// Otherwise the limiter keys on the last X-Forwarded-For entry, like the sign-up limit.
+export function checkoutIpFrom(
+  forwardedFor: string | null | undefined,
+  clientIp: string | null | undefined,
+  trustedProxies: string | null | undefined = process.env.LANDING_PROXY_IPS,
+): string | undefined {
+  const proxy = clientIpFrom(forwardedFor);
+  const trusted = (trustedProxies ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (!proxy || !trusted.includes(proxy)) return proxy;
+  const direct = clientIp?.split(",")[0]?.trim();
+  if (direct && !direct.includes("%") && isIP(direct) !== 0) return direct;
+  return proxy;
+}
+
 export type SupabaseAuthCredentials = { key: string; headers: Record<string, string> };
 
 export function supabaseAuthCredentials(

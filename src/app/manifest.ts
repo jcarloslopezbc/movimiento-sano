@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description:
       "Programas de entrenamiento: fuerza, movimiento consciente y prevención de lesiones.",
     lang: "es-MX",
-    start_url: "/",
+    start_url: "/app",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

@@ -373,3 +373,23 @@ describe("readStorefront with many programs on sale", () => {
     expect(rpc).toHaveBeenCalledTimes(5);
   });
 });
+
+describe("recordGuestCheckout", () => {
+  it("calls record_guest_checkout with the parameter names its SQL signature declares", async () => {
+    const { supabase, rpc } = fakeClient({});
+    await createSupabaseEnrollmentRepository(supabase).recordGuestCheckout({
+      sessionId: "cs_guest_1",
+      email: "ana@correo.com",
+      offerId: "offer-1",
+      amountMxn: 899,
+      paid: true,
+    });
+    expect(rpc).toHaveBeenCalledWith("record_guest_checkout", {
+      p_session: "cs_guest_1",
+      p_email: "ana@correo.com",
+      p_offer: "offer-1",
+      p_amount: 899,
+      p_paid: true,
+    });
+  });
+});

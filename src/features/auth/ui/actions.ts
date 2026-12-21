@@ -25,6 +25,7 @@ import { LOGIN_PATH } from "../domain/route-guard";
 import { safeNextPath } from "../domain/credentials";
 import { createSupabaseAccountRegistry } from "../infrastructure/supabase-account-registry";
 import { createSupabaseAuthGateway } from "../infrastructure/supabase-auth-gateway";
+import { claimGuestPaymentsAfterSignIn } from "../infrastructure/supabase-guest-payments";
 import { createTurnstileVerifier, readTurnstileEnv } from "../infrastructure/cloudflare-turnstile";
 import {
   LOGIN_MESSAGES,
@@ -90,6 +91,8 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
     );
     switch (result.status) {
       case "signed_in":
+        // A paid guest purchase made with this email is linked and granted here (T3); never blocks login.
+        await claimGuestPaymentsAfterSignIn();
         redirect(safeNextPath(field(formData, "next")));
       case "invalid_email":
         return { step: "password", email, error: LOGIN_MESSAGES.invalidEmail };
@@ -141,6 +144,8 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
   const result = await verifyLoginCode(await gateway(), email, field(formData, "code"));
   switch (result.status) {
     case "signed_in":
+      // A paid guest purchase made with this email is linked and granted here (T3); never blocks login.
+      await claimGuestPaymentsAfterSignIn();
       redirect(safeNextPath(field(formData, "next")));
     case "invalid_email":
       return { step: "email", email, error: LOGIN_MESSAGES.invalidEmail };

@@ -20,6 +20,8 @@ export function fakeEnrollmentRepository(overrides: Partial<EnrollmentRepository
     getOffer: vi.fn(async () => OFFER),
     nextPurchasableBlock: vi.fn(async () => 1),
     recordCheckout: vi.fn(async () => {}),
+    recordGuestCheckout: vi.fn(async () => {}),
+    getProgram: vi.fn(async () => ({ title: "Programa", accessFrom: null as string | null })),
     readStorefront: vi.fn(async () => ({ transfersEnabled: false, programs: [], plans: [] })),
     requestTransfer: vi.fn(async () => ({ reference: "MS-ABCD1234", amountMxn: OFFER.priceMxn, status: "pending" as const })),
     getTransfer: vi.fn(async () => null),
@@ -37,6 +39,7 @@ export function fakeEnrollmentRepository(overrides: Partial<EnrollmentRepository
 export function fakePaymentGateway(overrides: Partial<PaymentGateway> = {}): PaymentGateway {
   return {
     createCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/session" })),
+    createGuestCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/guest" })),
     createReviewCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/review" })),
     createMembershipCheckoutSession: vi.fn(async () => ({ url: "https://checkout.example/membership" })),
     createMembershipSubscriptionSession: vi.fn(async () => ({ url: "https://checkout.example/subscription" })),

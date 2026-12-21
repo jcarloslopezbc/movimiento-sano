@@ -10,10 +10,20 @@ import type { PaymentGateway } from "../application/ports";
 // PaymentGateway over Stripe Checkout (https://docs.stripe.com/payments/checkout): one-time card
 // payments in MXN. The keys are server-only and never logged.
 
-export type StripeEnv = { secretKey: string; webhookSecret: string | null; appUrl: string | null };
+export type StripeEnv = { secretKey: string; webhookSecret: string | null; appUrl: string | null; landingUrl: string };
+
+// The launch landing the guest payment pages live on (odd/tasks/app-launch-sale.md L4, T6);
+// staging may point elsewhere.
+export const DEFAULT_LANDING_URL = "https://www.lauravizcaya.com";
+
+// The landing base URL (T5, T6): the thanks, cancel and transfer-instructions pages live under
+// `<LANDING_URL>/lanzamiento`. The launch landing by default, trimmed.
+export function readLandingUrl(source: Record<string, string | undefined> = process.env): string {
+  return source.LANDING_URL?.trim().replace(/\/+$/, "") || DEFAULT_LANDING_URL;
+}
 
 // Null when the server has no secret key: checkout is then unavailable. The webhook secret
-// (from the Stripe dashboard or `stripe listen`) and the public base URL for the return pages
+// (from the Stripe dashboard or `stripe listen`) and the public base URLs for the return pages
 // are checked where they are used.
 export function readStripeEnv(source: Record<string, string | undefined> = process.env): StripeEnv | null {
   const secretKey = source.STRIPE_SECRET_KEY?.trim();
@@ -22,6 +32,7 @@ export function readStripeEnv(source: Record<string, string | undefined> = proce
     secretKey,
     webhookSecret: source.STRIPE_WEBHOOK_SECRET?.trim() || null,
     appUrl: source.APP_URL?.trim().replace(/\/+$/, "") || null,
+    landingUrl: readLandingUrl(source),
   };
 }
 
@@ -90,25 +101,40 @@ function toAutoRenewEvent(subscription: Stripe.Subscription, deleted: boolean): 
 function toPaymentEvent(session: Stripe.Checkout.Session): PaymentEvent | null {
   // A subscription Checkout grants nothing: its paid invoice does (`invoice.paid`).
   if (session.mode === "subscription") return { type: "ignored" };
-  const userId = session.client_reference_id;
   // The buyer comes from the session this app created; without it it is not ours to grant.
-  if (!userId || session.metadata?.user_id !== userId || session.metadata?.source !== CHECKOUT_SOURCE) return null;
+  if (session.metadata?.source !== CHECKOUT_SOURCE) return null;
   const paid = {
     sessionId: session.id,
-    userId,
     amountCents: session.amount_total ?? -1,
     quotedCents: /^\d+$/.test(session.metadata?.price_cents ?? "") ? Number(session.metadata?.price_cents) : -1,
     currency: session.currency ?? "",
     paid: session.payment_status === "paid",
   };
-  if (session.metadata?.kind === REVIEW_KIND) return { type: "review_checkout_completed", checkout: paid };
-  if (session.metadata?.kind === MEMBERSHIP_KIND) {
-    const priceId = session.metadata?.price_id;
-    return priceId ? { type: "membership_checkout_completed", checkout: { ...paid, priceId } } : null;
-  }
   const offerId = session.metadata?.offer_id;
+  const kind = session.metadata?.kind;
+  const namesUser = Boolean(session.client_reference_id) || Boolean(session.metadata?.user_id);
+
+  // A guest checkout (odd/tasks/app-launch-sale.md T2, T6): a session without any user, no matter
+  // the kind — a guest session carries the offer it paid for. The buyer email comes from the form
+  // (the landing transfer dialog used to post it), or from what Stripe collected on the payment
+  // page when the form sent none (T6, S6).
+  if (!namesUser) {
+    if (!offerId || kind === REVIEW_KIND || kind === MEMBERSHIP_KIND) return null;
+    const buyerEmail = session.metadata?.buyer_email || session.customer_details?.email || session.customer_email || null;
+    if (!buyerEmail) return { type: "guest_checkout_unclaimable", sessionId: session.id };
+    return { type: "guest_checkout_completed", checkout: { ...paid, buyerEmail, offerId } };
+  }
+  // A session that both names a user and carries a buyer email is a shape this app never creates.
+  if (session.metadata?.buyer_email) return null;
+  const userId = session.client_reference_id;
+  if (!userId || session.metadata?.user_id !== userId) return null;
+  if (kind === REVIEW_KIND) return { type: "review_checkout_completed", checkout: { ...paid, userId } };
+  if (kind === MEMBERSHIP_KIND) {
+    const priceId = session.metadata?.price_id;
+    return priceId ? { type: "membership_checkout_completed", checkout: { ...paid, userId, priceId } } : null;
+  }
   if (!offerId) return null;
-  const checkout: CompletedCheckout = { ...paid, offerId };
+  const checkout: CompletedCheckout = { ...paid, userId, offerId };
   return { type: "checkout_completed", checkout };
 }
 
@@ -123,6 +149,34 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
         allowed_payment_method_types: ["card"],
         client_reference_id: userId,
         metadata: { source: CHECKOUT_SOURCE, user_id: userId, offer_id: offer.id, price_cents: String(toCents(offer.priceMxn)) },
+        line_items: [
+          {
+            quantity: 1,
+            price_data: { currency: CHECKOUT_CURRENCY, unit_amount: toCents(offer.priceMxn), product_data: { name: offer.title } },
+          },
+        ],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      if (!session.url) throw new Error("Stripe returned a Checkout Session without a URL");
+      return { url: session.url };
+    },
+
+    async createGuestCheckoutSession({ email, offer, successUrl, cancelUrl }) {
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        // Cards only (L11). Stripe SDK 23 replaced `payment_method_types` with this filter.
+        allowed_payment_method_types: ["card"],
+        // No user and no client_reference_id yet (odd/tasks/app-launch-sale.md L4). The email is
+        // optional now (T6, S6): when the card form sends none, Stripe Checkout collects it on the
+        // payment page, so it is set as the customer email and metadata only when present.
+        ...(email ? { customer_email: email } : {}),
+        metadata: {
+          source: CHECKOUT_SOURCE,
+          offer_id: offer.id,
+          price_cents: String(toCents(offer.priceMxn)),
+          ...(email ? { buyer_email: email } : {}),
+        },
         line_items: [
           {
             quantity: 1,

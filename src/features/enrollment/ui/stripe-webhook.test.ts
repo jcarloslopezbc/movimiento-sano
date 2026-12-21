@@ -1,8 +1,10 @@
 import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { accessToday } from "@/features/workout-session/domain/today";
+
 import { fakeEnrollmentRepository, MEMBERSHIP_PRICE, OFFER } from "../application/fake-gateway.test-support";
-import { CheckoutRejectedError, type EnrollmentRepository, type ReviewPaymentRecorder } from "../application/ports";
+import { CheckoutRejectedError, type EnrollmentRepository, type GuestPurchaseMailer, type ReviewPaymentRecorder } from "../application/ports";
 import { createStripePaymentGateway } from "../infrastructure/stripe-payment-gateway";
 
 vi.mock("server-only", () => ({}));
@@ -271,3 +273,162 @@ describe("handleStripeWebhook", () => {
   });
 });
 
+
+describe("handleStripeWebhook guest sessions", () => {
+  // The day after today (a Mexico City calendar day): an access date that is still ahead.
+  const DAY = (offset: number) => new Date(Date.parse(`${accessToday()}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+
+  function guestSession(overrides: Record<string, unknown> = {}) {
+    return session({
+      id: "cs_guest_1",
+      client_reference_id: null,
+      metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900", buyer_email: "ana@correo.com" },
+      amount_total: 89900,
+      ...overrides,
+    });
+  }
+
+  function fakeGuests(): GuestPurchaseMailer {
+    return {
+      sendPurchaseSteps: vi.fn(async () => {}),
+    };
+  }
+
+  const post = (
+    object: Record<string, unknown>,
+    deps: { repository?: EnrollmentRepository; reviews?: ReviewPaymentRecorder; guests?: GuestPurchaseMailer } = {},
+  ) =>
+    handleStripeWebhook(signed(event("checkout.session.completed", object)), {
+      repository: deps.repository ?? fakeEnrollmentRepository(),
+      gateway,
+      reviews: deps.reviews ?? fakeReviews(),
+      guests: deps.guests,
+    });
+
+  it("records a paid guest checkout by the buyer email and sends the steps email", async () => {
+    const repository = fakeEnrollmentRepository({ getProgram: vi.fn(async () => ({ title: "Sistema de Fuerza Progresiva", accessFrom: DAY(1) })) });
+    const guests = fakeGuests();
+    const response = await post(guestSession(), { repository, guests });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+    expect(repository.getOffer).toHaveBeenCalledWith(OFFER.id);
+    expect(repository.recordGuestCheckout).toHaveBeenCalledWith({ sessionId: "cs_guest_1", email: "ana@correo.com", offerId: OFFER.id, amountMxn: 899, paid: true });
+    expect(repository.recordCheckout).not.toHaveBeenCalled();
+    expect(guests.sendPurchaseSteps).toHaveBeenCalledWith({
+      to: "ana@correo.com",
+      sessionId: "cs_guest_1",
+      offerTitle: OFFER.title,
+      programTitle: "Sistema de Fuerza Progresiva",
+      amountMxn: 899,
+      startsOn: DAY(1),
+    });
+  });
+
+  it("records the checkout with the email Stripe collected when the form sent none (T6)", async () => {
+    const repository = fakeEnrollmentRepository();
+    const guests = fakeGuests();
+    const response = await post(
+      guestSession({ metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900" }, customer_details: { email: "ana@correo.com" } }),
+      { repository, guests },
+    );
+
+    expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+    expect(repository.recordGuestCheckout).toHaveBeenCalledWith({ sessionId: "cs_guest_1", email: "ana@correo.com", offerId: OFFER.id, amountMxn: 899, paid: true });
+    expect(guests.sendPurchaseSteps).toHaveBeenCalledWith(expect.objectContaining({ to: "ana@correo.com" }));
+  });
+
+  it("answers unclaimable, records nothing and sends no email when no email can be determined", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository();
+    const guests = fakeGuests();
+    const response = await post(
+      guestSession({ metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900" }, customer_details: null, customer_email: null }),
+      { repository, guests },
+    );
+
+    expect(await response.json()).toEqual({ received: true, outcome: "unclaimable" });
+    expect(repository.recordGuestCheckout).not.toHaveBeenCalled();
+    expect(repository.recordCheckout).not.toHaveBeenCalled();
+    expect(guests.sendPurchaseSteps).not.toHaveBeenCalled();
+  });
+
+  it("sends the email without a start date when no access date is ahead", async () => {
+    const repository = fakeEnrollmentRepository({ getProgram: vi.fn(async () => ({ title: "Sistema", accessFrom: DAY(-1) })) });
+    const guests = fakeGuests();
+    await post(guestSession(), { repository, guests });
+    const email = vi.mocked(guests.sendPurchaseSteps).mock.calls[0]![0] as Parameters<GuestPurchaseMailer["sendPurchaseSteps"]>[0];
+    expect(email.startsOn).toBeUndefined();
+    expect(email.programTitle).toBe("Sistema");
+  });
+
+  it("keeps the checkout recorded when reading the program fails, and emails without its data", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository({ getProgram: vi.fn(async () => { throw new Error("db down"); }) });
+    const guests = fakeGuests();
+    const response = await post(guestSession(), { repository, guests });
+    expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+    const email = vi.mocked(guests.sendPurchaseSteps).mock.calls[0]![0] as Parameters<GuestPurchaseMailer["sendPurchaseSteps"]>[0];
+    expect(email.programTitle).toBeNull();
+    expect(email.startsOn).toBeUndefined();
+  });
+
+  it("does not record an unpaid guest session", async () => {
+    const repository = fakeEnrollmentRepository();
+    const guests = fakeGuests();
+    const response = await post(guestSession({ payment_status: "unpaid" }), { repository, guests });
+    expect(await response.json()).toEqual({ received: true, outcome: "not_paid" });
+    expect(repository.recordGuestCheckout).not.toHaveBeenCalled();
+    expect(guests.sendPurchaseSteps).not.toHaveBeenCalled();
+  });
+
+  it("does not record a guest session paid at another amount or currency than quoted", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository();
+    const guests = fakeGuests();
+    for (const override of [{ amount_total: 100 }, { currency: "usd" }]) {
+      expect((await post(guestSession(override), { repository, guests })).status).toBe(200);
+    }
+    expect(repository.recordGuestCheckout).not.toHaveBeenCalled();
+    expect(guests.sendPurchaseSteps).not.toHaveBeenCalled();
+  });
+
+  it("does not record a session of another integration, or one that also names a user", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository();
+    const guests = fakeGuests();
+    const foreign = guestSession({ metadata: { source: "otra-tienda", buyer_email: "ana@correo.com", offer_id: OFFER.id, price_cents: "89900" } });
+    const withReference = guestSession({ client_reference_id: "user-1" });
+    const withUser = guestSession({ metadata: { ...guestSession().metadata, user_id: "user-1" } });
+    for (const object of [foreign, withReference, withUser]) {
+      expect((await post(object, { repository, guests })).status).toBe(200);
+    }
+    expect(repository.recordGuestCheckout).not.toHaveBeenCalled();
+    expect(guests.sendPurchaseSteps).not.toHaveBeenCalled();
+  });
+
+  it("still answers recorded when the steps email fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const guests: GuestPurchaseMailer = { sendPurchaseSteps: vi.fn(async () => { throw new Error("resend down"); }) };
+    const response = await post(guestSession(), { guests });
+    expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+  });
+
+  it("records the checkout without sending the email when no mailer is configured", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository();
+    const response = await post(guestSession(), { repository });
+    expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+    expect(repository.recordGuestCheckout).toHaveBeenCalled();
+  });
+
+  it("is safe to replay: the same event twice records the same session and sends with the same idempotency key", async () => {
+    const repository = fakeEnrollmentRepository();
+    const guests = fakeGuests();
+    const checkoutEvent = guestSession();
+    expect((await post(checkoutEvent, { repository, guests })).status).toBe(200);
+    expect((await post(checkoutEvent, { repository, guests })).status).toBe(200);
+    expect(vi.mocked(repository.recordGuestCheckout).mock.calls.map(([call]) => call.sessionId)).toEqual(["cs_guest_1", "cs_guest_1"]);
+    expect(vi.mocked(guests.sendPurchaseSteps).mock.calls.map(([call]) => (call as Parameters<GuestPurchaseMailer["sendPurchaseSteps"]>[0]).sessionId)).toEqual(["cs_guest_1", "cs_guest_1"]);
+  });
+});
