@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { createStripePaymentGateway, readStripeEnv } from "@/features/enrollment/infrastructure/stripe-payment-gateway";
 import { accessToday } from "@/features/workout-session/domain/today";
+import { MEMBERSHIPS_UNAVAILABLE, membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 
@@ -22,6 +23,7 @@ const MESSAGES: Record<Exclude<SetAutoRenewResult, "updated">, string> = {
 // The switch of an active subscription: asks Stripe to cancel at the period end (or to keep
 // renewing), then records it so the page shows it at once. Her access is not touched.
 export async function setAutoRenewFormAction(_previous: AutoRenewState, formData: FormData): Promise<AutoRenewState> {
+  if (!membershipsEnabled()) return { message: MEMBERSHIPS_UNAVAILABLE };
   const membershipId = formData.get("membershipId");
   const env = readStripeEnv();
   if (!env) {

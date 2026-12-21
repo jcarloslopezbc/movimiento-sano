@@ -1,18 +1,28 @@
 import Image from "next/image";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 // The sign-in screen laid out after the Stitch design "Inicio de Sesión": the brand logo, one white
 // card with the heading and the form, and the brand's rainbow line at the foot. Sign-up reuses it.
 const SIGN_IN = {
   title: "Inicia sesión",
-  description: "Usa el correo con el que compraste tu programa o membresía. Te enviaremos un enlace y un código para entrar, sin contraseña.",
+  description: "Usa el correo con el que compraste tu programa. Te enviaremos un enlace y un código para entrar, sin contraseña.",
 };
+
+// The default wording mentions memberships only while they are on. Read per request, so the static
+// shell of the page never bakes the build-time value in; the fallback is the neutral wording.
+async function SignInDescription() {
+  await connection();
+  return membershipsEnabled() ? "Usa el correo con el que compraste tu programa o membresía. Te enviaremos un enlace y un código para entrar, sin contraseña." : SIGN_IN.description;
+}
 
 export function LoginScreen({
   children,
   title = SIGN_IN.title,
-  description = SIGN_IN.description,
+  description,
 }: {
   children: React.ReactNode;
   title?: string;
@@ -26,7 +36,13 @@ export function LoginScreen({
           <div className="flex flex-col gap-1">
             <p className="eyebrow">Tu entrenamiento</p>
             <h1 className="text-[1.75rem]">{title}</h1>
-            <p className="text-sm text-pretty text-muted-foreground">{description}</p>
+            <p className="text-sm text-pretty text-muted-foreground">
+              {description ?? (
+                <Suspense fallback={SIGN_IN.description}>
+                  <SignInDescription />
+                </Suspense>
+              )}
+            </p>
           </div>
           {children}
         </CardContent>

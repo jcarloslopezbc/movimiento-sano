@@ -13,6 +13,22 @@ or continues the programs of her plan in **Mis programas** (`/app/programas`); e
 from the day she starts it, and after a lapse she resumes where she was (the days without a
 membership do not count).
 
+## 0. Hidden by default: `MEMBERSHIPS_ENABLED`
+
+Memberships are not offered for now. Everything below is hidden unless the server env var
+`MEMBERSHIPS_ENABLED` is exactly `true` (read per request; unset or anything else = hidden). Nothing
+is deleted: code and data stay.
+
+When hidden: the storefront shows no plans or membership buttons; `/app/programas` and
+`/admin/membresias/**` show the not-found screen; Account has no "Mis programas", "Mi membresía" or auto-renew; the
+"Mis programas" links of Today are gone; the card success page and the login copy do not mention
+memberships; the admin sidebar has no "Membresías" and **Pagos** keeps listing past membership payments
+but no pending-transfer forms; the membership purchase, auto-renew and "choose program" server actions
+refuse. The Stripe webhook keeps processing membership events, so existing subscriptions do not break.
+
+Known limitation: the SQL RPCs (for example `request_membership_transfer`) stay callable directly with a
+student session; the switch hides the product, it is not a database permission. Production has no plans.
+
 ## 1. Admin: create a plan
 
 1. Admin → **Membresías** → **Nuevo plan** (it starts off sale).

@@ -33,7 +33,7 @@ export function useStreamedWeek(week: Promise<Ready[]>): Ready[] | null {
 // the other version, links go to the server as before. Each day starts with its own state. Once she
 // saved something the week the phone has may not hold, a switch also asks the server for the week
 // again in the background, so a day she returns to shows what she logged there.
-export function TodayDays({ shown, week, welcomeLink }: { shown: Ready; week: Promise<Ready[]>; welcomeLink?: React.ReactNode }) {
+export function TodayDays({ shown, week, welcomeLink, programsLink }: { shown: Ready; week: Promise<Ready[]>; welcomeLink?: React.ReactNode; programsLink?: React.ReactNode }) {
   const search = useSearchParams();
   const router = useRouter();
   const streamed = useStreamedWeek(week);
@@ -74,7 +74,7 @@ export function TodayDays({ shown, week, welcomeLink }: { shown: Ready; week: Pr
   return (
     // `data-week`: whether the phone has the whole week (days switch in place) or only this day.
     <div onClickCapture={onClickCapture} data-week={streamed ? "loaded" : "loading"}>
-      <WorkoutScreen key={`${today.environment}:${today.day.id}`} today={today} welcomeLink={welcomeLink} />
+      <WorkoutScreen key={`${today.environment}:${today.day.id}`} today={today} welcomeLink={welcomeLink} programsLink={programsLink} />
     </div>
   );
 }

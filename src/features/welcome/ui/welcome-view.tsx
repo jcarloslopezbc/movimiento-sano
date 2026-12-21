@@ -94,8 +94,7 @@ export function WelcomeHeaderLink() {
     <>
       <Link href="/app/bienvenida" className="font-semibold text-secondary-foreground underline-offset-4 hover:underline">
         Bienvenida
-      </Link>{" "}
-      ·{" "}
+      </Link>
     </>
   );
 }

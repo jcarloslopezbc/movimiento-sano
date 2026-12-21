@@ -18,3 +18,8 @@ export const ADMIN_NAV: ReadonlyArray<{ href: string; label: string }> = [
 export function isCurrent(href: string, pathname: string): boolean {
   return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
 }
+
+// The sections to show: "Membresías" only while memberships are on (src/shared/infrastructure/memberships-enabled.ts).
+export function adminNav(memberships: boolean): ReadonlyArray<{ href: string; label: string }> {
+  return memberships ? ADMIN_NAV : ADMIN_NAV.filter((item) => item.href !== "/admin/membresias");
+}

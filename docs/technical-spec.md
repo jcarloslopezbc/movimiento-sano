@@ -260,6 +260,8 @@ Storefront preview (`odd/tasks/e27-strength-launch.md` S3): students read no blo
 
 ### 5.1b Memberships (E18)
 
+Memberships are hidden unless the server env var `MEMBERSHIPS_ENABLED` is `true` (`src/shared/infrastructure/memberships-enabled.ts`); see `docs/operations/memberships.md` section 0.
+
 Operations guide: `docs/operations/memberships.md`. Spec: `odd/tasks/e18-membership.md`.
 
 1. The storefront lists the plans on sale with their prices per period and payment type (program titles through `membership_plan_programs_on_sale()`).

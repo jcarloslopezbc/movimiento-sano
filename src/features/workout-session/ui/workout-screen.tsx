@@ -1,5 +1,6 @@
 import { ArrowLeftRightIcon, ChevronDownIcon, CirclePlayIcon, DumbbellIcon, GaugeIcon, Link2Icon, MonitorPlayIcon, NotebookPenIcon, PauseIcon, TimerIcon, TrendingUpIcon, ZapIcon } from "lucide-react";
 import Link from "next/link";
+import { Fragment } from "react";
 import ReactMarkdown from "react-markdown";
 
 import { formatPrescribedSets, type GoalTag } from "@/features/program/domain/day-exercise";
@@ -58,7 +59,7 @@ const GOAL_BADGES: Record<GoalTag, { label: string; variant: "default" | "warnin
 // Offline (odd/tasks/e20-offline-today.md S6), videos without a player URL show a placeholder and
 // the diary is left out.
 // `welcomeLink`: Today online adds the way back to her program welcome (odd/tasks/e23-welcome-unread.md S2).
-export function WorkoutScreen({ today, welcomeLink }: { today: WorkoutDay; welcomeLink?: React.ReactNode }) {
+export function WorkoutScreen({ today, welcomeLink, programsLink }: { today: WorkoutDay; welcomeLink?: React.ReactNode; programsLink?: React.ReactNode }) {
   const completed = today.completedDays.includes(today.day.dayIndex);
   // A finished program is read-only (odd/tasks/e27-strength-launch.md S7): the routine without inputs.
   const locked = completed || Boolean(today.finished);
@@ -80,8 +81,15 @@ export function WorkoutScreen({ today, welcomeLink }: { today: WorkoutDay; welco
               {today.blockTitle} · {today.routineTitle}
             </p>
             <p className="text-sm text-muted-foreground">
-              {today.programTitle} · {welcomeLink}
-              <ProgramsLink />
+              {/* Program name, then whichever links apply (welcome, "Mis programas"), separated by " · ". */}
+              {[today.programTitle, welcomeLink, programsLink]
+                .filter((part) => part !== null && part !== undefined && part !== false)
+                .map((part, index) => (
+                  <Fragment key={index}>
+                    {index > 0 ? " · " : null}
+                    {part}
+                  </Fragment>
+                ))}
             </p>
             <SessionProgressBar />
           </header>

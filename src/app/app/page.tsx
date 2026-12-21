@@ -11,6 +11,7 @@ import { StartProgramView } from "@/features/membership/ui/start-program-view";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { loadReviewLink } from "@/features/technique-review/ui/student-reviews-data";
 import { ReviewLink } from "@/features/technique-review/ui/student-reviews-view";
+import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { loadToday } from "@/features/workout-session/ui/today-data";
 import { TodayView } from "@/features/workout-session/ui/today-view";
 
@@ -28,7 +29,8 @@ async function Today({ searchParams }: PageProps<"/app">) {
   const today = await loadToday(dia, modo);
   // A member who has not started a program starts one of her membership here (odd/tasks/e18-membership.md S8).
   // If her memberships cannot be read, Today falls back to its usual no-program state instead of failing.
-  if (today.status === "no_enrollment") {
+  const memberships = membershipsEnabled();
+  if (memberships && today.status === "no_enrollment") {
     const programs = await loadMembershipPrograms().catch((error: unknown) => {
       console.error("Could not read her membership programs for Today", error);
       return [];
@@ -38,6 +40,7 @@ async function Today({ searchParams }: PageProps<"/app">) {
   return (
     <TodayView
       today={today}
+      showPrograms={memberships}
       welcomeLink={
         <Suspense fallback={null}>
           <WelcomeInHeader />

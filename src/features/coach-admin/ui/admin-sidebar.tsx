@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { requireStaff } from "@/features/profiles/ui/require-staff";
+import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 
 import { AdminNav } from "./admin-nav";
 import { countUnresolvedAlerts } from "./alert-data";
@@ -20,7 +21,7 @@ export async function AdminSidebar() {
           <p className="font-display font-bold">Movimiento Sano</p>
           <p className="text-sm text-muted-foreground">Equipo</p>
         </div>
-        <AdminNav alertCount={alertCount} />
+        <AdminNav alertCount={alertCount} memberships={membershipsEnabled()} />
       </div>
       <div className="flex flex-col gap-2 border-t border-border px-1 pt-4 text-sm">
         <p className="break-all text-muted-foreground">
