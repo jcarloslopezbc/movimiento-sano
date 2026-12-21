@@ -17,7 +17,7 @@ const exercise = (id: string, placements: Record<string, number>): LibraryEntry 
 });
 
 function repository(categories: LibraryCategory[], entries: LibraryEntry[], overrides: Partial<LibraryRepository> = {}): LibraryRepository {
-  return { hasActiveEnrollment: vi.fn(async () => true), categories: vi.fn(async () => categories), items: vi.fn(async () => entries), ...overrides };
+  return { hasActiveEnrollment: vi.fn(async () => true), upcomingEnrollment: vi.fn(async () => null), categories: vi.fn(async () => categories), items: vi.fn(async () => entries), ...overrides };
 }
 const INPUT = { userId: "u-1", today: "2027-01-04" };
 const ids = (entries: LibraryEntry[]) => entries.map((entry) => entry.id);
@@ -29,6 +29,16 @@ describe("readLibrary", () => {
     expect(repo.items).not.toHaveBeenCalled();
     expect(repo.categories).not.toHaveBeenCalled();
     expect(repo.hasActiveEnrollment).toHaveBeenCalledWith("u-1", "2027-01-04");
+  });
+
+  it("says when her program starts, and reads nothing, when she only has a purchase that starts later (odd/tasks/e27-strength-launch.md S4)", async () => {
+    const repo = repository([], [], {
+      hasActiveEnrollment: vi.fn(async () => false),
+      upcomingEnrollment: vi.fn(async () => ({ programTitle: "Sistema de Fuerza Progresiva", startsOn: "2027-01-15" })),
+    });
+    expect(await readLibrary(repo, INPUT)).toEqual({ status: "not_started", programTitle: "Sistema de Fuerza Progresiva", startsOn: "2027-01-15" });
+    expect(repo.upcomingEnrollment).toHaveBeenCalledWith("u-1", "2027-01-04");
+    expect(repo.items).not.toHaveBeenCalled();
   });
 
   it("orders the categories by the coach's position", async () => {

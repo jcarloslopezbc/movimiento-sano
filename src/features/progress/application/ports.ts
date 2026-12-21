@@ -11,6 +11,8 @@ export type BlockRoutine = { blockPosition: number; weekOffset: number; days: Ro
 export interface ProgressRepository {
   // Her active enrollment today (the latest started when several); null without one.
   activeEnrollment(userId: string, today: string): Promise<ActiveEnrollment | null>;
+  // Her purchase that starts later, when she has no active one (odd/tasks/e27-strength-launch.md S4).
+  upcomingEnrollment(userId: string, today: string): Promise<{ programTitle: string; startsOn: string } | null>;
   // Her onboarding environment and level; null before she answers.
   profile(userId: string): Promise<Profile | null>;
   // The blocks of the program she can read titles of.

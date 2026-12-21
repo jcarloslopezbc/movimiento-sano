@@ -85,6 +85,14 @@ test("a student who bought a pre-sale waits: Today says when her program starts 
 
   await page.goto("/app/compra");
   await expect(page.getByRole("region", { name: title }).getByText(`Tu compra empieza el ${ACCESS_FROM_SHOWN}`)).toBeVisible();
+
+  // Progress and the library say the same instead of "no program".
+  await page.goto("/app/progreso");
+  await expect(page.getByText(`Tu programa empieza el ${ACCESS_FROM_SHOWN}.`)).toBeVisible();
+  await expect(page.getByText("Aún no tienes un programa")).toHaveCount(0);
+  await page.goto("/app/biblioteca");
+  await expect(page.getByText(`Tu programa empieza el ${ACCESS_FROM_SHOWN}.`)).toBeVisible();
+  await expect(page.getByText("La biblioteca es parte de tu programa")).toHaveCount(0);
 });
 
 test("a normal purchase, without an access date, still opens the day it is paid", async ({ page }) => {

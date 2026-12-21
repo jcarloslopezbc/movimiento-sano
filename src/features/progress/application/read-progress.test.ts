@@ -25,6 +25,7 @@ const SET: WeightedSet = { exerciseId: "x-1", exerciseName: "Sentadilla", weight
 function repository(overrides: Partial<ProgressRepository> = {}): ProgressRepository {
   return {
     activeEnrollment: vi.fn(async () => ENROLLMENT),
+    upcomingEnrollment: vi.fn(async () => null),
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
     blocks: vi.fn(async () => BLOCKS),
     routines: vi.fn(async () => [1, 2, 3].map((blockPosition) => ({ blockPosition, weekOffset: 0, days: DAYS }))),
@@ -38,6 +39,20 @@ describe("readProgress", () => {
   it("says there is no enrollment", async () => {
     const repo = repository({ activeEnrollment: vi.fn(async () => null) });
     expect(await readProgress(repo, { userId: "u-1", today: "2027-01-04" })).toEqual({ status: "no_enrollment" });
+    expect(repo.completedSessions).not.toHaveBeenCalled();
+  });
+
+  it("says when her program starts when she only has a purchase that starts later (odd/tasks/e27-strength-launch.md S4)", async () => {
+    const repo = repository({
+      activeEnrollment: vi.fn(async () => null),
+      upcomingEnrollment: vi.fn(async () => ({ programTitle: "Sistema de Fuerza Progresiva", startsOn: "2027-01-15" })),
+    });
+    expect(await readProgress(repo, { userId: "u-1", today: "2027-01-04" })).toEqual({
+      status: "not_started",
+      programTitle: "Sistema de Fuerza Progresiva",
+      startsOn: "2027-01-15",
+    });
+    expect(repo.upcomingEnrollment).toHaveBeenCalledWith("u-1", "2027-01-04");
     expect(repo.completedSessions).not.toHaveBeenCalled();
   });
 
