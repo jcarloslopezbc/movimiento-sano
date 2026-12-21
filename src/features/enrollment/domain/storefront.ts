@@ -73,11 +73,36 @@ export function dayLabel(day: PreviewDay): string {
   return `Día ${day.index} · ${day.title}`;
 }
 
+// `Semana 2 · Próximamente` while the week is unpublished (odd/tasks/e27-strength-launch.md S6).
+export function weekLabel(week: PreviewWeek): string {
+  return week.published ? `Semana ${week.position}` : `Semana ${week.position} · Próximamente`;
+}
+
+// `Bloque 1: Fuerza 01 · 8 semanas`.
+export function blockLabel(block: PreviewBlock): string {
+  return `Bloque ${block.position}: ${block.title} · ${plural(block.weeks.length, "semana", "semanas")}`;
+}
+
+// Headline of the locked breakdown before she buys (odd/tasks/e27-strength-launch.md S3): how many
+// blocks, how long each one lasts, and how many days a week has. Days are left out while no week
+// has days yet.
+export function previewSummary(blocks: readonly PreviewBlock[]): string | null {
+  if (blocks.length === 0) return null;
+  const weeksPerBlock = blocks[0]!.weeks.length;
+  const daysPerWeek = Math.max(0, ...blocks.flatMap((block) => block.weeks.map((week) => week.days.length)));
+  const parts = [plural(blocks.length, "bloque", "bloques")];
+  if (weeksPerBlock > 0) parts.push(`${plural(weeksPerBlock, "semana", "semanas")} por bloque`);
+  if (daysPerWeek > 0) parts.push(`${plural(daysPerWeek, "día", "días")} por semana`);
+  return parts.join(" · ");
+}
+
 export type StorefrontProgram = {
   id: string;
   // A student sees a program's own row only once enrolled (RLS), so these can be unknown.
   title: string | null;
   monthsPerPeriod: number | null;
+  // Weeks each block lasts (programs.weeks_per_block); null when the program's row is unknown.
+  weeksPerBlock: number | null;
   // First block she can still buy; null when nothing is left.
   nextBlock: number | null;
   offers: StorefrontOffer[];
@@ -130,7 +155,7 @@ function plural(count: number, one: string, many: string): string {
 
 // `blockCount`: how many blocks the program has (its outline, which lists every block).
 // `accessMode` (odd/tasks/e27-strength-launch.md S7) changes how the access is described; omitted = months.
-export type OfferContext = Pick<StorefrontProgram, "monthsPerPeriod" | "nextBlock" | "blockCount"> & { accessMode?: AccessMode };
+export type OfferContext = Pick<StorefrontProgram, "monthsPerPeriod" | "nextBlock" | "blockCount"> & { accessMode?: AccessMode; weeksPerBlock?: number | null };
 
 export type OfferView = { price: string; includes: string | null; access: string; regularPrice?: string; launchNote?: string };
 
@@ -152,12 +177,15 @@ export function presentOffer(
   };
 }
 
-function includesLabel(offer: StorefrontOffer, { monthsPerPeriod, nextBlock, blockCount }: OfferContext): string | null {
+function includesLabel(offer: StorefrontOffer, { monthsPerPeriod, nextBlock, blockCount, weeksPerBlock }: OfferContext): string | null {
   if (nextBlock === null) return null;
   if (offer.periods !== null && monthsPerPeriod === null) return plural(offer.periods, "periodo", "periodos") + " del programa";
   const last = offer.periods === null ? blockCount : Math.min(nextBlock + offer.periods * monthsPerPeriod! - 1, blockCount);
   const count = last - nextBlock + 1;
-  return count === 1 ? `1 bloque (el ${nextBlock})` : `${count} bloques (del ${nextBlock} al ${last})`;
+  const label = count === 1 ? `1 bloque (el ${nextBlock})` : `${count} bloques (del ${nextBlock} al ${last})`;
+  // odd/tasks/e27-strength-launch.md S5: how many weeks a block includes and how many in total.
+  if (weeksPerBlock == null || weeksPerBlock <= 0) return label;
+  return `${label} de ${plural(weeksPerBlock, "semana", "semanas")} · ${plural(count * weeksPerBlock, "semana", "semanas")} en total`;
 }
 
 // What the program card says about when access starts: her own purchase's start when she waits for it,

@@ -144,10 +144,10 @@ test("the storefront breakdown shows Próximamente for an unpublished week and n
   await page.goto("/app/compra");
   const program = page.getByRole("region", { name: title });
   const block = program.getByRole("listitem").filter({ hasText: "Bloque 1: Fuerza 01" });
-  await block.getByText("Bloque 1: Fuerza 01").click();
+  // The first block starts open (odd/tasks/e27-strength-launch.md S3): no click needed.
   const weeks = block.getByRole("list", { name: "Semanas del bloque 1" }).locator(":scope > li");
   await expect(weeks.nth(0)).toContainText("Día 1 · Día 1 casa");
-  await expect(weeks.nth(1)).toContainText("Próximamente");
+  await expect(weeks.nth(1)).toContainText("Semana 2 · Próximamente");
   await expect(weeks.nth(1)).not.toContainText("Día 1");
   await expect(block.getByText(/gimnasio/)).toHaveCount(0);
 });

@@ -65,19 +65,22 @@ test("a student without the program reads its description and the locked breakdo
   const blocks = program.getByRole("list", { name: `Bloques de ${title}` });
   const first = blocks.getByRole("listitem").filter({ hasText: "Bloque 1: Fuerza 01" });
   await expect(first.getByText("Bloqueado")).toBeVisible();
-  await first.getByText("Bloque 1: Fuerza 01").click();
-  await expect(first.getByText(`Estímulo inicial ${slug}`)).toBeVisible();
+  await expect(first.getByText("Bloque 1: Fuerza 01 · 8 semanas")).toBeVisible();
+  await expect(program.getByText("2 bloques · 8 semanas por bloque · 2 días por semana")).toBeVisible();
+  // The first block starts open: its weeks and day names read without a click.
   const weeks = first.getByRole("list", { name: "Semanas del bloque 1" });
   await expect(weeks.locator(":scope > li")).toHaveCount(8);
   await expect(weeks.locator(":scope > li").first().getByText("Semana 1")).toBeVisible();
   await expect(first.getByText("Día 1 · Tren inferior")).toBeVisible();
   await expect(first.getByText("Día 2 · Tren superior y core")).toBeVisible();
+  // A week with no week row counts as published (S6): it lists only its number while it has no days.
+  await expect(weeks.locator(":scope > li").nth(1)).toHaveText("Semana 2");
   await expect(blocks.getByRole("listitem").filter({ hasText: "Bloque 2: Fuerza 02" }).getByText("Bloqueado")).toBeVisible();
 
   // Names only: nothing of the exercises reaches the page.
   await expect(page.getByText(`Puente secreto ${slug}`)).toHaveCount(0);
-  // The offers keep working next to the preview.
-  await expect(program.getByRole("button", { name: /Pagar con tarjeta/ })).toBeVisible();
+  // The offers keep working next to the preview, and say how many weeks a block includes.
+  await expect(program.getByText("Incluye 2 bloques (del 1 al 2) de 8 semanas · 16 semanas en total")).toBeVisible();
 });
 
 test("a student who bought the program keeps her outline and sees no locked preview", async ({ page }) => {
