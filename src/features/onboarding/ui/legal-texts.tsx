@@ -1,16 +1,5 @@
-import { LEGAL_VERSION } from "../domain/questionnaire";
-
-// Standard drafts of the health disclaimer and the privacy notice (odd/tasks/e4-onboarding.md
-// S3), pending legal review. Bracketed fields are for the client to fill in. When either text
-// changes, change LEGAL_VERSION too.
-
-export function DraftNotice() {
-  return (
-    <p className="rounded-lg border-2 border-dashed border-border p-3 text-sm text-muted-foreground">
-      Borrador pendiente de revisión legal (versión {LEGAL_VERSION}).
-    </p>
-  );
-}
+// Health disclaimer and privacy notice (odd/tasks/e4-onboarding.md S3). When either text changes,
+// change LEGAL_VERSION so each row tells which version the student accepted.
 
 export function HealthDisclaimer() {
   return (
@@ -39,9 +28,9 @@ export function PrivacyNotice() {
     <div className="flex flex-col gap-3 text-sm">
       <h2 className="text-lg font-bold">Responsable</h2>
       <p>
-        [Nombre o razón social del responsable], con domicilio en [domicilio], es responsable del
-        tratamiento de tus datos personales conforme a la Ley Federal de Protección de Datos
-        Personales en Posesión de los Particulares (LFPDPPP). Contacto: [correo de contacto].
+        Laura Hernandez Vizcaya, con domicilio en Querétaro, es responsable del tratamiento de tus
+        datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de
+        los Particulares. Contacto: lauravizcaya@movimientosano.online.
       </p>
       <h2 className="text-lg font-bold">Datos que tratamos</h2>
       <p>
@@ -56,10 +45,9 @@ export function PrivacyNotice() {
       </p>
       <h2 className="text-lg font-bold">Para qué los usamos</h2>
       <p>
-        Para darte acceso a los programas que compras, mostrarte primero la versión de la rutina
-        para tu lugar de entrenamiento y tu nivel, conocer tu objetivo y tus condiciones, dar
-        seguimiento a tu progreso, procesar tus pagos y comunicarnos contigo sobre tu cuenta. No vendemos
-        tus datos ni los usamos para publicidad de terceros.
+        Para darte acceso a los programas que compras, conocer tu objetivo y tus condiciones, dar
+        seguimiento a tu progreso, procesar tus pagos y comunicarnos contigo sobre tu cuenta. No
+        vendemos tus datos ni los usamos para publicidad de terceros.
       </p>
       <h2 className="text-lg font-bold">Con quién los compartimos</h2>
       <p>
@@ -70,8 +58,8 @@ export function PrivacyNotice() {
       </p>
       <h2 className="text-lg font-bold">Tus derechos</h2>
       <p>
-        Puedes acceder a tus datos, rectificarlos, cancelarlos u oponerte a su tratamiento
-        (derechos ARCO), así como revocar tu consentimiento, escribiendo a [correo de contacto]. Te
+        Puedes acceder a tus datos, rectificarlos, cancelarlos u oponerte a su tratamiento, así
+        como revocar tu consentimiento, escribiendo a lauravizcaya@movimientosano.online. Te
         responderemos en los plazos que marca la ley.
       </p>
       <h2 className="text-lg font-bold">Cambios a este aviso</h2>

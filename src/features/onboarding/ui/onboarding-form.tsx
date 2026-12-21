@@ -159,11 +159,11 @@ export function OnboardingForm({ disclaimer }: { disclaimer: ReactNode }) {
         <CardContent className="flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-lg">
             <ShieldCheckIcon aria-hidden="true" className="size-5 text-secondary-foreground" />
-            Deslinde de salud
+            Deslinde de responsabilidad
           </h2>
           <div className="flex flex-col gap-3 text-sm text-muted-foreground">{disclaimer}</div>
           <Acceptance name="acceptDisclaimer" state={state}>
-            Leí y acepto el deslinde de salud.
+            Leí y acepto el deslinde de responsabilidad.
           </Acceptance>
           <Acceptance name="acceptPrivacy" state={state}>
             Leí y acepto el{" "}

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { DraftNotice, HealthDisclaimer } from "@/features/onboarding/ui/legal-texts";
+import { HealthDisclaimer } from "@/features/onboarding/ui/legal-texts";
 import { OnboardingForm } from "@/features/onboarding/ui/onboarding-form";
 import { OnboardingScreen } from "@/features/onboarding/ui/onboarding-screen";
 import { canAnswerOnboarding } from "@/features/onboarding/ui/require-onboarded";
@@ -20,7 +20,7 @@ async function Questionnaire() {
   if (!(await canAnswerOnboarding())) {
     redirect("/app");
   }
-  return <OnboardingForm disclaimer={<><DraftNotice /><HealthDisclaimer /></>} />;
+  return <OnboardingForm disclaimer={<HealthDisclaimer />} />;
 }
 
 export default function OnboardingPage() {

@@ -8,4 +8,4 @@ The questionnaire a student answers once after her first purchase (`odd/tasks/e4
 - `ui/`: `requireOnboarded()` (call it in each student page except `/app/compra/**` and the onboarding itself; it sends her to `/app/onboarding` while due), `isOnboardingDue()`, `submitOnboardingAction`, `OnboardingForm`, and `legal-texts.tsx`.
 - Pages: `/app/onboarding` (redirects to `/app` when nothing is due) and the public `/aviso-de-privacidad`.
 
-The disclaimer and privacy notice in `ui/legal-texts.tsx` are standard drafts pending legal review; bracketed fields (responsible party, address, contact email) are for the client. When either text changes, change `LEGAL_VERSION` so each row tells which version was accepted.
+The disclaimer and privacy notice in `ui/legal-texts.tsx` are the final texts (responsible party, address and contact filled in). When either text changes, change `LEGAL_VERSION` so each row tells which version was accepted.

@@ -41,9 +41,9 @@ export const CONDITIONS = [
   "Valgo de rodilla",
 ] as const;
 
-// Version of the health disclaimer and privacy notice drafts (pending legal review). Change it
-// whenever their text changes, so each row tells which version the student accepted.
-export const LEGAL_VERSION = "draft-2026-12-16";
+// Version of the health disclaimer and privacy notice. Change it whenever their text changes, so
+// each row tells which version the student accepted.
+export const LEGAL_VERSION = "2026-12-21";
 
 export type Goal = (typeof GOALS)[number]["value"];
 export type Environment = (typeof ENVIRONMENTS)[number]["value"];
@@ -98,7 +98,7 @@ export function parseOnboardingAnswers(input: OnboardingInput): OnboardingParseR
   if (!level) errors.level = "Elige tu nivel.";
   if (!postpartumStatus) errors.postpartumStatus = "Elige una opción.";
   if (!input.conditions.every(isCondition)) errors.conditions = "Elige solo opciones de la lista.";
-  if (input.acceptDisclaimer !== "on") errors.acceptDisclaimer = "Acepta el deslinde de salud para continuar.";
+  if (input.acceptDisclaimer !== "on") errors.acceptDisclaimer = "Acepta el deslinde de responsabilidad para continuar.";
   if (input.acceptPrivacy !== "on") errors.acceptPrivacy = "Acepta el aviso de privacidad para continuar.";
 
   if (!goal || !environment || !level || !postpartumStatus || Object.keys(errors).length > 0) {

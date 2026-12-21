@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { DraftNotice, PrivacyNotice } from "@/features/onboarding/ui/legal-texts";
+import { PrivacyNotice } from "@/features/onboarding/ui/legal-texts";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = {
@@ -15,7 +15,6 @@ export default function PrivacyNoticePage() {
         <CardContent className="flex flex-col gap-4">
           <p className="eyebrow">Movimiento Sano</p>
           <h1 className="text-3xl">Aviso de privacidad</h1>
-          <DraftNotice />
           <PrivacyNotice />
         </CardContent>
       </Card>
