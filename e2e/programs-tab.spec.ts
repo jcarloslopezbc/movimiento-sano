@@ -77,7 +77,9 @@ test("a student with a program sees her program with Continuar and another one o
   const available = disponibles.getByRole("region", { name: other.title });
   await expect(available.getByText(`Descripción ${other.slug}`)).toBeVisible();
   await expect(available.getByText("Contenido del programa")).toBeVisible();
-  await expect(available.getByText("Bloque 1: Fuerza 01")).toBeVisible();
+  await expect(available.getByText("2 bloques · 4 semanas por bloque · 1 día por semana")).toBeVisible();
+  await expect(available.getByText("Bloque 1: Fuerza 01 · 4 semanas")).toBeVisible();
+  await expect(available.getByText("Incluye 2 bloques (del 1 al 2) de 4 semanas · 8 semanas en total")).toBeVisible();
   await expect(available.getByText("$998.00")).toBeVisible();
   await expect(available.getByRole("button", { name: /Pagar con tarjeta/ })).toBeVisible();
   // What she bought is not offered again.
@@ -113,4 +115,31 @@ test("a student with nothing bought sees the empty state and every program on sa
 
   await expect(page.getByRole("region", { name: "Mis programas" }).getByText("Aún no tienes programas.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Programas disponibles" }).getByRole("region", { name: title })).toBeVisible();
+});
+
+// Staff read every program row through RLS: owning one program must not hide another program's
+// locked breakdown, weeks or access mode (L21).
+test("a coach who also bought a program still sees the locked breakdown of another one on sale", async ({ page }) => {
+  const mine = createProgram("mio-coach");
+  const other = createProgram("otro-coach");
+  const email = uniqueEmail("coach-compra");
+  await newStudent(email);
+  runSqlForEmail(`update public.profiles set role = 'coach' where user_id = (select id from auth.users where email = :'email');`, email);
+  runSqlForEmail(
+    `insert into public.enrollments (user_id, program_id, status, starts_on, source, block_from, block_to)
+     select u.id, p.id, 'active', (now() at time zone 'America/Mexico_City')::date, 'manual', 1, 1
+       from auth.users u, public.programs p where u.email = :'email' and p.slug = '${mine.slug}';`,
+    email,
+  );
+  await signInWithPassword(page, email, PASSWORD);
+  await expect(page).toHaveURL("/app");
+  await page.goto("/app/programas");
+
+  const disponibles = page.getByRole("region", { name: "Programas disponibles" });
+  const available = disponibles.getByRole("region", { name: other.title });
+  await expect(available.getByText("Contenido del programa")).toBeVisible();
+  await expect(available.getByText("Bloque 1: Fuerza 01 · 4 semanas")).toBeVisible();
+  await expect(available.getByText("Bloqueado").first()).toBeVisible();
+  await expect(available.getByText("Incluye 2 bloques (del 1 al 2) de 4 semanas · 8 semanas en total")).toBeVisible();
+  await expect(disponibles.getByRole("heading", { name: mine.title })).toHaveCount(0);
 });

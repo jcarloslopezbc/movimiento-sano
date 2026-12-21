@@ -76,15 +76,16 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
         supabase.from("program_offers").select("id, program_id, title, price_mxn, offer_price, promo_until, periods, access_months").eq("is_active", true).order("offer_price"),
         // Programs she is enrolled in (RLS), plus every published program on sale
         // (`storefront_programs`, readable before her first purchase).
-        supabase.from("programs").select("id, title, months_per_period, description_md").order("title"),
+        supabase.from("programs").select("id, title, months_per_period, description_md, weeks_per_block, access_from, access_mode").order("title"),
         supabase.from("payment_settings").select("transfer_enabled, clabe, bank, recipient").maybeSingle(),
         supabase.rpc("storefront_programs"),
         readMembershipPlans(supabase),
         // Names of blocks, weeks and days of the programs on sale (never exercises or videos).
         supabase.rpc("storefront_program_preview"),
-        // Her purchases that start later (odd/tasks/e27-strength-launch.md S4): RLS opens nothing of them yet,
-        // but she reads her own enrollment rows. Filtered by her id: staff can read every student's rows.
-        supabase.from("enrollments").select("program_id, starts_on, ends_on").eq("user_id", userId).eq("status", "active").gt("starts_on", today),
+        // Her active enrollments, filtered by her id: staff can read every student's rows. Only these
+        // rows (never the `programs` read, which returns every program to staff) say which programs
+        // are hers; purchases that start later (odd/tasks/e27-strength-launch.md S4) wait for their day.
+        supabase.from("enrollments").select("program_id, starts_on, ends_on").eq("user_id", userId).eq("status", "active"),
       ]);
       if (offersResult.error) throw new Error(`Could not read the offers: ${offersResult.error.message}`, { cause: offersResult.error });
       if (programsResult.error) throw new Error(`Could not read the programs: ${programsResult.error.message}`, { cause: programsResult.error });
@@ -92,17 +93,25 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       if (onSale.error) throw new Error(`Could not read the programs on sale: ${onSale.error.message}`, { cause: onSale.error });
       if (previewResult.error) throw new Error(`Could not read the program previews: ${previewResult.error.message}`, { cause: previewResult.error });
       if (waitingResult.error) throw new Error(`Could not read her waiting purchases: ${waitingResult.error.message}`, { cause: waitingResult.error });
-      // The earliest start per program she waits for.
+      // Programs in force today are hers (what `has_active_enrollment` answers under RLS); the
+      // earliest start per program she still waits for goes in `waiting`.
+      const enrolled = new Set<string>();
       const waiting = new Map<string, string>();
       for (const row of (waitingResult.data ?? []) as WaitingRow[]) {
         if (row.ends_on !== null && row.ends_on < today) continue;
+        if (row.starts_on <= today) {
+          enrolled.add(row.program_id);
+          continue;
+        }
         const current = waiting.get(row.program_id);
         if (current === undefined || row.starts_on < current) waiting.set(row.program_id, row.starts_on);
       }
       const previewRows = new Map<string, PreviewRow[]>();
       for (const row of (previewResult.data ?? []) as PreviewRow[]) previewRows.set(row.program_id, [...(previewRows.get(row.program_id) ?? []), row]);
 
-      const known = new Map([...(onSale.data as ProgramRow[]), ...(programsResult.data as ProgramRow[])].map((p) => [p.id, p]));
+      // The storefront row of a program on sale goes last: it is the one with the access fields, and
+      // staff read every `programs` row through RLS.
+      const known = new Map([...(programsResult.data as ProgramRow[]), ...(onSale.data as ProgramRow[])].map((p) => [p.id, p]));
       const offersByProgram = new Map<string, StorefrontOffer[]>();
       for (const row of offersResult.data as StorefrontOfferRow[]) {
         const offers = offersByProgram.get(row.program_id) ?? [];
@@ -117,7 +126,6 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       const programIds = [...new Set([...offersByProgram.keys(), ...known.keys()])];
       // One call each for every program (one call per program exhausts connections with hundreds on
       // sale); her outline only for the programs she is enrolled in, the only ones it lists blocks for.
-      const enrolled = new Set((programsResult.data as ProgramRow[]).map((p) => p.id));
       const [nextBlocks, blockCounts] = await Promise.all([readNextBlocks(supabase, programIds), readBlockCounts(supabase, programIds)]);
       const programs = await Promise.all(
         programIds.map(async (id): Promise<StorefrontProgram> => {
@@ -129,6 +137,7 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
             id,
             title: program?.title ?? null,
             monthsPerPeriod: program?.months_per_period ?? null,
+            weeksPerBlock: program?.weeks_per_block ?? null,
             nextBlock,
             offers: offersByProgram.get(id) ?? [],
             blockCount,
@@ -281,7 +290,7 @@ export function isPermanentRefusal(code: string | undefined): boolean {
   return code.startsWith("22") || code.startsWith("23") || code === "P0002";
 }
 
-type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null; access_from?: string | null; access_mode?: AccessMode };
+type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null; weeks_per_block?: number | null; access_from?: string | null; access_mode?: AccessMode };
 type WaitingRow = { program_id: string; starts_on: string; ends_on: string | null };
 type StorefrontOfferRow = {
   id: string;

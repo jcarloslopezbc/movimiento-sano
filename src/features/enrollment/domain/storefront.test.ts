@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accessNotice, blockStatusLabel, buildPreview, dayLabel, formatPrice, pendingTransferStartNote, presentOffer, transferRefusalMessage } from "./storefront";
+import { accessNotice, blockLabel, blockStatusLabel, buildPreview, dayLabel, formatPrice, pendingTransferStartNote, presentOffer, previewSummary, transferRefusalMessage, weekLabel } from "./storefront";
 
 describe("formatPrice", () => {
   it("shows pesos with thousands separators and two decimals", () => {
@@ -74,6 +74,54 @@ describe("presentOffer", () => {
 
   it("has nothing included when nothing is left to buy", () => {
     expect(presentOffer(base, { monthsPerPeriod: 2, nextBlock: null, blockCount: 12 }).includes).toBeNull();
+  });
+
+  // odd/tasks/e27-strength-launch.md S5: the price says how many weeks a block includes and the total.
+  it("tells how many weeks a block includes and how many in total when the block length is known", () => {
+    const context = { monthsPerPeriod: 1, nextBlock: 1, blockCount: 6, weeksPerBlock: 8 };
+    expect(presentOffer({ ...base, periods: 1 }, context).includes).toBe("1 bloque (el 1) de 8 semanas · 8 semanas en total");
+    expect(presentOffer({ ...base, periods: null }, context).includes).toBe("6 bloques (del 1 al 6) de 8 semanas · 48 semanas en total");
+    expect(presentOffer({ ...base, periods: 2 }, { monthsPerPeriod: 2, nextBlock: 3, blockCount: 12, weeksPerBlock: 4 }).includes).toBe("4 bloques (del 3 al 6) de 4 semanas · 16 semanas en total");
+    expect(presentOffer({ ...base, periods: null }, { monthsPerPeriod: 2, nextBlock: 5, blockCount: 12, weeksPerBlock: 1 }).includes).toBe("8 bloques (del 5 al 12) de 1 semana · 8 semanas en total");
+  });
+});
+
+describe("previewSummary", () => {
+  const block = (position: number, weeks: number, daysPerWeek: number) => ({
+    position,
+    title: `Fuerza 0${position}`,
+    goal: null,
+    weeks: Array.from({ length: weeks }, (_, index) => ({
+      position: index + 1,
+      published: index === 0,
+      days: Array.from({ length: daysPerWeek }, (_, day) => ({ index: day + 1, title: "Día" })),
+    })),
+  });
+
+  it("sums up the blocks, the weeks of each block and the days of a week", () => {
+    expect(previewSummary([block(1, 8, 4), block(2, 8, 4)])).toBe("2 bloques · 8 semanas por bloque · 4 días por semana");
+    expect(previewSummary([block(1, 4, 1)])).toBe("1 bloque · 4 semanas por bloque · 1 día por semana");
+  });
+
+  it("leaves out the days while no week has days yet", () => {
+    expect(previewSummary([block(1, 4, 0)])).toBe("1 bloque · 4 semanas por bloque");
+  });
+
+  it("has nothing to sum up without blocks", () => {
+    expect(previewSummary([])).toBeNull();
+  });
+});
+
+describe("blockLabel and weekLabel", () => {
+  const weeks = [
+    { position: 1, published: true, days: [{ index: 1, title: "Tren inferior" }] },
+    { position: 2, published: false, days: [] },
+  ];
+
+  it("names a block with the weeks it lasts and a week with its days or Próximamente", () => {
+    expect(blockLabel({ position: 1, title: "Fuerza 01", goal: null, weeks })).toBe("Bloque 1: Fuerza 01 · 2 semanas");
+    expect(weekLabel(weeks[0]!)).toBe("Semana 1");
+    expect(weekLabel(weeks[1]!)).toBe("Semana 2 · Próximamente");
   });
 });
 
