@@ -63,6 +63,8 @@ export default defineConfig({
             // Cloudflare Turnstile test keys: the widget always passes (odd/tasks/e16-turnstile.md S3).
             TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
             TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+            // Memberships are hidden unless this is "true"; the membership e2e need them on.
+            MEMBERSHIPS_ENABLED: "true",
             // Scheduled-task routes (the review video retention e2e calls it with this secret).
             CRON_SECRET: "e2e-cron-secret",
             // The assistant talks to the stand-in with a dummy key, never to OpenRouter.

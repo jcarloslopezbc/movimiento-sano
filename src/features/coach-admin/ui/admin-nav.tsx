@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ADMIN_NAV, isCurrent } from "./admin-nav-paths";
+import { adminNav, isCurrent } from "./admin-nav-paths";
 
 type NavItem = { href: string; label: string; badge?: number };
 
-export function AdminNav({ alertCount }: { alertCount: number }) {
+export function AdminNav({ alertCount, memberships }: { alertCount: number; memberships: boolean }) {
   const pathname = usePathname();
-  const items: NavItem[] = ADMIN_NAV.map((item) => (item.href === "/admin" ? { ...item, badge: alertCount } : item));
+  const items: NavItem[] = adminNav(memberships).map((item) => (item.href === "/admin" ? { ...item, badge: alertCount } : item));
   return (
     <nav aria-label="Menú del panel" className="flex flex-row flex-wrap gap-1.5 md:flex-col">
       {items.map((item) => {

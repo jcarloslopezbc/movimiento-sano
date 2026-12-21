@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { readCardPayment } from "@/features/enrollment/application/read-purchase";
 import { startsOnNote } from "@/features/enrollment/domain/storefront";
 import { createSupabaseEnrollmentRepository } from "@/features/enrollment/infrastructure/supabase-enrollment-repository";
+import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
@@ -18,8 +19,20 @@ async function PaymentStatus({ searchParams }: { searchParams: PageProps<"/app/c
   // Per-request content: the payment is hers and appears once the webhook records it.
   await connection();
   const { session_id: sessionId, kind } = await searchParams;
+  // Hidden memberships (src/shared/infrastructure/memberships-enabled.ts): no membership wording or links.
+  const memberships = membershipsEnabled();
   // A subscription is recorded by its first invoice, which the page cannot look up by session: it
   // points to where the membership will show up instead of waiting for it.
+  if (kind === "subscription" && !memberships) {
+    return (
+      <>
+        <p className="text-muted-foreground">Recibimos tu pago.</p>
+        <Link href="/app" className={buttonVariants({ size: "lg" })}>
+          Ir al inicio
+        </Link>
+      </>
+    );
+  }
   if (kind === "subscription") {
     return (
       <>
@@ -43,7 +56,7 @@ async function PaymentStatus({ searchParams }: { searchParams: PageProps<"/app/c
   );
 
   if (reading.status === "recorded" && reading.payment === "paid") {
-    const membership = reading.kind === "membership";
+    const membership = memberships && reading.kind === "membership";
     return (
       <>
         <p className="text-muted-foreground">

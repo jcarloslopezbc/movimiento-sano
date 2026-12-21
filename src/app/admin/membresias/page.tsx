@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { loadPlans } from "@/features/coach-admin/ui/membership-data";
 import { PlanForm, PlanList } from "@/features/coach-admin/ui/membership-forms";
+import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = { title: "Equipo" };
@@ -11,6 +13,7 @@ export const metadata: Metadata = { title: "Equipo" };
 // Membership plans and their creation (odd/tasks/e18-membership.md S1). Rendered only after the staff check.
 async function Plans() {
   await connection();
+  if (!membershipsEnabled()) notFound();
   const plans = await loadPlans();
   return (
     <>

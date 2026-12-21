@@ -38,7 +38,9 @@ function unpublishedVersionNotice(unpublished: "gym" | "home"): string {
 }
 
 // `welcomeLink`: the way back to her program welcome, shown next to the program name.
-export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeLink?: React.ReactNode }) {
+// `showPrograms`: the "Mis programas" links, only while memberships are on (src/shared/infrastructure/memberships-enabled.ts).
+export function TodayView({ today, welcomeLink, showPrograms = true }: { today: TodayScreen; welcomeLink?: React.ReactNode; showPrograms?: boolean }) {
+  const programsLink = showPrograms ? <ProgramsLink /> : null;
   switch (today.status) {
     case "no_enrollment":
       return (
@@ -47,16 +49,18 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
           <Link href="/app/compra" className={buttonVariants({ size: "lg" })}>
             Comprar un programa
           </Link>
-          <Link href="/app/programas" className={buttonVariants({ size: "lg", variant: "secondary" })}>
-            Mis programas
-          </Link>
+          {showPrograms ? (
+            <Link href="/app/programas" className={buttonVariants({ size: "lg", variant: "secondary" })}>
+              Mis programas
+            </Link>
+          ) : null}
         </Message>
       );
     case "not_started":
       return (
         <Message title={today.programTitle}>
           <p className="text-muted-foreground">Tu programa empieza el {formatLongDate(today.startsOn)}.</p>
-          <ProgramsLink />
+          {programsLink}
         </Message>
       );
     case "no_onboarding":
@@ -74,7 +78,7 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
             {today.programTitle}, bloque {today.blockPosition}
             {today.blockTitle ? `: ${today.blockTitle}` : ""}. En cuanto tu coach la publique la verás aquí.
           </p>
-          <ProgramsLink />
+          {programsLink}
         </Message>
       );
     case "week_soon":
@@ -84,7 +88,7 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
             {today.programTitle}, bloque {today.blockPosition}
             {today.blockTitle ? `: ${today.blockTitle}` : ""}. Tu coach la publicará en cuanto esté lista y la verás aquí.
           </p>
-          <ProgramsLink />
+          {programsLink}
         </Message>
       );
     case "ready": {
@@ -112,7 +116,7 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
               {unpublishedVersionNotice(shown.unpublishedVersion)}
             </p>
           ) : null}
-          <TodayDays shown={shown} week={today.week} welcomeLink={welcomeLink} />
+          <TodayDays shown={shown} week={today.week} welcomeLink={welcomeLink} programsLink={programsLink} />
           {weekDone || shown.finished ? null : <NextWeekCard weekDone={false} />}
         </OfflineSyncProvider>
       );

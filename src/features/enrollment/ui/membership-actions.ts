@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { MEMBERSHIPS_UNAVAILABLE, membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { requestMembershipTransfer } from "../application/request-membership-transfer";
@@ -23,6 +24,7 @@ function priceIdOf(formData: FormData): string {
 // "Pagar con tarjeta" on a membership price: redirects to Stripe Checkout (prepaid, one payment),
 // or says why it cannot. Only the price id comes from the form; the amount is the stored price.
 export async function payMembershipByCardFormAction(_previous: PurchaseState, formData: FormData): Promise<PurchaseState> {
+  if (!membershipsEnabled()) return { message: MEMBERSHIPS_UNAVAILABLE };
   const env = readStripeEnv();
   if (!env?.appUrl) {
     console.error("Card checkout is not configured: set STRIPE_SECRET_KEY and APP_URL");
@@ -49,6 +51,7 @@ export async function payMembershipByCardFormAction(_previous: PurchaseState, fo
 // "Suscribirme" on an auto-renewing membership price: redirects to Stripe Checkout in subscription
 // mode, or says why it cannot. Only the price id comes from the form; the amount is the stored price.
 export async function subscribeToMembershipFormAction(_previous: PurchaseState, formData: FormData): Promise<PurchaseState> {
+  if (!membershipsEnabled()) return { message: MEMBERSHIPS_UNAVAILABLE };
   const env = readStripeEnv();
   if (!env?.appUrl) {
     console.error("Card checkout is not configured: set STRIPE_SECRET_KEY and APP_URL");
@@ -75,6 +78,7 @@ export async function subscribeToMembershipFormAction(_previous: PurchaseState, 
 // "Pagar por transferencia" on a membership price: registers a pending transfer and shows its
 // instructions page.
 export async function requestMembershipTransferFormAction(_previous: PurchaseState, formData: FormData): Promise<PurchaseState> {
+  if (!membershipsEnabled()) return { message: MEMBERSHIPS_UNAVAILABLE };
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getUser();
   const resend = readResendEnv();

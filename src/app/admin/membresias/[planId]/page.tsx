@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { loadPlan } from "@/features/coach-admin/ui/membership-data";
 import { DeletePlanButton, PlanForm, PlanPricesForm, PlanProgramsForm } from "@/features/coach-admin/ui/membership-forms";
 import { isUuid } from "@/features/coach-admin/ui/staff-content";
+import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 export const metadata: Metadata = { title: "Equipo" };
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Equipo" };
 // One plan: its data, the programs it includes and its prices (odd/tasks/e18-membership.md S1, S2).
 async function PlanEditor({ params }: { params: PageProps<"/admin/membresias/[planId]">["params"] }) {
   await connection();
+  if (!membershipsEnabled()) notFound();
   const { planId } = await params;
   const loaded = isUuid(planId) ? await loadPlan(planId) : null;
   if (!loaded) notFound();

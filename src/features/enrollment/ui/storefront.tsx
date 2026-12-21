@@ -2,6 +2,7 @@ import { Lock } from "lucide-react";
 import { connection } from "next/server";
 
 import { accessToday } from "@/features/workout-session/domain/today";
+import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
@@ -176,11 +177,12 @@ export async function Storefront() {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub ?? "";
   const { programs, transfersEnabled, plans } = await createSupabaseEnrollmentRepository(supabase).readStorefront(userId);
+  // Hidden memberships (src/shared/infrastructure/memberships-enabled.ts): no plans, no membership buttons.
   // A program with nothing on sale and no enrollment of hers has nothing to show.
   const visible = programs.filter((program) => program.offers.length > 0 || program.outline.length > 0);
 
   const today = accessToday();
-  const memberships = presentMembershipPlans(plans, { transfersEnabled });
+  const memberships = membershipsEnabled() ? presentMembershipPlans(plans, { transfersEnabled }) : [];
 
   if (visible.length === 0 && memberships.length === 0) return <p className="text-center text-muted-foreground">Por ahora no hay programas a la venta.</p>;
   return (

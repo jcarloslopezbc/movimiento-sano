@@ -5,6 +5,7 @@ import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { loadSupportContact } from "@/features/support/ui/support-data";
 import { accessToday } from "@/features/workout-session/domain/today";
 import { SignOutButton } from "@/features/workout-session/ui/sign-out-button";
+import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { supportActions } from "../domain/support-card";
@@ -28,12 +29,13 @@ export async function AccountScreen() {
   const userId = typeof data?.claims.sub === "string" ? data.claims.sub : "";
   const [account, support] = await Promise.all([readAccount(supabase, userId), loadSupportContact()]);
   const actions = supportActions(support);
+  const memberships = membershipsEnabled();
   return (
     <>
       <ProfileCard displayName={account.displayName} email={email} timezone={account.timezone} answers={account.answers} />
       <SecurityCard />
-      <ProgramsCard />
-      <MembershipsCard memberships={account.memberships} today={accessToday()} />
+      {memberships ? <ProgramsCard /> : null}
+      {memberships ? <MembershipsCard memberships={account.memberships} today={accessToday()} /> : null}
       <PaymentsCard payments={account.payments} />
       {actions ? <SupportCard actions={actions} /> : null}
       <PrivacyCard />

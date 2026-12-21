@@ -32,3 +32,11 @@ describe("admin navigation", () => {
     expect(isCurrent("/admin/alertas", "/admin/biblioteca")).toBe(false);
   });
 });
+
+describe("admin navigation while memberships are hidden", () => {
+  it("drops only the memberships section", async () => {
+    const { adminNav } = await import("./admin-nav-paths");
+    expect(adminNav(true)).toEqual(ADMIN_NAV);
+    expect(adminNav(false).map((item) => item.href)).toEqual(ADMIN_NAV.map((item) => item.href).filter((href) => href !== "/admin/membresias"));
+  });
+});
