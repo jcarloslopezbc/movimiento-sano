@@ -151,4 +151,18 @@ describe("POST /api/checkout/guest/transfer", () => {
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("https://www.lauravizcaya.com/lanzamiento/transferencia?ref=MS-ABCD1234");
   });
+
+  it("keys the limit on the landing proxy's X-Client-IP, not on the shared last X-Forwarded-For entry", async () => {
+    const proxy = "203.0.113.200, 10.0.0.3";
+    mocks.forward.set("x-forwarded-for", proxy);
+    const send = (attempt: number) =>
+      post(form({ email: `t${attempt}@correo.com`, plan: "block" }), { "content-type": "application/x-www-form-urlencoded" });
+    mocks.forward.set("x-client-ip", "198.51.100.11");
+    let last: Response | null = null;
+    for (let attempt = 0; attempt < 11; attempt += 1) last = await send(attempt);
+    expect(last!.headers.get("location")).toBe("https://www.lauravizcaya.com/lanzamiento?error=intentos");
+    mocks.forward.set("x-client-ip", "198.51.100.12");
+    const other = await send(0);
+    expect(other.headers.get("location")).toBe("https://www.lauravizcaya.com/lanzamiento/transferencia?ref=MS-ABCD1234");
+  });
 });

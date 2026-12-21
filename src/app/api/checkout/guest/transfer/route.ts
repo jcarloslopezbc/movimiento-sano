@@ -10,7 +10,7 @@ import { createSupabaseGuestOfferCatalog } from "@/features/enrollment/infrastru
 import { createResendGuestTransferMailer } from "@/features/enrollment/infrastructure/resend-guest-transfer-mailer";
 import { readResendEnv } from "@/features/enrollment/infrastructure/resend-transfer-mailer";
 import { readLandingUrl } from "@/features/enrollment/infrastructure/stripe-payment-gateway";
-import { clientIpFrom } from "@/shared/infrastructure/supabase/auth-credentials";
+import { checkoutIpFrom } from "@/shared/infrastructure/supabase/auth-credentials";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 
 // Guest transfer of the launch (odd/tasks/app-launch-sale.md T6, S6): the landing's transfer
@@ -27,9 +27,11 @@ export async function POST(request: Request) {
       ? Response.json({ error: code }, { status })
       : new Response(null, { status: 303, headers: { Location: `${landingUrl}/lanzamiento?error=${code}` } });
 
-  // At most 10 requests per visitor IP and hour (the same limit as the guest card checkout);
-  // the IP is the last X-Forwarded-For entry, the one Traefik appends; without one, no limit.
-  const ip = clientIpFrom((await headers()).get("x-forwarded-for"));
+  // At most 10 requests per visitor IP and hour (the same limit as the guest card checkout).
+  // Behind the landing nginx proxy the real client is `X-Client-IP` (set from $remote_addr);
+  // otherwise the last X-Forwarded-For entry, the one Traefik appends; without one, no limit.
+  const requestHeaders = await headers();
+  const ip = checkoutIpFrom(requestHeaders.get("x-forwarded-for"), requestHeaders.get("x-client-ip"));
   if (ip && !GUEST_TRANSFERS_PER_IP.tryAcquire(ip)) {
     console.error(`Guest transfer rate limit reached for ${ip}`);
     return reject("intentos", 429);

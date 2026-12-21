@@ -109,4 +109,18 @@ describe("POST /api/checkout/guest", () => {
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("https://pay.example/otra@correo.com");
   });
+
+  it("keys the limit on the landing proxy's X-Client-IP, not on the shared last X-Forwarded-For entry", async () => {
+    const proxy = "203.0.113.200, 10.0.0.2";
+    mocks.forward.set("x-forwarded-for", proxy);
+    const send = (client: string, attempt: number) =>
+      post(form({ email: `c${attempt}@correo.com`, plan: "block" }), { "content-type": "application/x-www-form-urlencoded" });
+    mocks.forward.set("x-client-ip", "198.51.100.1");
+    let last: Response | null = null;
+    for (let attempt = 0; attempt < 11; attempt += 1) last = await send("198.51.100.1", attempt);
+    expect(last!.headers.get("location")).toBe("https://www.lauravizcaya.com/lanzamiento?error=intentos");
+    mocks.forward.set("x-client-ip", "198.51.100.2");
+    const other = await send("198.51.100.2", 0);
+    expect(other.headers.get("location")).toBe("https://pay.example/c0@correo.com");
+  });
 });

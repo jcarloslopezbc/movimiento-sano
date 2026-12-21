@@ -5,7 +5,7 @@ import { createRateLimiter } from "@/features/auth/application/rate-limiter";
 import { startGuestCheckout } from "@/features/enrollment/application/guest-checkout";
 import { createSupabaseGuestOfferCatalog } from "@/features/enrollment/infrastructure/supabase-guest-offer-catalog";
 import { createStripePaymentGateway, DEFAULT_LANDING_URL, readStripeEnv } from "@/features/enrollment/infrastructure/stripe-payment-gateway";
-import { clientIpFrom } from "@/shared/infrastructure/supabase/auth-credentials";
+import { checkoutIpFrom } from "@/shared/infrastructure/supabase/auth-credentials";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 
 // Guest checkout of the launch (odd/tasks/app-launch-sale.md T2, T6, S6): the landing card form
@@ -22,9 +22,11 @@ export async function POST(request: Request) {
       ? Response.json({ error: code }, { status })
       : new Response(null, { status: 303, headers: { Location: `${landingUrl}/lanzamiento?error=${code}` } });
 
-  // At most 10 checkouts per visitor IP and hour (in-memory fixed window, like the sign-up limit);
-  // the IP is the last X-Forwarded-For entry, the one Traefik appends; without one, no limit.
-  const ip = clientIpFrom((await headers()).get("x-forwarded-for"));
+  // At most 10 checkouts per visitor IP and hour (in-memory fixed window, like the sign-up limit).
+  // Behind the landing nginx proxy the real client is `X-Client-IP` (set from $remote_addr);
+  // otherwise the last X-Forwarded-For entry, the one Traefik appends; without one, no limit.
+  const requestHeaders = await headers();
+  const ip = checkoutIpFrom(requestHeaders.get("x-forwarded-for"), requestHeaders.get("x-client-ip"));
   if (ip && !GUEST_CHECKOUTS_PER_IP.tryAcquire(ip)) {
     console.error(`Guest checkout rate limit reached for ${ip}`);
     return reject("intentos", 429);

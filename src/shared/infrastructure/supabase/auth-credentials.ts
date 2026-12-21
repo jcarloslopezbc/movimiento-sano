@@ -16,6 +16,19 @@ export function clientIpFrom(forwardedFor: string | null | undefined): string | 
   return last && !last.includes("%") && isIP(last) !== 0 ? last : undefined;
 }
 
+// The public checkout endpoints can also be reached through the landing nginx proxy: it overwrites
+// `X-Client-IP` with the real TCP peer (`$remote_addr`), which the app's reverse proxy forwards
+// untouched, so the limiter keeps one bucket per visitor instead of sharing the proxy address that
+// ends up last in X-Forwarded-For. Without that header it falls back to `clientIpFrom`.
+export function checkoutIpFrom(
+  forwardedFor: string | null | undefined,
+  clientIp: string | null | undefined,
+): string | undefined {
+  const direct = clientIp?.split(",")[0]?.trim();
+  if (direct && !direct.includes("%") && isIP(direct) !== 0) return direct;
+  return clientIpFrom(forwardedFor);
+}
+
 export type SupabaseAuthCredentials = { key: string; headers: Record<string, string> };
 
 export function supabaseAuthCredentials(
