@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { createUserWithPassword, runSqlForEmail, SECRET_KEY, signInWithPassword, uniqueEmail } from "./support";
 
-// The student bottom navigation from the Stitch design: Hoy, Progreso, Biblioteca, Cuenta.
+// The student bottom navigation from the Stitch design: Hoy, Programas, Progreso, Biblioteca, Cuenta.
 test.skip(!SECRET_KEY, "Set SUPABASE_SECRET_KEY (local Supabase) to run student navigation e2e tests");
 
 const PASSWORD = "navegacion de prueba 2026";
@@ -35,12 +35,13 @@ test("the bottom tabs reach every student screen and mark the current one", asyn
   await expect(page).toHaveURL("/app");
 
   const nav = page.getByRole("navigation", { name: "Navegación principal" });
-  await expect(nav.getByRole("link")).toHaveText(["Hoy", "Progreso", "Biblioteca", "Cuenta"]);
+  await expect(nav.getByRole("link")).toHaveText(["Hoy", "Programas", "Progreso", "Biblioteca", "Cuenta"]);
   await expect(nav.getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
   // The old list of account links on the home is gone.
   await expect(page.getByRole("navigation", { name: "Tu cuenta" })).toHaveCount(0);
 
   const screens: Array<[string, RegExp, string]> = [
+    ["Programas", /\/app\/programas$/, "Programas"],
     ["Progreso", /\/app\/progreso$/, "Mi progreso"],
     ["Biblioteca", /\/app\/biblioteca$/, "Biblioteca Terapéutica"],
     ["Cuenta", /\/app\/cuenta$/, "Cuenta y Seguridad"],

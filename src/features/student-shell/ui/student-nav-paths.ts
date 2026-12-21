@@ -1,6 +1,7 @@
-// The student bottom navigation from the Stitch design: four tabs, the check-in under "Hoy".
+// The student bottom navigation from the Stitch design: five tabs (Programas: what she bought and what is on sale), the check-in under "Hoy".
 export const STUDENT_NAV = [
   { href: "/app", label: "Hoy" },
+  { href: "/app/programas", label: "Programas" },
   { href: "/app/progreso", label: "Progreso" },
   { href: "/app/biblioteca", label: "Biblioteca" },
   { href: "/app/cuenta", label: "Cuenta" },
