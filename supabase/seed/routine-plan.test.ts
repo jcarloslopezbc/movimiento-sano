@@ -119,3 +119,51 @@ describe("parseRoutinePlan refuses", () => {
 // Type check only: the plan type is what the seed script consumes.
 const _plan: RoutinePlan = plan;
 void _plan;
+
+describe("the home week-1 routine of Sistema de Fuerza Progresiva (odd/tasks/e27-strength-launch.md S9)", () => {
+  const strengthJson: unknown = JSON.parse(readFileSync(new URL("./rutina-fuerza-casa-semana-1.json", import.meta.url), "utf8"));
+  const strength = parseRoutinePlan(strengthJson);
+  const rows = (index: number) => strength.days[index]!.exercises;
+
+  it("is the published home routine for every level, 8 weeks, mapped to block 1 at offset 0", () => {
+    expect(strength.programSlug).toBe("sistema-fuerza-progresiva");
+    expect(strength.routine).toMatchObject({ title: "Casa · Semana 1", environment: "home", level: null, coverWeeks: 8, isPublished: true });
+    expect(strength.blocks).toEqual([{ position: 1, weekOffset: 0 }]);
+  });
+
+  it("has days 1 to 4 of week 1 only, with the PDF's names and exercise counts", () => {
+    expect(strength.days.map((d) => [d.weekFrom, d.weekTo, d.dayIndex, d.title, d.exercises.length])).toEqual([
+      [1, 1, 1, "Tren inferior", 5],
+      [1, 1, 2, "Tren superior y core", 5],
+      [1, 1, 3, "Tren inferior", 4],
+      [1, 1, 4, "Tren superior y core", 6],
+    ]);
+  });
+
+  it("parses every row through the CMS parser: sets, ranges, per side, rest, tempo and both intensities", () => {
+    const ids = new Map(strength.exercises.map((name, i) => [name.trim().toLocaleLowerCase("es"), `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`]));
+    const idOf = (name: string) => ids.get(name.trim().toLocaleLowerCase("es"))!;
+    const parsed = strength.days.flatMap((d) => d.exercises.map((r) => dayExerciseInput(r, idOf)));
+    expect(parsed).toHaveLength(20);
+    expect(formatSetsScheme(parsed[0]!.setsScheme)).toBe("8-10×4");
+    expect(parsed[0]).toMatchObject({ restSeconds: 90, restSecondsMax: 120, tempo: "3-1-1-0", intensityType: "rir", intensityValue: 2, secondIntensityType: "rpe", secondIntensityValue: 7, secondIntensityValueMax: 8 });
+    expect(parsed[1]).toMatchObject({ intensityValue: 2, intensityValueMax: 3, secondIntensityValue: 7 });
+    expect(parsed[3]).toMatchObject({ perSide: "leg" });
+    expect(parsed[4]).toMatchObject({ restSeconds: 45, restSecondsMax: 60 });
+    expect(parsed[9]).toMatchObject({ perSide: "side", supersetGroup: "A" });
+  });
+
+  it("keeps the supersets: A on days 2-4, B only on day 4 (the PDF lists B2 alone)", () => {
+    const groups = strength.days.map((d) => d.exercises.map((r) => r.supersetGroup ?? "-").join(""));
+    expect(groups).toEqual(["-----", "---AA", "--AA", "--AAB-"]);
+    expect(rows(3)[4]).toMatchObject({ exercise: "Press francés con mancuerna", supersetGroup: "B" });
+    expect(rows(3)[5]).toMatchObject({ exercise: "Escaladores cruzados" });
+    expect(rows(3)[5]).not.toHaveProperty("supersetGroup");
+  });
+
+  it("writes the 20 reps of the cross climbers as in the PDF and drops the A1/B2 prefixes", () => {
+    expect(rows(3)[5]!.notesMd).toContain("20 repeticiones en total (10 por lado)");
+    expect(strength.exercises.some((name) => /^[AB]\d\./.test(name))).toBe(false);
+    expect(strength.exercises).toHaveLength(20);
+  });
+});

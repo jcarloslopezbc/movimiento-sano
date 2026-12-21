@@ -46,10 +46,15 @@ const planSchema = z.object({
   routine: z.object({
     title: z.string(),
     environment: z.string(),
-    level: z.string(),
+    // Left out: the routine serves every level.
+    level: z.string().optional(),
     coverWeeks: formValue,
     progressionMd: z.string().optional(),
+    // Left out: published (the column default).
+    isPublished: z.boolean().optional(),
   }),
+  // Blocks the routine is mapped to: block position and the routine week before its first week.
+  blocks: z.array(z.object({ position: z.number().int().min(1), weekOffset: z.number().int().min(0) })).default([]),
   exercises: z.array(z.string().min(1)),
   days: z.array(daySchema),
 });
@@ -60,6 +65,7 @@ export type RoutinePlan = Omit<z.infer<typeof planSchema>, "routine" | "days"> &
   routine: TemplateInput;
   days: PlanDay[];
 };
+export type RoutineBlockMapping = { position: number; weekOffset: number };
 
 // The base file is standard content: nothing of the person or the channel it was written for.
 const PERSONAL_DATA = /\b(lau|whatsapp|pilates|plantilla)\b/i;
@@ -112,5 +118,7 @@ export function parseRoutinePlan(json: unknown): RoutinePlan {
     return { ...day.value, exercises: raw.exercises };
   });
 
-  return { source: data.source, programSlug: data.programSlug, routine: template.value, exercises: data.exercises, days };
+  const positions = data.blocks.map((block) => block.position);
+  if (new Set(positions).size !== positions.length) throw new Error("A block is mapped twice");
+  return { source: data.source, programSlug: data.programSlug, routine: template.value, blocks: data.blocks, exercises: data.exercises, days };
 }
