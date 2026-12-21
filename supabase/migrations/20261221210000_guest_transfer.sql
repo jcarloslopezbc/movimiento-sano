@@ -2,7 +2,7 @@
 -- option to visitors with no account. `request_guest_transfer` (service role only) records the
 -- pending payment under her email, like the app's `request_transfer` but without a buyer; staff
 -- confirm it and it is marked paid with no enrollment, because there is no account to grant yet;
--- `claim_guest_payments` then links it (with the guest card payments of 20261221180000) the moment
+-- `claim_guest_payments` then links it (with the guest card payments of 20261221200000) the moment
 -- she creates her account with that email, and the grant runs through the same `grant_payment`.
 
 -- S6: a guest asks for a transfer of an offer. Returns the one already pending for her email and
@@ -55,7 +55,7 @@ $$;
 -- Body of 20261204130000 plus the guest branch: a transfer without a user cannot be granted
 -- (`grant_payment` would leave it `unfulfilled` with nobody to grant), so staff only mark it
 -- received and the account created later with the payment email claims it
--- (`claim_guest_payments`, 20261221180000).
+-- (`claim_guest_payments`, 20261221200000).
 create or replace function public.confirm_transfer(payment uuid)
 returns public.payments
 language plpgsql
@@ -84,7 +84,7 @@ begin
 end;
 $$;
 
--- Body of 20261221180000: the claim now links bank transfers too (T6), and the matching rows are
+-- Body of 20261221200000: the claim now links bank transfers too (T6), and the matching rows are
 -- read in a deterministic order (created_at, id) so the grants always happen in the same order.
 -- A pending payment only changes hands (staff confirmation grants it later); a paid one is handed
 -- to her account and returned to pending, so the same grant rule of a signed-in purchase runs.
