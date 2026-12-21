@@ -47,4 +47,34 @@ describe("parseOfferInput", () => {
       errors: { priceMxn: "out_of_range" },
     });
   });
+
+  // odd/tasks/e27-strength-launch.md S5: launch price and its last day.
+  describe("launch price", () => {
+    const base = { title: "Bloque", periods: "1", priceMxn: "998", accessMonths: "3" };
+    const parsed = (extra: Record<string, string | undefined>) => {
+      const result = parseOfferInput({ ...base, ...extra });
+      return result.ok ? { promoPriceMxn: result.value.promoPriceMxn, promoUntil: result.value.promoUntil } : result.errors;
+    };
+
+    it("reads a promo price with its last day, clears both when empty and leaves both alone when the form omits them", () => {
+      expect(parsed({ promoPriceMxn: " 899 ", promoUntil: " 2026-12-31 " })).toEqual({ promoPriceMxn: 899, promoUntil: "2026-12-31" });
+      expect(parsed({ promoPriceMxn: "", promoUntil: "  " })).toEqual({ promoPriceMxn: null, promoUntil: null });
+      expect(parsed({})).toEqual({ promoPriceMxn: undefined, promoUntil: undefined });
+    });
+
+    it("needs both the price and the day, or neither", () => {
+      expect(parsed({ promoPriceMxn: "899", promoUntil: "" })).toEqual({ promoUntil: "required" });
+      expect(parsed({ promoPriceMxn: "", promoUntil: "2026-12-31" })).toEqual({ promoPriceMxn: "required" });
+    });
+
+    it("keeps the promo below the regular price", () => {
+      expect(parsed({ promoPriceMxn: "998", promoUntil: "2026-12-31" })).toEqual({ promoPriceMxn: "out_of_range" });
+      expect(parsed({ promoPriceMxn: "1200", promoUntil: "2026-12-31" })).toEqual({ promoPriceMxn: "out_of_range" });
+    });
+
+    it("rejects a price that is not money and a day that is not a real calendar day", () => {
+      expect(parsed({ promoPriceMxn: "8.999", promoUntil: "2026-02-30" })).toEqual({ promoPriceMxn: "invalid", promoUntil: "invalid" });
+      expect(parsed({ promoPriceMxn: "899", promoUntil: "31/12/2026" })).toEqual({ promoUntil: "invalid" });
+    });
+  });
 });

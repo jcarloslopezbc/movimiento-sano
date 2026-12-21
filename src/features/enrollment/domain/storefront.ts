@@ -8,7 +8,11 @@ import type { MembershipPlanOffer } from "./membership-offers";
 export type StorefrontOffer = {
   id: string;
   title: string;
+  // The price in force today (`offer_price` in the database decides it: nothing here compares dates).
   priceMxn: number;
+  // Only while a launch price is in force (odd/tasks/e27-strength-launch.md S5): the regular price it
+  // replaces and the last day (YYYY-MM-DD) it is valid.
+  launch?: { regularPriceMxn: number; until: string };
   // Periods of the program the offer sells; null = every block still to buy.
   periods: number | null;
   accessMonths: number;
@@ -114,7 +118,7 @@ function plural(count: number, one: string, many: string): string {
 // `blockCount`: how many blocks the program has (its outline, which lists every block).
 export type OfferContext = Pick<StorefrontProgram, "monthsPerPeriod" | "nextBlock" | "blockCount">;
 
-export type OfferView = { price: string; includes: string | null; access: string };
+export type OfferView = { price: string; includes: string | null; access: string; regularPrice?: string; launchNote?: string };
 
 // What an offer gives her: the block range counted from her next block (the same rule as
 // `grant_payment`: periods x months per period blocks, never past the program's last block).
@@ -126,6 +130,9 @@ export function presentOffer(
     price: formatPrice(offer.priceMxn),
     includes: includesLabel(offer, context),
     access: `Acceso por ${plural(offer.accessMonths, "mes", "meses")}`,
+    ...(offer.launch
+      ? { regularPrice: formatPrice(offer.launch.regularPriceMxn), launchNote: `Precio de lanzamiento hasta el ${formatLongDate(offer.launch.until)}` }
+      : {}),
   };
 }
 

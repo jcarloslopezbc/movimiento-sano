@@ -40,6 +40,21 @@ export function OfferForm({ programId, monthsPerPeriod, blockCount, offer }: { p
         />
         <TextField name="priceMxn" label="Precio (MXN)" state={state} defaultValue={offer?.priceMxn} inputMode="decimal" required />
         <TextField name="accessMonths" label="Acceso (meses desde la compra)" state={state} defaultValue={offer?.accessMonths} inputMode="numeric" required />
+        <TextField
+          name="promoPriceMxn"
+          label="Precio de lanzamiento (MXN)"
+          state={state}
+          defaultValue={offer?.promoPriceMxn ?? ""}
+          inputMode="decimal"
+          hint="Opcional, menor que el precio regular. Vacío = sin promoción."
+        />
+        <TextField
+          name="promoUntil"
+          label="Válido hasta (AAAA-MM-DD)"
+          state={state}
+          defaultValue={offer?.promoUntil ?? ""}
+          hint="Último día de la promoción, día de Ciudad de México. Al día siguiente vale el precio regular."
+        />
       </div>
       <CheckboxField name="isActive" label="A la venta" state={state} defaultValue={offer ? (offer.isActive ? "on" : "") : "on"} />
       <FormMessage state={state} />
@@ -57,7 +72,8 @@ export function OfferList({ programId, monthsPerPeriod, blockCount, offers }: { 
       {offers.map((offer) => (
         <li key={offer.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card px-3 py-3">
           <p className="text-sm">
-            <strong>{offer.title}</strong>: {offerScope(offer, monthsPerPeriod, blockCount)} · {MONEY.format(offer.priceMxn)} · {offer.accessMonths}{" "}
+            <strong>{offer.title}</strong>: {offerScope(offer, monthsPerPeriod, blockCount)} · {MONEY.format(offer.priceMxn)}
+            {offer.promoPriceMxn != null && offer.promoUntil ? ` (lanzamiento ${MONEY.format(offer.promoPriceMxn)} hasta ${offer.promoUntil})` : ""} · {offer.accessMonths}{" "}
             {offer.accessMonths === 1 ? "mes" : "meses"} de acceso · {offer.isActive ? "a la venta" : "pausada"}
           </p>
           <details>

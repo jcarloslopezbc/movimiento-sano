@@ -53,6 +53,18 @@ describe("presentOffer", () => {
     expect(presentOffer({ ...base, periods: 1 }, { monthsPerPeriod: null, nextBlock: 1, blockCount: 12 }).includes).toBe("1 periodo del programa");
   });
 
+  // odd/tasks/e27-strength-launch.md S5
+  it("shows the regular price and the last day while a launch price is in force, and nothing extra otherwise", () => {
+    const context = { monthsPerPeriod: 2, nextBlock: 1, blockCount: 12 };
+    const launching = presentOffer({ ...base, priceMxn: 899, launch: { regularPriceMxn: 998, until: "2026-12-31" } }, context);
+    expect(launching.price).toBe("$899.00");
+    expect(launching.regularPrice).toBe("$998.00");
+    expect(launching.launchNote).toBe("Precio de lanzamiento hasta el jueves 31 de diciembre de 2026");
+    const regular = presentOffer({ ...base, priceMxn: 998 }, context);
+    expect(regular).not.toHaveProperty("regularPrice");
+    expect(regular).not.toHaveProperty("launchNote");
+  });
+
   it("has nothing included when nothing is left to buy", () => {
     expect(presentOffer(base, { monthsPerPeriod: 2, nextBlock: null, blockCount: 12 }).includes).toBeNull();
   });

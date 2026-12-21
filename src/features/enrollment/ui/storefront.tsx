@@ -109,8 +109,17 @@ function ProgramCard({ program, transfersEnabled, today }: { program: Storefront
                         <h3 className="text-base leading-snug">{offer.title}</h3>
                         {view.includes ? <p className="text-sm text-muted-foreground">Incluye {view.includes}</p> : null}
                         <p className="text-sm text-muted-foreground">{view.access}</p>
+                        {view.launchNote ? <p className="text-sm font-medium text-primary">{view.launchNote}</p> : null}
                       </div>
-                      <p className="shrink-0 text-right font-display text-xl font-bold text-primary tabular-nums">{view.price}</p>
+                      <div className="flex shrink-0 flex-col items-end">
+                        {view.regularPrice ? (
+                          <s className="text-sm text-muted-foreground tabular-nums">
+                            <span className="sr-only">Antes </span>
+                            {view.regularPrice}
+                          </s>
+                        ) : null}
+                        <p className="text-right font-display text-xl font-bold text-primary tabular-nums">{view.price}</p>
+                      </div>
                     </div>
                     <PurchaseButtons offerId={offer.id} offerTitle={offer.title} transfersEnabled={transfersEnabled} />
                   </Card>

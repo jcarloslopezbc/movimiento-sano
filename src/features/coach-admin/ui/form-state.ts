@@ -29,6 +29,15 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
     invalid: "Usa un precio en pesos con máximo dos decimales (por ejemplo 990 o 990.50).",
     out_of_range: "El precio es demasiado alto.",
   },
+  promoPriceMxn: {
+    required: "Escribe también el precio de lanzamiento, o deja vacíos los dos campos.",
+    invalid: "Usa un precio en pesos con máximo dos decimales (por ejemplo 899).",
+    out_of_range: "El precio de lanzamiento debe ser menor que el precio regular.",
+  },
+  promoUntil: {
+    required: "Escribe también hasta cuándo vale, o deja vacíos los dos campos.",
+    invalid: "Usa una fecha real con el formato AAAA-MM-DD (por ejemplo 2026-12-31).",
+  },
   accessMonths: { invalid: WHOLE_NUMBER, out_of_range: "Debe estar entre 1 y 60 meses." },
   exerciseId: { invalid: CHOOSE },
   alternativeExerciseId: { invalid: "Elige otro ejercicio de la lista, distinto del principal." },
