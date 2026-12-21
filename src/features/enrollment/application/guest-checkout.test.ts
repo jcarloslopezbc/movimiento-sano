@@ -28,28 +28,37 @@ describe("startGuestCheckout", () => {
     });
   });
 
-  it("asks the catalog for the whole program when the plan is full", async () => {
+  it("opens the checkout without an email when the form sends none (T6: Stripe collects it)", async () => {
     const d = deps();
-    await startGuestCheckout(d, { email: "ana@correo.com", plan: "full" });
-    expect(d.catalog.findLaunchOffer).toHaveBeenCalledWith("full");
+    const result = await startGuestCheckout(d, { email: "", plan: "block" });
+    expect(result).toEqual({ status: "redirect", url: "https://pay.example/cs_1" });
+    expect(d.catalog.findLaunchOffer).toHaveBeenCalledWith("block");
+    expect(d.gateway.createGuestCheckoutSession).toHaveBeenCalledWith({
+      email: null,
+      offer: OFFER,
+      successUrl: "https://app.example/gracias",
+      cancelUrl: "https://www.landing.example/lanzamiento?pago=cancelado",
+    });
   });
 
-  it("answers invalid_email without touching the catalog or Stripe", async () => {
+  it("still refuses a malformed email when one is sent", async () => {
     const d = deps();
-    for (const email of ["", "ana", "ana@correo", "ana @correo.com"]) {
+    for (const email of ["ana", "ana@correo", "ana @correo.com"]) {
       expect(await startGuestCheckout(d, { email, plan: "block" })).toEqual({ status: "invalid_email" });
     }
     expect(d.catalog.findLaunchOffer).not.toHaveBeenCalled();
     expect(d.gateway.createGuestCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it("answers invalid_plan for a plan that is not block or full", async () => {
+  it("answers invalid_plan for a plan that is not block or full, and asks the catalog for the whole program when the plan is full", async () => {
     const d = deps();
     for (const plan of ["", "todo", "BLOCK", "full "] as unknown as string[]) {
       expect(await startGuestCheckout(d, { email: "ana@correo.com", plan })).toEqual({ status: "invalid_plan" });
     }
     expect(d.catalog.findLaunchOffer).not.toHaveBeenCalled();
     expect(d.gateway.createGuestCheckoutSession).not.toHaveBeenCalled();
+    await startGuestCheckout(d, { email: "ana@correo.com", plan: "full" });
+    expect(d.catalog.findLaunchOffer).toHaveBeenCalledWith("full");
   });
 
   it("answers not_on_sale when the program or the offer is not on sale", async () => {

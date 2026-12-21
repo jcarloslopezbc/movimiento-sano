@@ -2,7 +2,7 @@ import { type CompletedMembershipCheckout, type CompletedGuestCheckout, type Pai
 import { accessToday } from "@/features/workout-session/domain/today";
 import { CheckoutRejectedError, type EnrollmentRepository, type GuestPurchaseMailer, type PaymentGateway, type ReviewPaymentRecorder } from "./ports";
 
-export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch" | "rejected";
+export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch" | "rejected" | "unclaimable";
 
 // Handles one provider webhook (S3). Verifies the signature, and grants only a paid session whose
 // amount is the price quoted when the session was created (R1-001). Storage failures throw so the caller answers 5xx and the
@@ -28,6 +28,12 @@ export async function receivePaymentEvent(
   }
   if (parsed.event.type === "subscription_invoice_paid") return receiveSubscriptionInvoice(deps.repository, parsed.event.invoice);
   if (parsed.event.type === "guest_checkout_completed") return receiveGuestCheckout(deps, parsed.event.checkout);
+  if (parsed.event.type === "guest_checkout_unclaimable") {
+    console.error(
+      `Stripe session ${parsed.event.sessionId} completed as a guest purchase without any buyer email; nothing recorded, refund it`,
+    );
+    return "unclaimable";
+  }
   if (parsed.event.type === "subscription_auto_renew") {
     await deps.repository.setSubscriptionAutoRenew(parsed.event.subscriptionId, parsed.event.autoRenew);
     return "recorded";

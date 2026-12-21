@@ -8,10 +8,11 @@ import { createStripePaymentGateway, DEFAULT_LANDING_URL, readStripeEnv } from "
 import { clientIpFrom } from "@/shared/infrastructure/supabase/auth-credentials";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 
-// Guest checkout of the launch (odd/tasks/app-launch-sale.md T2, S2): the landing form posts the
-// buyer's email and the plan; the app opens a Stripe Checkout priced from the database and answers
-// a 303 redirect to it (JSON `{ url }` for a fetch client). No session is required: the proxy only
-// protects /app and /admin.
+// Guest checkout of the launch (odd/tasks/app-launch-sale.md T2, T6, S6): the landing card form
+// posts the plan and, since T6, no longer the email — Stripe Checkout collects it on the payment
+// page (an optional email is still accepted). The app opens a Stripe Checkout priced from the
+// database and answers a 303 redirect to it (JSON `{ url }` for a fetch client). No session is
+// required: the proxy only protects /app and /admin.
 export async function POST(request: Request) {
   await connection();
   const landingUrl = readStripeEnv()?.landingUrl ?? DEFAULT_LANDING_URL;
@@ -40,8 +41,8 @@ export async function POST(request: Request) {
     {
       catalog: createSupabaseGuestOfferCatalog(createServiceSupabase()),
       gateway: createStripePaymentGateway(env),
-      successUrl: `${env.appUrl}/gracias`,
-      cancelUrl: `${env.landingUrl}/lanzamiento?pago=cancelado`,
+      successUrl: `${landingUrl}/lanzamiento/gracias`,
+      cancelUrl: `${landingUrl}/lanzamiento?pago=cancelado`,
     },
     { email: fields.email, plan: fields.plan },
   );
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
 // At most 10 guest checkouts per visitor IP and hour on this server.
 const GUEST_CHECKOUTS_PER_IP = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
 
-// The form posts urlencoded fields; a fetch client may post JSON.
+// The form posts urlencoded fields (email optional since T6); a fetch client may post JSON.
 async function readFields(request: Request): Promise<{ email: string; plan: string }> {
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {

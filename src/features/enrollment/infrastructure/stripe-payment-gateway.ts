@@ -12,8 +12,15 @@ import type { PaymentGateway } from "../application/ports";
 
 export type StripeEnv = { secretKey: string; webhookSecret: string | null; appUrl: string | null; landingUrl: string };
 
-// The landing that sells the launch (odd/tasks/app-launch-sale.md L4); staging may point elsewhere.
+// The launch landing the guest payment pages live on (odd/tasks/app-launch-sale.md L4, T6);
+// staging may point elsewhere.
 export const DEFAULT_LANDING_URL = "https://www.lauravizcaya.com";
+
+// The landing base URL (T5, T6): the thanks, cancel and transfer-instructions pages live under
+// `<LANDING_URL>/lanzamiento`. The launch landing by default, trimmed.
+export function readLandingUrl(source: Record<string, string | undefined> = process.env): string {
+  return source.LANDING_URL?.trim().replace(/\/+$/, "") || DEFAULT_LANDING_URL;
+}
 
 // Null when the server has no secret key: checkout is then unavailable. The webhook secret
 // (from the Stripe dashboard or `stripe listen`) and the public base URLs for the return pages
@@ -25,7 +32,7 @@ export function readStripeEnv(source: Record<string, string | undefined> = proce
     secretKey,
     webhookSecret: source.STRIPE_WEBHOOK_SECRET?.trim() || null,
     appUrl: source.APP_URL?.trim().replace(/\/+$/, "") || null,
-    landingUrl: source.LANDING_URL?.trim().replace(/\/+$/, "") || DEFAULT_LANDING_URL,
+    landingUrl: readLandingUrl(source),
   };
 }
 
@@ -103,23 +110,29 @@ function toPaymentEvent(session: Stripe.Checkout.Session): PaymentEvent | null {
     currency: session.currency ?? "",
     paid: session.payment_status === "paid",
   };
-  // A guest checkout (odd/tasks/app-launch-sale.md T2): the buyer email is the identity; a session
-  // that also names a user is not our guest shape.
-  const buyerEmail = session.metadata?.buyer_email;
-  if (buyerEmail) {
-    if (session.client_reference_id || session.metadata?.user_id) return null;
-    const guestOfferId = session.metadata?.offer_id;
-    if (!guestOfferId) return null;
-    return { type: "guest_checkout_completed", checkout: { ...paid, buyerEmail, offerId: guestOfferId } };
+  const offerId = session.metadata?.offer_id;
+  const kind = session.metadata?.kind;
+  const namesUser = Boolean(session.client_reference_id) || Boolean(session.metadata?.user_id);
+
+  // A guest checkout (odd/tasks/app-launch-sale.md T2, T6): a session without any user, no matter
+  // the kind — a guest session carries the offer it paid for. The buyer email comes from the form
+  // (the landing transfer dialog used to post it), or from what Stripe collected on the payment
+  // page when the form sent none (T6, S6).
+  if (!namesUser) {
+    if (!offerId || kind === REVIEW_KIND || kind === MEMBERSHIP_KIND) return null;
+    const buyerEmail = session.metadata?.buyer_email || session.customer_details?.email || session.customer_email || null;
+    if (!buyerEmail) return { type: "guest_checkout_unclaimable", sessionId: session.id };
+    return { type: "guest_checkout_completed", checkout: { ...paid, buyerEmail, offerId } };
   }
+  // A session that both names a user and carries a buyer email is a shape this app never creates.
+  if (session.metadata?.buyer_email) return null;
   const userId = session.client_reference_id;
   if (!userId || session.metadata?.user_id !== userId) return null;
-  if (session.metadata?.kind === REVIEW_KIND) return { type: "review_checkout_completed", checkout: { ...paid, userId } };
-  if (session.metadata?.kind === MEMBERSHIP_KIND) {
+  if (kind === REVIEW_KIND) return { type: "review_checkout_completed", checkout: { ...paid, userId } };
+  if (kind === MEMBERSHIP_KIND) {
     const priceId = session.metadata?.price_id;
     return priceId ? { type: "membership_checkout_completed", checkout: { ...paid, userId, priceId } } : null;
   }
-  const offerId = session.metadata?.offer_id;
   if (!offerId) return null;
   const checkout: CompletedCheckout = { ...paid, userId, offerId };
   return { type: "checkout_completed", checkout };
@@ -154,10 +167,16 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
         mode: "payment",
         // Cards only (L11). Stripe SDK 23 replaced `payment_method_types` with this filter.
         allowed_payment_method_types: ["card"],
-        // No user and no client_reference_id yet (odd/tasks/app-launch-sale.md L4): the email is
-        // the identity, and the webhook links the payment to the account created with it.
-        customer_email: email,
-        metadata: { source: CHECKOUT_SOURCE, offer_id: offer.id, price_cents: String(toCents(offer.priceMxn)), buyer_email: email },
+        // No user and no client_reference_id yet (odd/tasks/app-launch-sale.md L4). The email is
+        // optional now (T6, S6): when the card form sends none, Stripe Checkout collects it on the
+        // payment page, so it is set as the customer email and metadata only when present.
+        ...(email ? { customer_email: email } : {}),
+        metadata: {
+          source: CHECKOUT_SOURCE,
+          offer_id: offer.id,
+          price_cents: String(toCents(offer.priceMxn)),
+          ...(email ? { buyer_email: email } : {}),
+        },
         line_items: [
           {
             quantity: 1,

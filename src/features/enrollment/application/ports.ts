@@ -69,10 +69,12 @@ export type CheckoutSessionRequest = {
   cancelUrl: string;
 };
 
-// A guest card checkout (odd/tasks/app-launch-sale.md T2): the buyer is her email, there is no
-// user id yet, and the price still comes only from the stored offer.
+// A guest card checkout (odd/tasks/app-launch-sale.md T2, T6): the buyer is her email — from the
+// form, or collected by Stripe Checkout when the form sent none — and there is no user id yet; the
+// price still comes only from the stored offer.
 export type GuestCheckoutSessionRequest = {
-  email: string;
+  // Null when the form sent none: Stripe Checkout collects the email on its payment page.
+  email: string | null;
   offer: CheckoutOffer;
   successUrl: string;
   cancelUrl: string;
@@ -129,6 +131,21 @@ export class CheckoutRejectedError extends Error {
 // correo"). Throws when the email could not be sent.
 export interface TransferMailer {
   sendTransferInstructions(instructions: { to: string; reference: string; amountMxn: number; account: TransferAccount; startsOn?: string }): Promise<void>;
+}
+
+// Sends a guest buyer the details she needs to make her transfer on the landing
+// (odd/tasks/app-launch-sale.md T6). Throws when the email could not be sent.
+export interface GuestTransferMailer {
+  sendTransferInstructions(instructions: {
+    to: string;
+    reference: string;
+    amountMxn: number;
+    account: TransferAccount;
+    // The landing instructions page for the reference (`/lanzamiento/transferencia?ref=`).
+    instructionsUrl: string;
+    // The day her purchase starts when that is still ahead (a pre-sale).
+    startsOn?: string;
+  }): Promise<void>;
 }
 
 // Sends the post-payment steps of a guest purchase (odd/tasks/app-launch-sale.md T2): thanks, what

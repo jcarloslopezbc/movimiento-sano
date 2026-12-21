@@ -93,6 +93,9 @@ export type PaymentEvent =
   | { type: "membership_checkout_completed"; checkout: CompletedMembershipCheckout }
   | { type: "review_checkout_completed"; checkout: CompletedReviewCheckout }
   | { type: "guest_checkout_completed"; checkout: CompletedGuestCheckout }
+  // A paid guest session whose buyer email could not be determined anywhere: it can never be
+  // claimed, so it is logged and answered without recording (odd/tasks/app-launch-sale.md T6).
+  | { type: "guest_checkout_unclaimable"; sessionId: string }
   | { type: "ignored" };
 
 // The paid amount must be the price the server quoted when it created the session, in MXN

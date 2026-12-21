@@ -3,9 +3,10 @@ import { parseEmail } from "@/features/auth/domain/credentials";
 import type { CheckoutOffer } from "../domain/checkout";
 import type { PaymentGateway } from "./ports";
 
-// Guest checkout on the launch landing (odd/tasks/app-launch-sale.md T2, S2): she pays before any
-// account exists, with her email as the identity. The offer and the price come only from the
-// database; the request carries just the email and the plan.
+// Guest checkout on the launch landing (odd/tasks/app-launch-sale.md T2, T6, S2, S6): she pays
+// before any account exists. The offer and the price come only from the database; the request
+// carries just the plan and, since T6 (the card form no longer asks for it, Stripe Checkout
+// collects it), an optional email.
 
 // The plan of the launch: one block, or the whole annual program.
 export type GuestPlan = "block" | "full";
@@ -29,10 +30,16 @@ export function parseGuestPlan(raw: unknown): GuestPlan | null {
 
 export async function startGuestCheckout(
   deps: { catalog: GuestOfferCatalog; gateway: PaymentGateway; successUrl: string; cancelUrl: string },
-  request: { email: string; plan: string },
+  request: { email?: string | null; plan: string },
 ): Promise<GuestCheckoutResult> {
-  const email = parseEmail(request.email);
-  if (!email.ok) return { status: "invalid_email" };
+  // The email is optional now (T6, S6): when the form sends none, Stripe Checkout collects it on
+  // the payment page. A sent one must still be usable.
+  let email: string | null = null;
+  if (request.email) {
+    const parsed = parseEmail(request.email);
+    if (!parsed.ok) return { status: "invalid_email" };
+    email = parsed.value;
+  }
   const plan = parseGuestPlan(request.plan);
   if (!plan) return { status: "invalid_plan" };
 
@@ -40,7 +47,7 @@ export async function startGuestCheckout(
     const offer = await deps.catalog.findLaunchOffer(plan);
     if (!offer) return { status: "not_on_sale" };
     const session = await deps.gateway.createGuestCheckoutSession({
-      email: email.value,
+      email,
       offer,
       successUrl: deps.successUrl,
       cancelUrl: deps.cancelUrl,

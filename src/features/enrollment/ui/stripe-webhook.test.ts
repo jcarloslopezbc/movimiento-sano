@@ -325,6 +325,34 @@ describe("handleStripeWebhook guest sessions", () => {
     });
   });
 
+  it("records the checkout with the email Stripe collected when the form sent none (T6)", async () => {
+    const repository = fakeEnrollmentRepository();
+    const guests = fakeGuests();
+    const response = await post(
+      guestSession({ metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900" }, customer_details: { email: "ana@correo.com" } }),
+      { repository, guests },
+    );
+
+    expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+    expect(repository.recordGuestCheckout).toHaveBeenCalledWith({ sessionId: "cs_guest_1", email: "ana@correo.com", offerId: OFFER.id, amountMxn: 899, paid: true });
+    expect(guests.sendPurchaseSteps).toHaveBeenCalledWith(expect.objectContaining({ to: "ana@correo.com" }));
+  });
+
+  it("answers unclaimable, records nothing and sends no email when no email can be determined", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository();
+    const guests = fakeGuests();
+    const response = await post(
+      guestSession({ metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900" }, customer_details: null, customer_email: null }),
+      { repository, guests },
+    );
+
+    expect(await response.json()).toEqual({ received: true, outcome: "unclaimable" });
+    expect(repository.recordGuestCheckout).not.toHaveBeenCalled();
+    expect(repository.recordCheckout).not.toHaveBeenCalled();
+    expect(guests.sendPurchaseSteps).not.toHaveBeenCalled();
+  });
+
   it("sends the email without a start date when no access date is ahead", async () => {
     const repository = fakeEnrollmentRepository({ getProgram: vi.fn(async () => ({ title: "Sistema", accessFrom: DAY(-1) })) });
     const guests = fakeGuests();

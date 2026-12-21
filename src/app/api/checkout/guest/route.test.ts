@@ -38,7 +38,20 @@ describe("POST /api/checkout/guest", () => {
     expect(mocks.gateway.createGuestCheckoutSession).toHaveBeenCalledWith({
       email: "ana@correo.com",
       offer: mocks.OFFER,
-      successUrl: "https://app.example/gracias",
+      successUrl: "https://www.lauravizcaya.com/lanzamiento/gracias",
+      cancelUrl: "https://www.lauravizcaya.com/lanzamiento?pago=cancelado",
+    });
+  });
+
+  it("opens the checkout without an email when the form sends none (T6: Stripe collects it)", async () => {
+    mocks.gateway.createGuestCheckoutSession.mockClear();
+    const response = await post(form({ plan: "block" }), { "content-type": "application/x-www-form-urlencoded" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://pay.example/null");
+    expect(mocks.gateway.createGuestCheckoutSession).toHaveBeenCalledWith({
+      email: null,
+      offer: mocks.OFFER,
+      successUrl: "https://www.lauravizcaya.com/lanzamiento/gracias",
       cancelUrl: "https://www.lauravizcaya.com/lanzamiento?pago=cancelado",
     });
   });
@@ -50,6 +63,9 @@ describe("POST /api/checkout/guest", () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ url: "https://pay.example/ana@correo.com" });
+    const noEmail = await post(JSON.stringify({ plan: "block" }), { "content-type": "application/json", accept: "application/json" });
+    expect(noEmail.status).toBe(200);
+    expect(await noEmail.json()).toEqual({ url: "https://pay.example/null" });
   });
 
   it("sends a form validation error back to the landing with a short code", async () => {

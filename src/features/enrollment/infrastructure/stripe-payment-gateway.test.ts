@@ -124,10 +124,35 @@ describe("createGuestCheckoutSession", () => {
     });
   });
 
+  it("omits the customer email when the form sent none (T6: Stripe collects it on the payment page), keeping the offer metadata", async () => {
+    const create = vi.fn(async () => ({ url: "https://checkout.stripe.com/c/pay/cs_g0" }));
+    const stripe = { checkout: { sessions: { create } } } as unknown as Stripe;
+    const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, stripe);
+
+    const session = await gateway.createGuestCheckoutSession({
+      email: null,
+      offer: { ...OFFER, priceMxn: 899 },
+      successUrl: "https://www.lauravizcaya.com/lanzamiento/gracias",
+      cancelUrl: "https://www.lauravizcaya.com/lanzamiento?pago=cancelado",
+    });
+
+    expect(session).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_g0" });
+    expect(create).toHaveBeenCalledWith({
+      mode: "payment",
+      allowed_payment_method_types: ["card"],
+      metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900" },
+      line_items: [{ quantity: 1, price_data: { currency: "mxn", unit_amount: 89900, product_data: { name: OFFER.title } } }],
+      success_url: "https://www.lauravizcaya.com/lanzamiento/gracias",
+      cancel_url: "https://www.lauravizcaya.com/lanzamiento?pago=cancelado",
+    });
+    const [params] = create.mock.calls as unknown as [Record<string, unknown>][];
+    expect(Object.keys(params!)).not.toContain("customer_email");
+  });
+
   it("throws when Stripe returns no checkout URL", async () => {
     const stripe = { checkout: { sessions: { create: vi.fn(async () => ({ url: null })) } } } as unknown as Stripe;
     const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, stripe);
-    await expect(gateway.createGuestCheckoutSession({ email: "a@b.co", offer: OFFER, successUrl: "a", cancelUrl: "b" })).rejects.toThrow(/without a URL/);
+    await expect(gateway.createGuestCheckoutSession({ email: null, offer: OFFER, successUrl: "a", cancelUrl: "b" })).rejects.toThrow(/without a URL/);
   });
 });
 
@@ -161,6 +186,41 @@ describe("parseWebhook guest sessions", () => {
         checkout: { sessionId: "cs_guest_1", buyerEmail: "ana@correo.com", offerId: OFFER.id, amountCents: 89900, quotedCents: 89900, currency: "mxn", paid: true },
       },
     });
+  });
+
+  it("reads the email Stripe collected on the payment page when the form sent none", () => {
+    const noFormEmail = guestSession({
+      metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900" },
+      customer_details: { email: "ana@correo.com" },
+    });
+    expect(parse(noFormEmail)).toEqual({
+      status: "event",
+      event: {
+        type: "guest_checkout_completed",
+        checkout: { sessionId: "cs_guest_1", buyerEmail: "ana@correo.com", offerId: OFFER.id, amountCents: 89900, quotedCents: 89900, currency: "mxn", paid: true },
+      },
+    });
+    const onlyCustomerEmail = guestSession({
+      metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900" },
+      customer_details: null,
+      customer_email: "otra@correo.com",
+    });
+    const parsed = parse(onlyCustomerEmail);
+    expect(parsed.status === "event" && parsed.event.type === "guest_checkout_completed" && (parsed.event.checkout as { buyerEmail?: string }).buyerEmail).toBe("otra@correo.com");
+  });
+
+  it("answers a paid guest session without any email as unclaimable, never a silent unclaimable paid row", () => {
+    expect(parse(guestSession({ metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900" }, customer_details: null, customer_email: null }))).toEqual({
+      status: "event",
+      event: { type: "guest_checkout_unclaimable", sessionId: "cs_guest_1" },
+    });
+  });
+
+  it("never reads a membership or review session without a user as a guest checkout", () => {
+    for (const kind of ["membership", "technique_review"]) {
+      const object = guestSession({ metadata: { source: "guia-anual", kind, offer_id: OFFER.id, price_cents: "89900" }, customer_details: { email: "ana@correo.com" } });
+      expect(parse(object)).toEqual({ status: "event", event: { type: "ignored" } });
+    }
   });
 
   it("passes an unpaid guest session through; the use case rejects it", () => {

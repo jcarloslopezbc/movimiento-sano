@@ -27,6 +27,7 @@ type RawPayment = {
   amount_mxn: number | string;
   created_at: string;
   user_id: string | null;
+  email: string | null;
   programs: { title: string } | null;
   program_offers: { title: string } | null;
 };
@@ -53,10 +54,31 @@ export async function readPendingTransferTotals(): Promise<{ count: number; tota
   return { count: data.length, totalMxn: data.reduce((sum, row) => sum + Number(row.amount_mxn), 0) };
 }
 
+// One payment row for the coach: her student by email, or — for a guest payment (a transfer or a
+// card purchase made on the landing before any account, odd/tasks/app-launch-sale.md T6) — the
+// buyer email she paid with, labelled as an accountless guest so the coach knows whom to email.
+export function toPaymentRow(row: RawPayment, emails: Map<string, string>): PaymentRow {
+  return {
+    id: row.id,
+    provider: row.provider,
+    reference: row.provider_session_id,
+    status: row.status,
+    amountMxn: Number(row.amount_mxn),
+    createdAt: row.created_at,
+    student: row.user_id
+      ? (emails.get(row.user_id) ?? row.user_id)
+      : row.email
+        ? `${row.email} (Invitada sin cuenta)`
+        : "Cuenta borrada",
+    program: row.programs?.title ?? "Programa",
+    offer: row.program_offers?.title ?? "Oferta borrada",
+  };
+}
+
 export async function loadPaymentsPage(): Promise<{ settings: TransferSettingsRow; pending: PaymentRow[]; recent: PaymentRow[] }> {
   await requireStaff();
   const supabase = await createServerSupabase();
-  const columns = "id, provider, provider_session_id, status, amount_mxn, created_at, user_id, programs(title), program_offers(title)";
+  const columns = "id, provider, provider_session_id, status, amount_mxn, created_at, user_id, email, programs(title), program_offers(title)";
   const [settings, pending, recent] = await Promise.all([
     supabase.from("payment_settings").select("transfer_enabled, clabe, bank, recipient").single(),
     supabase.from("payments").select(columns).eq("provider", "transfer").eq("status", "pending").order("created_at"),
@@ -69,17 +91,6 @@ export async function loadPaymentsPage(): Promise<{ settings: TransferSettingsRo
   const rawPending = pending.data as unknown as RawPayment[];
   const rawRecent = recent.data as unknown as RawPayment[];
   const emails = await readEmails([...rawPending, ...rawRecent].flatMap((row) => (row.user_id ? [row.user_id] : [])));
-  const toRow = (row: RawPayment): PaymentRow => ({
-    id: row.id,
-    provider: row.provider,
-    reference: row.provider_session_id,
-    status: row.status,
-    amountMxn: Number(row.amount_mxn),
-    createdAt: row.created_at,
-    student: row.user_id ? (emails.get(row.user_id) ?? row.user_id) : "Cuenta borrada",
-    program: row.programs?.title ?? "Programa",
-    offer: row.program_offers?.title ?? "Oferta borrada",
-  });
   return {
     settings: {
       transferEnabled: settings.data.transfer_enabled,
@@ -87,7 +98,7 @@ export async function loadPaymentsPage(): Promise<{ settings: TransferSettingsRo
       bank: settings.data.bank ?? "",
       recipient: settings.data.recipient ?? "",
     },
-    pending: rawPending.map(toRow),
-    recent: rawRecent.map(toRow),
+    pending: rawPending.map((row) => toPaymentRow(row, emails)),
+    recent: rawRecent.map((row) => toPaymentRow(row, emails)),
   };
 }
