@@ -33,6 +33,11 @@ begin
   end if;
   select * into pay from public.payments where provider_session_id = p_session for update;
   if found then
+    -- A delayed paid replay of a row first recorded pending promotes it to paid so the claim
+    -- can grant it; a claimed or already-settled row is returned untouched (finding R3-001).
+    if p_paid and pay.status = 'pending' and pay.user_id is null then
+      update public.payments set status = 'paid' where id = pay.id returning * into pay;
+    end if;
     return pay;
   end if;
   insert into public.payments (user_id, email, program_id, offer_id, offer_periods, access_months, provider, provider_session_id, amount_mxn, status)

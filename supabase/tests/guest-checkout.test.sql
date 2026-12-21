@@ -76,22 +76,22 @@ select throws_ok(
 select is((select email from public.payments where provider_session_id = 'cs_noemail'), null,
   'a guest checkout without a usable email records no email');
 
--- T6: the claim now also links her pending guest payments (they only change hands; a confirmed
--- transfer or a paid card session grants later). Ana's two paid checkouts are granted. The claim
--- reads them in a deterministic order (created_at, id); every statement here shares one
+-- T6/R3-001: the claim links paid guest checkouts and only pending transfers; a pending card
+-- checkout stays unclaimed until a paid replay promotes it. Ana's two paid checkouts are granted.
+-- The claim reads them in a deterministic order (created_at, id); every statement here shares one
 -- transaction timestamp, so pin the block purchase first.
 update public.payments set created_at = now() - interval '1 minute' where provider_session_id = 'cs_block';
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000701", "role": "authenticated"}';
-select is((select public.claim_guest_payments()), 3,
-  'claiming with the payment email links her two paid guest payments and her pending one');
+select is((select public.claim_guest_payments()), 2,
+  'claiming with the payment email links her two paid guest payments');
 reset role;
 select is((select status::text from public.payments where provider_session_id = 'cs_pending'), 'pending',
-  'a linked pending guest payment stays pending, waiting to be paid or confirmed');
-select is((select user_id from public.payments where provider_session_id = 'cs_pending'), '00000000-0000-0000-0000-000000000701'::uuid,
-  'the linked pending guest payment belongs to her account now');
+  'her pending card checkout stays pending, waiting to be paid');
+select is((select user_id from public.payments where provider_session_id = 'cs_pending'), null,
+  'her pending card checkout stays unclaimed until it is paid (R3-001)');
 select is((select enrollment_id from public.payments where provider_session_id = 'cs_pending'), null,
-  'a linked pending guest payment grants nothing');
+  'a pending card checkout grants nothing');
 -- The grant assertions read the enrollment (postgres may call access_today).
 reset role;
 select results_eq(
@@ -135,10 +135,10 @@ reset role;
 select is((select enrollment_id from public.payments where provider_session_id = 'cs_user'), null,
   'claiming does not grant a payment that already has a user');
 
--- A pending guest payment is never claimed, and a paid one continues where the account left off.
+-- A pending card payment is never claimed; a paid one continues where the account left off.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000703", "role": "authenticated"}';
-select is((select public.claim_guest_payments()), 1, 'a pending guest payment only changes hands (it is linked, nothing is granted)');
+select is((select public.claim_guest_payments()), 0, 'a pending card checkout is not claimed while it is unpaid');
 reset role;
 set local role service_role;
 select public.record_guest_checkout('cs_late', 'late@test.local', '00000000-0000-0000-0000-00000000e701', 899, true);

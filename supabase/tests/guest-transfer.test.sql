@@ -6,7 +6,7 @@
 -- purchases) and grants the enrollment (block or whole program) by the same rule of every purchase.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(43);
 
 -- Fixtures (as postgres): one published program that starts later, sold by progress, with a block
 -- and a whole-program offer; transfers enabled with the bank details.
@@ -125,6 +125,16 @@ select results_eq(
 select is((select count(*)::int from public.enrollments where user_id = '00000000-0000-0000-0000-000000000801'), 1,
   'a pending transfer is never granted by the claim');
 
+-- R4-001: after the claim linked her pending transfer, resubmitting the landing form reuses it.
+set local role service_role;
+select is(
+  (select provider_session_id from public.request_guest_transfer('00000000-0000-0000-0000-00000000f802', 'ana@test.local')),
+  (select provider_session_id from public.payments where email = 'ana@test.local' and offer_id = '00000000-0000-0000-0000-00000000f802'),
+  'a claimed pending transfer is still reused: no second reference is created');
+select is((select count(*)::int from public.payments where email = 'ana@test.local' and provider = 'transfer'),
+  2, 'her two guest transfers stay two payments');
+reset role;
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000008c0", "role": "authenticated"}';
 select results_eq(
@@ -165,10 +175,10 @@ update public.payments set created_at = now() - interval '2 minutes' where provi
 update public.payments set created_at = now() - interval '1 minute' where provider_session_id = 'gs_o2';
 
 -- Otra claims: her paid transfer and her paid card purchases are granted; her pending card
--- checkout only changes hands.
+-- checkout is left unclaimed (R3-001).
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000802", "role": "authenticated"}';
-select is((select public.claim_guest_payments()), 4, 'her claim links her four guest payments');
+select is((select public.claim_guest_payments()), 3, 'her claim links her three paid guest payments');
 reset role;
 select results_eq(
   $$select e.block_from::int, e.block_to::int, e.starts_on
@@ -177,8 +187,8 @@ select results_eq(
   'her paid payments are granted in order: transfer block, card block, card whole program');
 select results_eq(
   $$select status::text, user_id, enrollment_id from public.payments where provider_session_id = 'gs_o3'$$,
-  $$values ('pending', '00000000-0000-0000-0000-000000000802'::uuid, null::uuid)$$,
-  'her pending card checkout only changes hands: nothing is granted before it is paid');
+  $$values ('pending', null::uuid, null::uuid)$$,
+  'her pending card checkout stays unclaimed: nothing is linked or granted before it is paid');
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000802", "role": "authenticated"}';
 select is((select public.claim_guest_payments()), 0, 'claiming again creates nothing');
@@ -196,6 +206,19 @@ set local role anon;
 select throws_ok($$select public.claim_guest_payments()$$, '42501', null, 'a visitor cannot claim guest payments');
 reset role;
 select lives_ok($$select public.claim_guest_payments()$$, 'the service role may claim too');
+
+-- R3-001: a delayed paid replay promotes the pending card row and the next claim links and
+-- grants it (the dead end is closed).
+set local role service_role;
+select is((select status::text from public.record_guest_checkout('gs_o3', 'otra@test.local', '00000000-0000-0000-0000-00000000f801', 899, true)),
+  'paid', 'a delayed paid replay promotes her pending card checkout to paid');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000802", "role": "authenticated"}';
+select is((select public.claim_guest_payments()), 1, 'the delayed paid card checkout is claimed after the replay');
+reset role;
+select is((select user_id from public.payments where provider_session_id = 'gs_o3'), '00000000-0000-0000-0000-000000000802'::uuid,
+  'the delayed payment now belongs to her account');
 
 -- A userless pending transfer with no guest email (deleted account) is not a guest transfer:
 -- confirming it must mark it unfulfilled through grant_payment, never paid without access.

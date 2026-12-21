@@ -32,8 +32,11 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(buyer_email || o.id::text, 1));
+  -- Any pending guest transfer of this email and offer is reused, even after the claim linked
+  -- it to her account (finding R4-001): resubmitting the form must never create a second
+  -- reference for the same purchase.
   select * into pay from public.payments
-  where user_id is null and email = buyer_email and offer_id = o.id
+  where email = buyer_email and offer_id = o.id
     and provider = 'transfer' and status = 'pending';
   if found then
     return pay;
@@ -108,7 +111,10 @@ begin
     select id, status from public.payments
     where user_id is null
       and provider in ('stripe', 'transfer')
-      and status in ('pending', 'paid')
+      -- Pending transfers are linked so staff confirmation grants them later; pending Stripe
+      -- rows are never claimed because claiming them would strand a delayed paid session
+      -- (finding R3-001). A pending card row is claimed once the paid replay marks it paid.
+      and (status = 'paid' or (status = 'pending' and provider = 'transfer'))
       and enrollment_id is null
       and email is not null
       and lower(btrim(email)) = account_email
