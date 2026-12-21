@@ -53,7 +53,8 @@ test("a member starts a program of her plan, lands on Today with it and then con
   // "Mis programas" lists the same programs.
   await page.getByRole("link", { name: "Mis programas" }).click();
   await expect(page).toHaveURL(/\/app\/programas$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Mis programas" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Programas" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Mis programas" })).toBeVisible();
   await expect(card(alfa).getByRole("button", { name: /Empezar/ })).toBeVisible();
   await expect(card(beta).getByRole("button", { name: /Empezar/ })).toBeVisible();
 

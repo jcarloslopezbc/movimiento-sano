@@ -30,10 +30,12 @@ test("with memberships hidden, a student sees no plans, no Mis programas and fin
   await expect(page.getByRole("heading", { name: "Membresías" })).toHaveCount(0);
   await expect(page.getByText(planTitle)).toHaveCount(0);
 
-  // The page is read per request inside Suspense, so the not-found screen streams in after a 200.
+  // The Programas tab is for everyone; with memberships hidden it lists purchases only, no membership UI.
   await page.goto("/app/programas");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Mis programas" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Programas" })).toBeVisible();
+  await expect(page.getByText("Aún no tienes una membresía vigente")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Ver membresías" })).toHaveCount(0);
+  await expect(page.getByText(planTitle)).toHaveCount(0);
 
   await page.goto("/app/cuenta");
   await expect(page.getByRole("heading", { name: "Mi membresía" })).toHaveCount(0);

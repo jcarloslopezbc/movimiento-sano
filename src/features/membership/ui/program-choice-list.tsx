@@ -15,7 +15,7 @@ export function ProgramChoiceList({ programs }: { programs: MembershipProgram[] 
           <Card>
             <CardContent className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">
-                <h2 className="text-xl">{program.title}</h2>
+                <h3 className="text-xl">{program.title}</h3>
                 <p className="text-sm text-muted-foreground">
                   {program.planTitle} · Incluido hasta el {DATE.format(new Date(`${program.membershipEndsOn}T00:00:00Z`))}
                 </p>

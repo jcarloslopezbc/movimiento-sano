@@ -1,37 +1,23 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { MyProgramsScreen } from "@/features/membership/ui/my-programs-screen";
-import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
+import { ProgramsTab } from "./programs-tab";
 
 export const metadata: Metadata = {
-  title: "Mis programas",
+  title: "Programas",
 };
 
-// Hidden while memberships are off (src/shared/infrastructure/memberships-enabled.ts), read per request,
-// so it sits inside Suspense with the other per-request reads: the not-found screen streams in.
-async function MyPrograms() {
-  await connection();
-  if (!membershipsEnabled()) notFound();
+// The Programas tab, for every student. The per-request reads sit inside Suspense so the page shell prerenders.
+export default function ProgramsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-6 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 py-10">
       <header className="flex flex-col gap-1">
-        <p className="eyebrow">Tu membresía</p>
-        <h1 className="text-3xl">Mis programas</h1>
+        <p className="eyebrow">Tu entrenamiento</p>
+        <h1 className="text-3xl">Programas</h1>
       </header>
       <Suspense>
-        <MyProgramsScreen />
+        <ProgramsTab />
       </Suspense>
     </main>
-  );
-}
-
-export default function MyProgramsPage() {
-  return (
-    <Suspense>
-      <MyPrograms />
-    </Suspense>
   );
 }

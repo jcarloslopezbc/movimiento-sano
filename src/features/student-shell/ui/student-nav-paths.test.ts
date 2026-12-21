@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { currentTab, needsConnection, showsStudentNav, STUDENT_NAV } from "./student-nav-paths";
 
 describe("student bottom nav", () => {
-  it("has the four Stitch tabs in order", () => {
+  it("has the five tabs in order", () => {
     expect(STUDENT_NAV.map((tab) => [tab.label, tab.href])).toEqual([
       ["Hoy", "/app"],
+      ["Programas", "/app/programas"],
       ["Progreso", "/app/progreso"],
       ["Biblioteca", "/app/biblioteca"],
       ["Cuenta", "/app/cuenta"],
@@ -15,18 +16,18 @@ describe("student bottom nav", () => {
   it("marks the tab of the current screen; the check-in belongs to Hoy", () => {
     expect(currentTab("/app")).toBe("/app");
     expect(currentTab("/app/check-in")).toBe("/app");
+    expect(currentTab("/app/programas")).toBe("/app/programas");
     expect(currentTab("/app/progreso")).toBe("/app/progreso");
     expect(currentTab("/app/biblioteca")).toBe("/app/biblioteca");
     expect(currentTab("/app/cuenta")).toBe("/app/cuenta");
     expect(currentTab("/app/compra")).toBeNull();
-    expect(currentTab("/app/programas")).toBeNull();
   });
 
   it("is hidden during onboarding and the purchase flow", () => {
     expect(showsStudentNav("/app")).toBe(true);
     expect(showsStudentNav("/app/check-in")).toBe(true);
     expect(showsStudentNav("/app/cuenta")).toBe(true);
-    // "Mis programas" is a normal screen of the app, not a focused flow.
+    // The Programas tab is a normal screen of the app, not a focused flow.
     expect(showsStudentNav("/app/programas")).toBe(true);
     expect(showsStudentNav("/app/onboarding")).toBe(false);
     expect(showsStudentNav("/app/compra")).toBe(false);

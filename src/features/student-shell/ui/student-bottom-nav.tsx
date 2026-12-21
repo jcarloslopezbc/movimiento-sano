@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartLine, Dumbbell, SquarePlay, UserRound, type LucideIcon } from "lucide-react";
+import { ChartLine, Dumbbell, LayoutGrid, SquarePlay, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,6 +8,7 @@ import { currentTab, showsStudentNav, STUDENT_NAV, type StudentTab } from "./stu
 
 const ICONS: Record<StudentTab, LucideIcon> = {
   "/app": Dumbbell,
+  "/app/programas": LayoutGrid,
   "/app/progreso": ChartLine,
   "/app/biblioteca": SquarePlay,
   "/app/cuenta": UserRound,
@@ -28,7 +29,7 @@ export function StudentBottomNav({ pathname: shownPath }: { pathname?: string } 
         aria-label="Navegación principal"
         className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
-        <ul className="mx-auto grid h-17 max-w-2xl grid-cols-4">
+        <ul className="mx-auto grid h-17 max-w-2xl grid-cols-5">
           {STUDENT_NAV.map((tab) => {
             const Icon = ICONS[tab.href];
             const current = tab.href === active;
