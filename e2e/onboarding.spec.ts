@@ -54,7 +54,7 @@ test("after her first purchase a student answers the onboarding once, and the pu
     "Elige dónde entrenas.",
     "Elige tu nivel.",
     "Elige una opción.",
-    "Acepta el deslinde de salud para continuar.",
+    "Acepta el deslinde de responsabilidad para continuar.",
     "Acepta el aviso de privacidad para continuar.",
   ]) {
     await expect(page.getByText(message)).toBeVisible();
@@ -68,18 +68,19 @@ test("after her first purchase a student answers the onboarding once, and the pu
   await expect(page.getByRole("group", { name: "Objetivo" }).getByLabel("Perder grasa")).toBeChecked();
   await expect(page.getByRole("group", { name: "Dónde entrenas" }).getByLabel("Casa")).toBeChecked();
 
-  await expect(page.getByText("Borrador pendiente de revisión legal")).toBeVisible();
+  await expect(page.getByText("Borrador pendiente de revisión legal")).toHaveCount(0);
+  await expect(page.getByText("Cuéntanos un poco de ti para conocerte mejor")).toBeVisible();
   await page.getByRole("group", { name: "Nivel" }).getByLabel("Básico").check();
   await page.getByRole("group", { name: "Posparto" }).getByLabel("Sí, menos de 6 meses").check();
   await page.getByLabel("Dolor lumbar").check();
   await page.getByLabel("Rodilla", { exact: true }).check();
-  await page.getByLabel("Leí y acepto el deslinde de salud.").check();
+  await page.getByLabel("Leí y acepto el deslinde de responsabilidad.").check();
   await page.getByRole("checkbox", { name: /aviso de privacidad/ }).check();
   await page.getByRole("button", { name: "Empezar" }).click();
 
   await expect(page).toHaveURL("/app");
   await expect(page.getByRole("heading", { level: 1, name: "Tu rutina se está preparando" })).toBeVisible();
-  expect(storedAnswers(email)).toBe("fat_loss|home|basic|under_6_months|Dolor lumbar,Rodilla|draft-2026-12-16|true|true");
+  expect(storedAnswers(email)).toBe("fat_loss|home|basic|under_6_months|Dolor lumbar,Rodilla|2026-12-21|true|true");
 
   // Answered: the onboarding is no longer offered and the other pages open.
   await page.goto("/app/onboarding");
@@ -118,7 +119,7 @@ test("staff with an enrollment can open and answer the questionnaire from Today"
   await page.getByRole("group", { name: "Dónde entrenas" }).getByLabel("Casa").check();
   await page.getByRole("group", { name: "Nivel" }).getByLabel("Básico").check();
   await page.getByRole("group", { name: "Posparto" }).getByLabel("No", { exact: true }).check();
-  await page.getByLabel("Leí y acepto el deslinde de salud.").check();
+  await page.getByLabel("Leí y acepto el deslinde de responsabilidad.").check();
   await page.getByRole("checkbox", { name: /aviso de privacidad/ }).check();
   await page.getByRole("button", { name: "Empezar" }).click();
 
@@ -132,4 +133,8 @@ test("the privacy notice is public", async ({ page }) => {
   await expect(page).toHaveURL("/aviso-de-privacidad");
   await expect(page.getByRole("heading", { level: 1, name: "Aviso de privacidad" })).toBeVisible();
   await expect(page.getByText("datos personales sensibles")).toBeVisible();
+  await expect(page.getByText("Laura Hernandez Vizcaya")).toBeVisible();
+  await expect(page.getByText("lauravizcaya@movimientosano.online").first()).toBeVisible();
+  await expect(page.getByText("Borrador pendiente de revisión legal")).toHaveCount(0);
+  await expect(page.getByText("LFPDPPP")).toHaveCount(0);
 });

@@ -52,7 +52,7 @@ describe("parseOnboardingAnswers", () => {
         environment: "Elige dónde entrenas.",
         level: "Elige tu nivel.",
         postpartumStatus: "Elige una opción.",
-        acceptDisclaimer: "Acepta el deslinde de salud para continuar.",
+        acceptDisclaimer: "Acepta el deslinde de responsabilidad para continuar.",
         acceptPrivacy: "Acepta el aviso de privacidad para continuar.",
       },
     });

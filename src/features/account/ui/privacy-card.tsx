@@ -9,7 +9,7 @@ export function PrivacyCard() {
       <CardContent className="flex flex-col gap-2">
         <h2 className="flex items-center gap-2 text-xl">
           <ShieldCheckIcon aria-hidden="true" className="size-5" />
-          Privacidad y datos (LFPDPPP)
+          Privacidad y datos
         </h2>
         <Link
           href="/aviso-de-privacidad"

@@ -7,7 +7,7 @@ export function OnboardingScreen({ children }: { children: React.ReactNode }) {
         <div aria-hidden="true" className="rainbow-bar h-1.5 w-full" />
         <p className="eyebrow">Bienvenida</p>
         <h1 className="text-[1.75rem] text-balance">Cuéntanos de ti</h1>
-        <p className="text-sm text-pretty text-muted-foreground">Con tus respuestas te mostramos primero la versión de la rutina para tu lugar de entrenamiento y tu nivel. Solo te lo preguntamos una vez.</p>
+        <p className="text-sm text-pretty text-muted-foreground">Cuéntanos un poco de ti para conocerte mejor y acompañarte en tu programa. Solo te lo preguntamos una vez.</p>
       </header>
       {children}
     </main>
