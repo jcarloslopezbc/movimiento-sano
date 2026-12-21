@@ -20,6 +20,9 @@ export interface ProgressRepository {
   // The routines of her level per block position, one per environment (video and machines,
   // odd/tasks/e14-wix-parity.md S1); blocks without one are left out.
   routines(programId: string, level: Profile["level"]): Promise<BlockRoutine[]>;
+  // The weeks of the program that are not published (odd/tasks/e27-strength-launch.md S6): their days are
+  // not prescribed to her yet, so adherence does not count them.
+  unpublishedWeeks(programId: string): Promise<{ blockPosition: number; week: number }[]>;
   // Sessions of the enrollment with `completed_at` (may repeat a block, week and day).
   completedSessions(enrollmentId: string): Promise<CompletedSession[]>;
   // Every set with weight logged in the enrollment, open sessions included.

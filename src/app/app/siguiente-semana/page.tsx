@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { loadNextWeek } from "@/features/next-week/ui/next-week-data";
 import { NextWeekForm } from "@/features/next-week/ui/next-week-form";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
+import { loadClosedWeek } from "@/features/workout-session/ui/week-opening-data";
 import { buttonVariants } from "@/shared/ui/primitives/button";
 
 export const metadata: Metadata = {
@@ -36,6 +37,19 @@ async function NextWeek() {
           Mis programas
         </Link>
         <Link href="/app" className={buttonVariants({ size: "lg", variant: "ghost" })}>
+          Volver a Hoy
+        </Link>
+      </>
+    );
+  }
+  // She cannot move into a week staff have not published: she stays where she is (odd/tasks/e27-strength-launch.md S6).
+  const closedWeek = await loadClosedWeek(page.to);
+  if (closedWeek !== null) {
+    return (
+      <>
+        <h1 className="font-display text-2xl font-bold">La semana {closedWeek} se abre pronto.</h1>
+        <p className="text-muted-foreground">Tu coach la publicará en cuanto esté lista. Mientras tanto sigues en tu semana {page.from.weekInBlock}.</p>
+        <Link href="/app" className={buttonVariants({ size: "lg" })}>
           Volver a Hoy
         </Link>
       </>

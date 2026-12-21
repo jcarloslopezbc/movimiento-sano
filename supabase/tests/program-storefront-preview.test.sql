@@ -81,7 +81,7 @@ select is(
   (select array_agg(a order by a) from unnest(array(
      select pg_catalog.pg_get_function_result('public.storefront_program_preview()'::regprocedure)::text))
    as t(a)),
-  array['TABLE(program_id uuid, block_position integer, block_title text, block_goal_md text, weeks_per_block integer, week_position integer, day_index integer, day_title text)'],
+  array['TABLE(program_id uuid, block_position integer, block_title text, block_goal_md text, weeks_per_block integer, week_position integer, day_index integer, day_title text, week_published boolean)'],
   'it returns names only: no exercises, sets, videos or guidelines');
 
 select is_empty($$select * from public.workout_days$$, 'the routine tables stay closed to her');

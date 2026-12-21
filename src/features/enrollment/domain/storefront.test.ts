@@ -89,7 +89,7 @@ describe("transferRefusalMessage", () => {
 });
 
 describe("buildPreview", () => {
-  const row = { program_id: "p", block_position: 1, block_title: "Fuerza 01", block_goal_md: "Estímulo inicial", weeks_per_block: 3 };
+  const row = { program_id: "p", block_position: 1, block_title: "Fuerza 01", block_goal_md: "Estímulo inicial", weeks_per_block: 3, week_published: true };
 
   it("lists every week of the block and each day under its week, in order", () => {
     const blocks = buildPreview([
@@ -104,12 +104,24 @@ describe("buildPreview", () => {
         title: "Fuerza 01",
         goal: "Estímulo inicial",
         weeks: [
-          { position: 1, days: [{ index: 1, title: "Tren inferior" }, { index: 2, title: "Tren superior y core" }] },
-          { position: 2, days: [] },
-          { position: 3, days: [{ index: 1, title: "Tren inferior" }] },
+          { position: 1, published: true, days: [{ index: 1, title: "Tren inferior" }, { index: 2, title: "Tren superior y core" }] },
+          { position: 2, published: true, days: [] },
+          { position: 3, published: true, days: [{ index: 1, title: "Tren inferior" }] },
         ],
       },
-      { position: 2, title: "Fuerza 02", goal: null, weeks: [{ position: 1, days: [] }, { position: 2, days: [] }, { position: 3, days: [] }] },
+      { position: 2, title: "Fuerza 02", goal: null, weeks: [{ position: 1, published: true, days: [] }, { position: 2, published: true, days: [] }, { position: 3, published: true, days: [] }] },
+    ]);
+  });
+
+  it("marks a week that is not published, with no days, so the storefront says Próximamente", () => {
+    const blocks = buildPreview([
+      { ...row, week_position: 1, day_index: 1, day_title: "Tren inferior" },
+      { ...row, week_position: 2, day_index: null, day_title: null, week_published: false },
+    ]);
+    expect(blocks[0]?.weeks).toEqual([
+      { position: 1, published: true, days: [{ index: 1, title: "Tren inferior" }] },
+      { position: 2, published: false, days: [] },
+      { position: 3, published: true, days: [] },
     ]);
   });
 

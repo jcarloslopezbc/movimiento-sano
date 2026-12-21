@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { parseBlockMappingInput, parseDayInput, parseTemplateInput, pickRoutinePerEnvironment, weeksOfBlock } from "./routine";
 
+describe("parseTemplateInput publishing", () => {
+  it("reads the Publicada checkbox, and leaves it out when the form did not send it", () => {
+    const base = { environment: "home", level: "", title: "Casa", coverWeeks: "8" };
+    const off = parseTemplateInput({ ...base, isPublished: "" });
+    const on = parseTemplateInput({ ...base, isPublished: "on" });
+    const left = parseTemplateInput(base);
+    expect(off.ok && off.value.isPublished).toBe(false);
+    expect(on.ok && on.value.isPublished).toBe(true);
+    expect(left.ok && left.value.isPublished).toBeUndefined();
+  });
+});
+
 describe("parseTemplateInput", () => {
   it("accepts a routine", () => {
     expect(parseTemplateInput({ environment: "gym", level: "basic", title: " Gym básico ", coverWeeks: "8" })).toEqual({

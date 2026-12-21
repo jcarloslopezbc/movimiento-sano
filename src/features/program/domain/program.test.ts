@@ -159,6 +159,15 @@ describe("parseBlockInput", () => {
   });
 });
 
+describe("parseWeekInput publishing", () => {
+  it("reads the Publicada checkbox, and leaves it out when the form did not send it", () => {
+    expect(parseWeekInput({ position: "1", focusMd: "", isPublished: "on" }, 4)).toEqual({ ok: true, value: { position: 1, focusMd: null, isPublished: true } });
+    expect(parseWeekInput({ position: "1", focusMd: "", isPublished: "" }, 4)).toEqual({ ok: true, value: { position: 1, focusMd: null, isPublished: false } });
+    const left = parseWeekInput({ position: "1", focusMd: "" }, 4);
+    expect(left.ok && left.value.isPublished).toBeUndefined();
+  });
+});
+
 describe("parseWeekInput", () => {
   it("accepts weeks 1-4 of a 4-week program with optional focus", () => {
     expect(parseWeekInput({ position: "4", focusMd: " Consolida " }, 4)).toEqual({

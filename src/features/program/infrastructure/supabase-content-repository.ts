@@ -26,7 +26,7 @@ type ProgramRow = {
   description_md: string | null;
   access_from: string | null;
 };
-type WeekRow = { id: string; block_id: string; position: number; focus_md: string | null };
+type WeekRow = { id: string; block_id: string; position: number; focus_md: string | null; is_published: boolean };
 type BlockRow = {
   id: string;
   program_id: string;
@@ -46,7 +46,7 @@ type BlockRow = {
 const PROGRAM_COLUMNS = "id, slug, title, duration_weeks, is_published, months_per_period, weeks_per_block, description_md, access_from";
 const BLOCK_COLUMNS =
   "id, program_id, position, title, quote, goal_md, guidelines_md, rpe_min, rpe_max, rir_target, fatigue_gate, progression_rule";
-const WEEK_COLUMNS = "id, block_id, position, focus_md";
+const WEEK_COLUMNS = "id, block_id, position, focus_md, is_published";
 
 export function toProgram(row: ProgramRow): Program {
   return {
@@ -63,7 +63,7 @@ export function toProgram(row: ProgramRow): Program {
 }
 
 function toWeek(row: WeekRow): Week {
-  return { id: row.id, blockId: row.block_id, position: row.position, focusMd: row.focus_md };
+  return { id: row.id, blockId: row.block_id, position: row.position, focusMd: row.focus_md, isPublished: row.is_published };
 }
 
 function toBlock(row: BlockRow): Block {
@@ -143,7 +143,8 @@ function blockRow(input: BlockInput) {
 }
 
 function weekRow(input: WeekInput) {
-  return { position: input.position, focus_md: input.focusMd };
+  // `isPublished` is omitted when the form did not send it, so the column keeps its value.
+  return { position: input.position, focus_md: input.focusMd, ...(input.isPublished === undefined ? {} : { is_published: input.isPublished }) };
 }
 
 type VideoRow = { id: string; title: string; duration_seconds: number | null };
@@ -171,12 +172,13 @@ type TemplateRow = {
   title: string;
   cover_weeks: number;
   progression_md: string | null;
+  is_published: boolean;
   workout_days: DayRow[];
   block_templates: MappingRow[];
 };
 
 const TEMPLATE_SELECT =
-  "id, program_id, environment, level, title, cover_weeks, progression_md, " +
+  "id, program_id, environment, level, title, cover_weeks, progression_md, is_published, " +
   "workout_days(id, workout_template_id, week_from, week_to, day_index, title, video_id, video:videos(id, title, duration_seconds)), " +
   "block_templates(id, block_id, workout_template_id, week_offset)";
 
@@ -190,6 +192,7 @@ export function toTemplate(row: TemplateRow): WorkoutTemplate {
     title: row.title,
     coverWeeks: row.cover_weeks,
     progressionMd: row.progression_md,
+    isPublished: row.is_published,
     days: [...row.workout_days]
       .sort((a, b) => a.week_from - b.week_from || a.day_index - b.day_index)
       .map((day) => ({
@@ -220,6 +223,7 @@ function templateRow(input: TemplateInput) {
     title: input.title,
     cover_weeks: input.coverWeeks,
     progression_md: input.progressionMd,
+    ...(input.isPublished === undefined ? {} : { is_published: input.isPublished }),
   };
 }
 

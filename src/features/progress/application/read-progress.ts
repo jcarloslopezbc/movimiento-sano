@@ -32,15 +32,19 @@ export async function readProgress(repository: ProgressRepository, request: { us
   if (!position) return { status: "not_started", programTitle: enrollment.programTitle, startsOn: enrollment.startsOn };
 
   const profile = await repository.profile(request.userId);
-  const [blocks, routines, sessions, sets] = await Promise.all([
+  const [blocks, routines, sessions, sets, unpublished] = await Promise.all([
     repository.blocks(enrollment.programId),
     profile ? repository.routines(enrollment.programId, profile.level) : Promise.resolve([] as BlockRoutine[]),
     repository.completedSessions(enrollment.id),
     repository.weightedSets(enrollment.id),
+    repository.unpublishedWeeks(enrollment.programId),
   ]);
 
+  // Days of a week staff have not published are not prescribed to her yet (odd/tasks/e27-strength-launch.md S6).
   const prescribedInWeek = (blockPosition: number, week: number): number =>
-    prescribedDaysAcross(routines.filter((routine) => routine.blockPosition === blockPosition), week);
+    unpublished.some((closed) => closed.blockPosition === blockPosition && closed.week === week)
+      ? 0
+      : prescribedDaysAcross(routines.filter((routine) => routine.blockPosition === blockPosition), week);
   const prescribedInBlock = (blockPosition: number): number => {
     let total = 0;
     for (let week = 1; week <= enrollment.weeksPerBlock; week++) total += prescribedInWeek(blockPosition, week);

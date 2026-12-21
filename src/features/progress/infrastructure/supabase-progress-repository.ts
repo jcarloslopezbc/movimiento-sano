@@ -84,6 +84,12 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
       return picked.map((routine): BlockRoutine => ({ blockPosition: routine.blockPosition, weekOffset: routine.weekOffset, days: daysOf.get(routine.templateId) ?? [] }));
     },
 
+    async unpublishedWeeks(programId) {
+      const { data, error } = await supabase.rpc("program_unpublished_weeks", { program: programId });
+      if (error) fail("the unpublished weeks", error);
+      return ((data ?? []) as { block_position: number; week: number }[]).map((row) => ({ blockPosition: row.block_position, week: row.week }));
+    },
+
     async completedSessions(enrollmentId) {
       const { data, error } = await supabase
         .from("workout_sessions")

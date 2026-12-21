@@ -1,6 +1,6 @@
 import type { SessionDiary, SessionDiaryRecord } from "../domain/session-diary";
 import type { Position } from "../domain/today";
-import type { ActiveEnrollment, BlockProgression, DaySummary, ExerciseSession, LoggedSet, OpenSession, Profile, RoutineVersion, SetValues, TodayExercise } from "../domain/workout";
+import type { ActiveEnrollment, BlockProgression, DaySummary, Environment, ExerciseSession, LoggedSet, OpenSession, Profile, RoutineVersion, SetValues, TodayExercise } from "../domain/workout";
 
 // Storage refused a write for good (a constraint or a permission): sending it again cannot succeed,
 // so the phone's queue drops it instead of retrying (S5). Any other write failure is retryable.
@@ -30,6 +30,12 @@ export interface WorkoutRepository {
   blockProgression(blockId: string): Promise<BlockProgression | null>;
   // Every routine of her level the block uses, one per environment (odd/tasks/e14-wix-parity.md S1).
   routinesForBlock(blockId: string, level: Profile["level"]): Promise<RoutineVersion[]>;
+  // Whether a block week is published (odd/tasks/e27-strength-launch.md S6); a week with no row is.
+  // The database decides it, for the program's block position (the next block cannot be read by id).
+  weekPublished(programId: string, blockPosition: number, week: number): Promise<boolean>;
+  // The environments of the block's routines of her level that exist but are not published: she is told
+  // instead of silently getting another version.
+  unpublishedVersions(blockId: string, level: Profile["level"]): Promise<Environment[]>;
   // The days of a routine week, by day index.
   days(templateId: string, week: number): Promise<DaySummary[]>;
   // The exercises of a day in order, with their demo videos.

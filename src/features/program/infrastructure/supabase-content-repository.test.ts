@@ -48,8 +48,8 @@ describe("toProgramOutline", () => {
           fatigue_gate: 8,
           progression_rule: "weekly_wave",
           weeks: [
-            { id: "w2", block_id: "b2", position: 2, focus_md: null },
-            { id: "w1", block_id: "b2", position: 1, focus_md: "Control" },
+            { id: "w2", block_id: "b2", position: 2, focus_md: null, is_published: false },
+            { id: "w1", block_id: "b2", position: 1, focus_md: "Control", is_published: true },
           ],
         },
         {
@@ -76,8 +76,8 @@ describe("toProgramOutline", () => {
     expect(outline.blocks[1]).toMatchObject({ fatigueGate: 8 });
     expect(outline.blocks[0]).toMatchObject({ fatigueGate: null });
     expect(outline.blocks[1]?.weeks).toEqual([
-      { id: "w1", blockId: "b2", position: 1, focusMd: "Control" },
-      { id: "w2", blockId: "b2", position: 2, focusMd: null },
+      { id: "w1", blockId: "b2", position: 1, focusMd: "Control", isPublished: true },
+      { id: "w2", blockId: "b2", position: 2, focusMd: null, isPublished: false },
     ]);
   });
 });
@@ -171,6 +171,18 @@ describe("createSupabaseContentRepository", () => {
     expect(weeks.calls.row).not.toHaveProperty("block_id");
   });
 
+  it("writes the publish flag of a week and a routine only when the form sent it", async () => {
+    const shown = fakeClient({ data: { id: "w1" } });
+    await createSupabaseContentRepository(shown.client).saveWeek("b2", { position: 1, focusMd: null, isPublished: false }, "w1");
+    expect(shown.calls.row).toMatchObject({ is_published: false });
+    const kept = fakeClient({ data: { id: "w1" } });
+    await createSupabaseContentRepository(kept.client).saveWeek("b2", { position: 1, focusMd: null }, "w1");
+    expect(kept.calls.row).not.toHaveProperty("is_published");
+    const routine = fakeClient({ data: { id: "t1" } });
+    await createSupabaseContentRepository(routine.client).saveTemplate("p1", { environment: "gym", level: "basic", title: "Gym", coverWeeks: 8, progressionMd: null, isPublished: false });
+    expect(routine.calls.row).toMatchObject({ is_published: false });
+  });
+
   it("reports a parent deleted meanwhile as not_found", async () => {
     const { client } = fakeClient({ error: pgError("23503") });
     expect(await createSupabaseContentRepository(client).saveBlock("gone", block)).toEqual({ status: "not_found" });
@@ -207,6 +219,7 @@ describe("toTemplate", () => {
       title: "Gym",
       cover_weeks: 8,
       progression_md: "Semanas 1-2: técnica.",
+      is_published: false,
       workout_days: [
         { id: "d2", workout_template_id: "t1", week_from: 5, week_to: 8, day_index: 1, title: "B", video_id: null },
         { id: "d3", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 2, title: "C", video_id: "v1" },
@@ -351,6 +364,7 @@ describe("videos", () => {
       title: "Gym",
       cover_weeks: 4,
       progression_md: null,
+      is_published: true,
       workout_days: [
         { id: "d1", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 1, title: "A", video_id: "v1", video },
         { id: "d2", workout_template_id: "t1", week_from: 1, week_to: 4, day_index: 2, title: "B", video_id: null, video: null },

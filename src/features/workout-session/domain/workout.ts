@@ -41,6 +41,8 @@ export type Today =
   | { status: "not_started"; programTitle: string; startsOn: string }
   | { status: "no_onboarding" }
   | { status: "no_routine"; programTitle: string; blockPosition: number; blockTitle: string | null }
+  // Her week, or every version of it, is not published yet (odd/tasks/e27-strength-launch.md S6).
+  | { status: "week_soon"; programTitle: string; blockPosition: number; blockTitle: string | null; weekInBlock: number }
   | {
       status: "ready";
       programTitle: string;
@@ -52,6 +54,9 @@ export type Today =
       // (odd/tasks/e14-wix-parity.md S1); one entry means there is nothing to switch to.
       environment: Environment;
       versions: Environment[];
+      // Her onboarding environment's version exists but is not published: Today says so and shows
+      // `environment` instead of choosing silently (S6).
+      unpublishedVersion?: Environment;
       // The days of the week across every version, by day index.
       days: DaySummary[];
       // The last day once every day of the routine week is completed.

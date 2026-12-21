@@ -33,6 +33,8 @@ function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutReposito
     upcomingEnrollment: vi.fn(async () => null),
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
     block: vi.fn(async () => BLOCK),
+    weekPublished: vi.fn(async () => true),
+    unpublishedVersions: vi.fn(async () => []),
     blockProgression: vi.fn(async () => RULE),
     routinesForBlock: vi.fn(async () => [{ environment: "home" as const, templateId: "t-1", title: "Casa básico", weekOffset: 4 }]),
     days: vi.fn(async () => DAYS),
@@ -99,6 +101,54 @@ describe("readToday", () => {
     expect(repo.openSession).toHaveBeenCalledWith({ enrollmentId: "e-1", dayId: "d-1", blockPosition: 1, week: 1 });
     expect(repo.loggedSets).toHaveBeenCalledWith("s-9");
     expect(repo.latestSetValues).toHaveBeenCalledWith(["x-1", "x-2"], "s-9");
+  });
+
+  // Gradual publishing (odd/tasks/e27-strength-launch.md S6).
+  describe("what is not published yet", () => {
+    const GYM = { environment: "gym" as const, templateId: "t-2", title: "Gimnasio básico", weekOffset: 4 };
+    const HOME = { environment: "home" as const, templateId: "t-1", title: "Casa básico", weekOffset: 4 };
+
+    it("says the week opens soon when her current week is not published, instead of the routine being prepared", async () => {
+      const repo = repository({ weekPublished: vi.fn(async () => false) });
+      expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toEqual({
+        status: "week_soon",
+        programTitle: "Guía anual",
+        blockPosition: 1,
+        blockTitle: "Bloque 2",
+        weekInBlock: 1,
+      });
+      expect(repo.weekPublished).toHaveBeenCalledWith("p-1", 1, 1);
+      expect(repo.exercises).not.toHaveBeenCalled();
+    });
+
+    it("says the week opens soon when every version of the week is unpublished", async () => {
+      const repo = repository({ routinesForBlock: vi.fn(async () => []), unpublishedVersions: vi.fn(async () => ["home" as const]) });
+      expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toMatchObject({ status: "week_soon", weekInBlock: 1 });
+    });
+
+    it("keeps the routine-being-prepared state when the block has no routine at all", async () => {
+      const repo = repository({ routinesForBlock: vi.fn(async () => []) });
+      expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toMatchObject({ status: "no_routine" });
+    });
+
+    it("does not silently show another version when hers is unpublished: it shows the published one with a notice and lists only that one", async () => {
+      const repo = repository({
+        profile: vi.fn(async () => ({ environment: "gym", level: "basic" }) as const),
+        routinesForBlock: vi.fn(async () => [HOME]),
+        unpublishedVersions: vi.fn(async () => ["gym" as const]),
+      });
+      const today = await readToday(repo, { userId: "u-1", today: "2026-12-01" });
+      expect(today).toMatchObject({ status: "ready", environment: "home", versions: ["home"], unpublishedVersion: "gym" });
+      expect(repo.unpublishedVersions).toHaveBeenCalledWith("b-2", "basic");
+    });
+
+    it("shows no notice when her version is published, and never asks", async () => {
+      const repo = repository({ profile: vi.fn(async () => ({ environment: "gym", level: "basic" }) as const), routinesForBlock: vi.fn(async () => [HOME, GYM]) });
+      const today = await readToday(repo, { userId: "u-1", today: "2026-12-01" });
+      expect(today).toMatchObject({ status: "ready", environment: "gym", versions: ["gym", "home"] });
+      expect(today).not.toHaveProperty("unpublishedVersion");
+      expect(repo.unpublishedVersions).not.toHaveBeenCalled();
+    });
   });
 
   // Each read is a round trip to the database: reads that do not depend on each other go together.

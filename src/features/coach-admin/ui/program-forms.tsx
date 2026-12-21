@@ -127,6 +127,12 @@ export function WeekForm({ blockId, position, week }: { blockId: string; positio
     <form action={action} className="flex flex-col gap-3" aria-label={`Semana ${position}`}>
       <input type="hidden" name="position" value={position} />
       <MarkdownField name="focusMd" label={`Enfoque de la semana ${position}`} state={state} defaultValue={week?.focusMd} />
+      <CheckboxField
+        name="isPublished"
+        label={`Semana ${position} publicada`}
+        state={state}
+        defaultValue={week && !week.isPublished ? "" : "on"}
+      />
       <FormMessage state={state} />
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={pending}>
