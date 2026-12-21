@@ -1,5 +1,6 @@
-import { type CompletedMembershipCheckout, type PaidSubscriptionInvoice, paidTheQuotedPrice } from "../domain/checkout";
-import { CheckoutRejectedError, type EnrollmentRepository, type PaymentGateway, type ReviewPaymentRecorder } from "./ports";
+import { type CompletedMembershipCheckout, type CompletedGuestCheckout, type PaidSubscriptionInvoice, paidTheQuotedPrice } from "../domain/checkout";
+import { accessToday } from "@/features/workout-session/domain/today";
+import { CheckoutRejectedError, type EnrollmentRepository, type GuestPurchaseMailer, type PaymentGateway, type ReviewPaymentRecorder } from "./ports";
 
 export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch" | "rejected";
 
@@ -7,7 +8,7 @@ export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not
 // amount is the price quoted when the session was created (R1-001). Storage failures throw so the caller answers 5xx and the
 // provider retries; replays are safe because the database is idempotent per session id.
 export async function receivePaymentEvent(
-  deps: { repository: EnrollmentRepository; gateway: PaymentGateway; reviews: ReviewPaymentRecorder },
+  deps: { repository: EnrollmentRepository; gateway: PaymentGateway; reviews: ReviewPaymentRecorder; guests?: GuestPurchaseMailer },
   rawBody: string,
   signature: string | null,
 ): Promise<ReceiveOutcome> {
@@ -26,6 +27,7 @@ export async function receivePaymentEvent(
     return "recorded";
   }
   if (parsed.event.type === "subscription_invoice_paid") return receiveSubscriptionInvoice(deps.repository, parsed.event.invoice);
+  if (parsed.event.type === "guest_checkout_completed") return receiveGuestCheckout(deps, parsed.event.checkout);
   if (parsed.event.type === "subscription_auto_renew") {
     await deps.repository.setSubscriptionAutoRenew(parsed.event.subscriptionId, parsed.event.autoRenew);
     return "recorded";
@@ -62,6 +64,79 @@ export async function receivePaymentEvent(
     return "rejected";
   }
   return "recorded";
+}
+
+// A paid guest session bought on the landing (odd/tasks/app-launch-sale.md T2): the same quoted
+// price rule as a signed-in checkout, but the payment keeps no user and grants nothing; the
+// enrollment comes later, when she signs in with the payment email (claim_guest_payments, T3).
+// After recording it, the steps email goes out; its failure is logged, never a webhook failure.
+async function receiveGuestCheckout(
+  deps: { repository: EnrollmentRepository; guests?: GuestPurchaseMailer },
+  checkout: CompletedGuestCheckout,
+): Promise<ReceiveOutcome> {
+  if (!checkout.paid) return "not_paid";
+
+  const offer = await deps.repository.getOffer(checkout.offerId);
+  if (!offer) {
+    console.error(`Stripe session ${checkout.sessionId} paid for an unknown offer ${checkout.offerId}; nothing recorded, refund it`);
+    return "unknown_offer";
+  }
+  if (!paidTheQuotedPrice(checkout)) {
+    console.error(
+      `Stripe session ${checkout.sessionId} paid ${checkout.amountCents} ${checkout.currency} for a guest purchase, quoted ${checkout.quotedCents} mxn; nothing recorded, refund it`,
+    );
+    return "amount_mismatch";
+  }
+
+  try {
+    await deps.repository.recordGuestCheckout({
+      sessionId: checkout.sessionId,
+      email: checkout.buyerEmail,
+      offerId: offer.id,
+      amountMxn: Math.round(checkout.amountCents / 100),
+      paid: true,
+    });
+  } catch (error) {
+    if (!(error instanceof CheckoutRejectedError)) throw error;
+    console.error(`Stripe session ${checkout.sessionId} was refused by the database; nothing granted, refund it`, error.message);
+    return "rejected";
+  }
+
+  await sendGuestPurchaseSteps(deps, checkout, offer);
+  return "recorded";
+}
+
+// The steps email (T2). Without a mailer (no RESEND_API_KEY) it is skipped with a log; a sending
+// failure is logged and never fails the webhook, and Resend's idempotency key makes a replayed
+// event within 24 h return the first send instead of a duplicate.
+async function sendGuestPurchaseSteps(
+  deps: { repository: EnrollmentRepository; guests?: GuestPurchaseMailer },
+  checkout: CompletedGuestCheckout,
+  offer: { title: string; programId: string },
+): Promise<void> {
+  const mailer = deps.guests;
+  if (!mailer) {
+    console.error(`No mailer configured: the steps email of guest purchase ${checkout.sessionId} was not sent`);
+    return;
+  }
+  const program = await deps.repository.getProgram(offer.programId).catch((error) => {
+    console.error(`Could not read the program of guest purchase ${checkout.sessionId}`, error instanceof Error ? error.message : error);
+    return null;
+  });
+  const accessFrom = program?.accessFrom ?? null;
+  const startsOn = accessFrom && accessFrom > accessToday() ? accessFrom : undefined;
+  try {
+    await mailer.sendPurchaseSteps({
+      to: checkout.buyerEmail,
+      sessionId: checkout.sessionId,
+      offerTitle: offer.title,
+      programTitle: program?.title ?? null,
+      amountMxn: Math.round(checkout.amountCents / 100),
+      ...(startsOn ? { startsOn } : {}),
+    });
+  } catch (error) {
+    console.error(`Could not send the steps email of guest purchase ${checkout.sessionId}`, error instanceof Error ? error.message : error);
+  }
 }
 
 // A paid prepaid membership session (odd/tasks/e18-membership.md S3): same outcomes and the same

@@ -11,6 +11,13 @@ export interface EnrollmentRepository {
   nextPurchasableBlock(programId: string): Promise<number | null>;
   // Records a Checkout Session and grants it when paid; safe to repeat for the same session.
   recordCheckout(checkout: { sessionId: string; userId: string; offerId: string; amountMxn: number; paid: boolean }): Promise<void>;
+  // Records a guest Checkout Session (the buyer is her email, no user yet, nothing granted; the
+  // enrollment is created by `claim_guest_payments` after she signs in, odd/tasks/app-launch-sale.md
+  // T2, T3). Safe to repeat for the same session. Throws `CheckoutRejectedError` when the database
+  // refuses it for good.
+  recordGuestCheckout(checkout: { sessionId: string; email: string; offerId: string; amountMxn: number; paid: boolean }): Promise<void>;
+  // The program's title and its optional "access from" date; null when unknown.
+  getProgram(programId: string): Promise<{ title: string; accessFrom: string | null } | null>;
   // Offers on sale, her next block and her block status per program (student client).
   /** The storefront as `userId` sees it (her enrollments, her purchases that start later). */
   readStorefront(userId: string): Promise<Storefront>;
@@ -62,6 +69,15 @@ export type CheckoutSessionRequest = {
   cancelUrl: string;
 };
 
+// A guest card checkout (odd/tasks/app-launch-sale.md T2): the buyer is her email, there is no
+// user id yet, and the price still comes only from the stored offer.
+export type GuestCheckoutSessionRequest = {
+  email: string;
+  offer: CheckoutOffer;
+  successUrl: string;
+  cancelUrl: string;
+};
+
 export type ReviewCheckoutSessionRequest = {
   userId: string;
   priceMxn: number;
@@ -84,6 +100,9 @@ export type WebhookParse = { status: "invalid_signature" } | { status: "event"; 
 export interface PaymentGateway {
   // Starts a hosted card checkout; throws when the provider is unavailable.
   createCheckoutSession(request: CheckoutSessionRequest): Promise<{ url: string }>;
+  // Starts a hosted card checkout for a guest buying on the landing
+  // (odd/tasks/app-launch-sale.md T2); throws when the provider is unavailable.
+  createGuestCheckoutSession(request: GuestCheckoutSessionRequest): Promise<{ url: string }>;
   // Starts a hosted card checkout for one technique review (odd/tasks/e15-technique-review.md S3).
   createReviewCheckoutSession(request: ReviewCheckoutSessionRequest): Promise<{ url: string }>;
   // Starts a hosted card checkout for one prepaid membership price (odd/tasks/e18-membership.md S3).
@@ -110,6 +129,22 @@ export class CheckoutRejectedError extends Error {
 // correo"). Throws when the email could not be sent.
 export interface TransferMailer {
   sendTransferInstructions(instructions: { to: string; reference: string; amountMxn: number; account: TransferAccount; startsOn?: string }): Promise<void>;
+}
+
+// Sends the post-payment steps of a guest purchase (odd/tasks/app-launch-sale.md T2): thanks, what
+// she bought, when her access starts and how to create the account with the payment email. Throws
+// when the email could not be sent; the webhook logs it and still answers 2xx (the payment is
+// already recorded). An absent mailer (no RESEND_API_KEY) skips it silently.
+export interface GuestPurchaseMailer {
+  // The mailer is built with the register URL (`APP_URL/registro`) and the Resend env.
+  sendPurchaseSteps(email: {
+    to: string;
+    sessionId: string;
+    offerTitle: string;
+    programTitle: string | null;
+    amountMxn: number;
+    startsOn?: string;
+  }): Promise<void>;
 }
 
 // Records a paid technique review (odd/tasks/e15-technique-review.md S1). Safe to repeat for the

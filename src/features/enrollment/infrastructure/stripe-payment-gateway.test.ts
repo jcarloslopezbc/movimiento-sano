@@ -1,4 +1,4 @@
-import type Stripe from "stripe";
+import Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 
 import { MEMBERSHIP_PRICE, OFFER } from "../application/fake-gateway.test-support";
@@ -61,8 +61,14 @@ describe("readStripeEnv", () => {
       secretKey: "sk_test_x",
       webhookSecret: "whsec_x",
       appUrl: "https://app.example",
+      landingUrl: "https://www.lauravizcaya.com",
     });
     expect(readStripeEnv({ STRIPE_SECRET_KEY: "sk_test_x" })).toMatchObject({ webhookSecret: null, appUrl: null });
+  });
+
+  it("reads the landing URL without a trailing slash, with the launch landing as the default", () => {
+    expect(readStripeEnv({ STRIPE_SECRET_KEY: "sk_test_x", LANDING_URL: " https://staging.lauravizcaya.com/ " })?.landingUrl).toBe("https://staging.lauravizcaya.com");
+    expect(readStripeEnv({ STRIPE_SECRET_KEY: "sk_test_x" })?.landingUrl).toBe("https://www.lauravizcaya.com");
   });
 });
 
@@ -90,6 +96,91 @@ describe("createMembershipCheckoutSession", () => {
     const stripe = { checkout: { sessions: { create: vi.fn(async () => ({ url: null })) } } } as unknown as Stripe;
     const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, stripe);
     await expect(gateway.createMembershipCheckoutSession({ userId: "u", price: MEMBERSHIP_PRICE, successUrl: "a", cancelUrl: "b" })).rejects.toThrow(/without a URL/);
+  });
+});
+
+describe("createGuestCheckoutSession", () => {
+  it("creates a one-time card payment in MXN for the buyer email, with no user and no reference", async () => {
+    const create = vi.fn(async () => ({ url: "https://checkout.stripe.com/c/pay/cs_g" }));
+    const stripe = { checkout: { sessions: { create } } } as unknown as Stripe;
+    const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, stripe);
+
+    const session = await gateway.createGuestCheckoutSession({
+      email: "ana@correo.com",
+      offer: { ...OFFER, priceMxn: 899 },
+      successUrl: "https://app.example/gracias",
+      cancelUrl: "https://www.lauravizcaya.com/lanzamiento?pago=cancelado",
+    });
+
+    expect(session).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_g" });
+    expect(create).toHaveBeenCalledWith({
+      mode: "payment",
+      allowed_payment_method_types: ["card"],
+      customer_email: "ana@correo.com",
+      metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900", buyer_email: "ana@correo.com" },
+      line_items: [{ quantity: 1, price_data: { currency: "mxn", unit_amount: 89900, product_data: { name: OFFER.title } } }],
+      success_url: "https://app.example/gracias",
+      cancel_url: "https://www.lauravizcaya.com/lanzamiento?pago=cancelado",
+    });
+  });
+
+  it("throws when Stripe returns no checkout URL", async () => {
+    const stripe = { checkout: { sessions: { create: vi.fn(async () => ({ url: null })) } } } as unknown as Stripe;
+    const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, stripe);
+    await expect(gateway.createGuestCheckoutSession({ email: "a@b.co", offer: OFFER, successUrl: "a", cancelUrl: "b" })).rejects.toThrow(/without a URL/);
+  });
+});
+
+describe("parseWebhook guest sessions", () => {
+  const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" });
+
+  function guestSession(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "cs_guest_1",
+      object: "checkout.session",
+      client_reference_id: null,
+      metadata: { source: "guia-anual", offer_id: OFFER.id, price_cents: "89900", buyer_email: "ana@correo.com" },
+      amount_total: 89900,
+      currency: "mxn",
+      payment_status: "paid",
+      ...overrides,
+    };
+  }
+
+  function parse(object: Record<string, unknown>) {
+    const body = JSON.stringify({ id: "evt_1", object: "event", type: "checkout.session.completed", data: { object } });
+    const signature = Stripe.webhooks.generateTestHeaderString({ payload: body, secret: "whsec_x" });
+    return gateway.parseWebhook(body, signature);
+  }
+
+  it("reads a paid guest session as a guest checkout carried by the buyer email", () => {
+    expect(parse(guestSession())).toEqual({
+      status: "event",
+      event: {
+        type: "guest_checkout_completed",
+        checkout: { sessionId: "cs_guest_1", buyerEmail: "ana@correo.com", offerId: OFFER.id, amountCents: 89900, quotedCents: 89900, currency: "mxn", paid: true },
+      },
+    });
+  });
+
+  it("passes an unpaid guest session through; the use case rejects it", () => {
+    const parsed = parse(guestSession({ payment_status: "unpaid" }));
+    expect(parsed.status === "event" && parsed.event.type === "guest_checkout_completed" && parsed.event.checkout.paid).toBe(false);
+  });
+
+  it("ignores a session of another integration even when it carries a buyer email", () => {
+    const foreign = guestSession({ metadata: { source: "otra-tienda", buyer_email: "ana@correo.com", offer_id: OFFER.id, price_cents: "89900" } });
+    expect(parse(foreign)).toEqual({ status: "event", event: { type: "ignored" } });
+  });
+
+  it("ignores a guest session that also names a user, our signed-in shape contradiction", () => {
+    for (const object of [guestSession({ client_reference_id: "user-1" }), guestSession({ metadata: { ...guestSession().metadata, user_id: "user-1" } })]) {
+      expect(parse(object)).toEqual({ status: "event", event: { type: "ignored" } });
+    }
+  });
+
+  it("ignores a guest session without an offer", () => {
+    expect(parse(guestSession({ metadata: { source: "guia-anual", price_cents: "89900", buyer_email: "ana@correo.com" } }))).toEqual({ status: "event", event: { type: "ignored" } });
   });
 });
 

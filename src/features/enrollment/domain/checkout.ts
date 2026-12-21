@@ -36,6 +36,21 @@ export type CompletedCheckout = {
   paid: boolean;
 };
 
+// A completed Checkout Session that paid a guest purchase on the landing
+// (odd/tasks/app-launch-sale.md T2): the buyer's email is her identity until she creates her
+// account with it, so no user id is attached yet.
+export type CompletedGuestCheckout = {
+  sessionId: string;
+  buyerEmail: string;
+  offerId: string;
+  amountCents: number;
+  // The price in centavos the server quoted when it created the session (session metadata, set
+  // only by this app); -1 when absent.
+  quotedCents: number;
+  currency: string;
+  paid: boolean;
+};
+
 // A completed Checkout Session that paid for one technique review (odd/tasks/e15-technique-review.md S1, S3).
 export type CompletedReviewCheckout = Omit<CompletedCheckout, "offerId">;
 
@@ -77,6 +92,7 @@ export type PaymentEvent =
   | { type: "subscription_auto_renew"; subscriptionId: string; autoRenew: boolean }
   | { type: "membership_checkout_completed"; checkout: CompletedMembershipCheckout }
   | { type: "review_checkout_completed"; checkout: CompletedReviewCheckout }
+  | { type: "guest_checkout_completed"; checkout: CompletedGuestCheckout }
   | { type: "ignored" };
 
 // The paid amount must be the price the server quoted when it created the session, in MXN

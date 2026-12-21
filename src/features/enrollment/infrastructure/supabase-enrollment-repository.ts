@@ -50,6 +50,20 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       if (error) throw new Error(`Could not record the checkout: ${error.message}`, { cause: error });
     },
 
+    async recordGuestCheckout({ sessionId, email, offerId, amountMxn, paid }) {
+      const { error } = await supabase.rpc("record_guest_checkout", { session: sessionId, email, offer: offerId, amount: amountMxn, paid });
+      if (error && isPermanentRefusal(error.code)) throw new CheckoutRejectedError(`${error.code} ${error.message}`, { cause: error });
+      if (error) throw new Error(`Could not record the guest checkout: ${error.message}`, { cause: error });
+    },
+
+    async getProgram(programId) {
+      const { data, error } = await supabase.from("programs").select("title, access_from").eq("id", programId).maybeSingle();
+      if (error) throw new Error(`Could not read the program: ${error.message}`, { cause: error });
+      if (!data) return null;
+      const row = data as { title: string; access_from: string | null };
+      return { title: row.title, accessFrom: row.access_from };
+    },
+
     async readStorefront(userId) {
       const today = accessToday();
       const [offersResult, programsResult, settings, onSale, plans, previewResult, waitingResult] = await Promise.all([
