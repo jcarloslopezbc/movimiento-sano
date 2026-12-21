@@ -752,7 +752,28 @@ describe("offers", () => {
   it("maps an offer, the whole-program one included", () => {
     expect(
       toOffer({ id: "o1", program_id: "p1", title: "Año", periods: null, price_mxn: "4490.50", access_months: 15, is_active: true }),
-    ).toEqual({ id: "o1", programId: "p1", title: "Año", periods: null, priceMxn: 4490.5, accessMonths: 15, isActive: true });
+    ).toEqual({ id: "o1", programId: "p1", title: "Año", periods: null, priceMxn: 4490.5, accessMonths: 15, isActive: true, promoPriceMxn: null, promoUntil: null });
+  });
+
+  // odd/tasks/e27-strength-launch.md S5
+  it("maps an offer's launch price and its last day", () => {
+    expect(
+      toOffer({ id: "o1", program_id: "p1", title: "Bloque", periods: 1, price_mxn: "998.00", access_months: 3, is_active: true, promo_price_mxn: "899.00", promo_until: "2026-12-31" }),
+    ).toMatchObject({ priceMxn: 998, promoPriceMxn: 899, promoUntil: "2026-12-31" });
+  });
+
+  it("writes the launch price, clears it with nulls and leaves it alone when the input omits it", async () => {
+    const base = { title: "Bloque", periods: 1, priceMxn: 998, accessMonths: 3, isActive: true };
+    const withPromo = fakeClient({ data: { id: "o1" } });
+    await createSupabaseContentRepository(withPromo.client).saveOffer("p1", { ...base, promoPriceMxn: 899, promoUntil: "2026-12-31" }, "o1");
+    expect(withPromo.calls.row).toMatchObject({ promo_price_mxn: 899, promo_until: "2026-12-31" });
+    const cleared = fakeClient({ data: { id: "o1" } });
+    await createSupabaseContentRepository(cleared.client).saveOffer("p1", { ...base, promoPriceMxn: null, promoUntil: null }, "o1");
+    expect(cleared.calls.row).toMatchObject({ promo_price_mxn: null, promo_until: null });
+    const omitted = fakeClient({ data: { id: "o1" } });
+    await createSupabaseContentRepository(omitted.client).saveOffer("p1", base, "o1");
+    expect(omitted.calls.row).not.toHaveProperty("promo_price_mxn");
+    expect(omitted.calls.row).not.toHaveProperty("promo_until");
   });
 
   it("saves an offer under its program, never moving it to another one", async () => {

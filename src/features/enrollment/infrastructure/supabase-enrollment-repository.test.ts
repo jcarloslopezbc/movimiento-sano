@@ -129,7 +129,7 @@ describe("subscription RPCs", () => {
 
 describe("readStorefront", () => {
   const rows: Record<string, unknown> = {
-    program_offers: [{ id: "o1", program_id: "pg1", title: "Dos meses", price_mxn: "1500.00", periods: 1, access_months: 3 }],
+    program_offers: [{ id: "o1", program_id: "pg1", title: "Dos meses", price_mxn: "1500.00", offer_price: "1500.00", promo_until: null, periods: 1, access_months: 3 }],
     programs: [],
     payment_settings: { transfer_enabled: true, clabe: "012180001234567891", bank: "BBVA", recipient: "Movimiento Sano" },
     membership_plans: [{ id: "pl1", title: "Completa", description: null }],
@@ -169,6 +169,34 @@ describe("readStorefront", () => {
     expect(storefront.plans).toEqual([
       { id: "pl1", title: "Completa", description: null, programTitles: ["Core Sano", "Fuerza"], prices: [{ id: "pr1", period: "monthly", paymentType: "card", priceMxn: 299 }] },
     ]);
+  });
+});
+
+// odd/tasks/e27-strength-launch.md S5: the price in force comes from `offer_price` (the database decides).
+describe("offers at a launch price", () => {
+  const row = { id: "o1", program_id: "pg1", title: "Bloque", price_mxn: "998.00", offer_price: "899.00", promo_until: "2026-12-31", periods: 1, access_months: 3 };
+
+  it("shows the price in force with the regular price and last day while the promo applies, and only the price otherwise", async () => {
+    const reader = (offers: unknown[]) =>
+      createSupabaseEnrollmentRepository({
+        from: (table: string) => {
+          const result = { data: table === "program_offers" ? offers : table === "payment_settings" ? null : [], error: null };
+          const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
+          for (const method of ["select", "eq", "gt", "order"]) chain[method] = () => chain;
+          return chain;
+        },
+        rpc: async (name: string) => ({ data: name === "storefront_programs" ? [{ id: "pg1", title: "Fuerza", months_per_period: 1 }] : [], error: null }),
+      } as unknown as SupabaseClient).readStorefront("u1");
+    const [promo] = (await reader([row])).programs[0]!.offers;
+    expect(promo).toMatchObject({ priceMxn: 899, launch: { regularPriceMxn: 998, until: "2026-12-31" } });
+    const [expired] = (await reader([{ ...row, offer_price: "998.00" }])).programs[0]!.offers;
+    expect(expired!.priceMxn).toBe(998);
+    expect(expired).not.toHaveProperty("launch");
+  });
+
+  it("quotes the price in force for a card checkout", async () => {
+    const { supabase } = fakeClient({ program_offers: { id: "o1", program_id: "pg1", title: "Bloque", price_mxn: "998.00", offer_price: "899.00", access_months: 3, is_active: true } });
+    expect((await createSupabaseEnrollmentRepository(supabase).getOffer("o1"))?.priceMxn).toBe(899);
   });
 });
 
@@ -266,7 +294,7 @@ describe("readStorefront with many programs on sale", () => {
   it("asks the database a fixed number of times, not once per program", async () => {
     const ids = Array.from({ length: 40 }, (_, index) => `pg${index}`);
     const rows: Record<string, unknown> = {
-      program_offers: ids.map((id) => ({ id: `o-${id}`, program_id: id, title: "Dos meses", price_mxn: "1500.00", periods: 1, access_months: 3 })),
+      program_offers: ids.map((id) => ({ id: `o-${id}`, program_id: id, title: "Dos meses", price_mxn: "1500.00", offer_price: "1500.00", promo_until: null, periods: 1, access_months: 3 })),
       programs: [],
       payment_settings: null,
       membership_plans: [],

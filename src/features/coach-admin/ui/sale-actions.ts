@@ -10,7 +10,7 @@ import { isUuid, PROGRAMS_PATH, staffContentRepository } from "./staff-content";
 // Server Actions for a program's offers (odd/tasks/e2-sale-periods.md S2, S5). Same rules as
 // program-actions: each one checks the staff role first and accepts only uuid ids.
 
-const FIELDS = ["title", "periods", "priceMxn", "accessMonths", "isActive"] as const;
+const FIELDS = ["title", "periods", "priceMxn", "accessMonths", "isActive", "promoPriceMxn", "promoUntil"] as const;
 const GONE: FormState = { status: "error", message: "Ya no existe: alguien más lo borró. Recarga la página." };
 
 export async function saveOfferAction(programId: string, offerId: string | null, _previous: FormState, formData: FormData): Promise<FormState> {

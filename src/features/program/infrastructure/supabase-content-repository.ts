@@ -320,9 +320,11 @@ type OfferRow = {
   price_mxn: number | string;
   access_months: number;
   is_active: boolean;
+  promo_price_mxn?: number | string | null;
+  promo_until?: string | null;
 };
 
-const OFFER_COLUMNS = "id, program_id, title, periods, price_mxn, access_months, is_active";
+const OFFER_COLUMNS = "id, program_id, title, periods, price_mxn, access_months, is_active, promo_price_mxn, promo_until";
 
 export function toOffer(row: OfferRow): Offer {
   return {
@@ -334,16 +336,21 @@ export function toOffer(row: OfferRow): Offer {
     priceMxn: Number(row.price_mxn),
     accessMonths: row.access_months,
     isActive: row.is_active,
+    promoPriceMxn: row.promo_price_mxn == null ? null : Number(row.promo_price_mxn),
+    promoUntil: row.promo_until ?? null,
   };
 }
 
 function offerRow(input: OfferInput) {
+  // The launch price and its last day are a pair: a form that sends neither leaves them as they are.
+  const promo = input.promoPriceMxn === undefined && input.promoUntil === undefined;
   return {
     title: input.title,
     periods: input.periods,
     price_mxn: input.priceMxn,
     access_months: input.accessMonths,
     is_active: input.isActive,
+    ...(promo ? {} : { promo_price_mxn: input.promoPriceMxn ?? null, promo_until: input.promoUntil ?? null }),
   };
 }
 

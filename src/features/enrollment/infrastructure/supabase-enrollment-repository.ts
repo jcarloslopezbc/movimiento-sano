@@ -8,7 +8,8 @@ import type { MembershipPlanOffer, MembershipPriceOffer } from "../domain/member
 import { CheckoutRejectedError, type EnrollmentRepository, TransferRefusedError } from "../application/ports";
 import { buildPreview, type PreviewRow, type OutlineBlock, type PaymentStatus, StorefrontOffer, StorefrontProgram, TransferPayment, TransferRefusal } from "../domain/storefront";
 
-type OfferRow = { id: string; program_id: string; title: string; price_mxn: number | string; access_months: number; is_active: boolean };
+// `offer_price` is the price in force (SQL function of program_offers, a computed column): the one rule for it.
+type OfferRow = { id: string; program_id: string; title: string; offer_price: number | string; access_months: number; is_active: boolean };
 
 // Pass the request's server client for a student's checkout (RLS: she sees only active offers of
 // published programs and `next_purchasable_block` answers about her), or the service client in the
@@ -24,7 +25,7 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
     async getOffer(offerId): Promise<CheckoutOffer | null> {
       const { data, error } = await supabase
         .from("program_offers")
-        .select("id, program_id, title, price_mxn, access_months, is_active")
+        .select("id, program_id, title, offer_price, access_months, is_active")
         .eq("id", offerId)
         .maybeSingle();
       if (error) throw new Error(`Could not read the offer: ${error.message}`, { cause: error });
@@ -35,7 +36,7 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
         programId: row.program_id,
         title: row.title,
         // numeric columns may arrive as strings depending on the PostgREST settings.
-        priceMxn: Number(row.price_mxn),
+        priceMxn: Number(row.offer_price),
         accessMonths: row.access_months,
         isActive: row.is_active,
       };
@@ -52,7 +53,7 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
     async readStorefront(userId) {
       const today = accessToday();
       const [offersResult, programsResult, settings, onSale, plans, previewResult, waitingResult] = await Promise.all([
-        supabase.from("program_offers").select("id, program_id, title, price_mxn, periods, access_months").eq("is_active", true).order("price_mxn"),
+        supabase.from("program_offers").select("id, program_id, title, price_mxn, offer_price, promo_until, periods, access_months").eq("is_active", true).order("offer_price"),
         // Programs she is enrolled in (RLS), plus every published program on sale
         // (`storefront_programs`, readable before her first purchase).
         supabase.from("programs").select("id, title, months_per_period, description_md").order("title"),
@@ -85,7 +86,11 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       const offersByProgram = new Map<string, StorefrontOffer[]>();
       for (const row of offersResult.data as StorefrontOfferRow[]) {
         const offers = offersByProgram.get(row.program_id) ?? [];
-        offers.push({ id: row.id, title: row.title, priceMxn: Number(row.price_mxn), periods: row.periods, accessMonths: row.access_months });
+        const price = Number(row.offer_price);
+        const regular = Number(row.price_mxn);
+        // The promo is below the regular price (a table constraint), so a lower price in force means it applies.
+        const launch = row.promo_until && price < regular ? { launch: { regularPriceMxn: regular, until: row.promo_until } } : {};
+        offers.push({ id: row.id, title: row.title, priceMxn: price, ...launch, periods: row.periods, accessMonths: row.access_months });
         offersByProgram.set(row.program_id, offers);
       }
 
@@ -257,7 +262,16 @@ export function isPermanentRefusal(code: string | undefined): boolean {
 
 type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null; access_from?: string | null };
 type WaitingRow = { program_id: string; starts_on: string; ends_on: string | null };
-type StorefrontOfferRow = { id: string; program_id: string; title: string; price_mxn: number | string; periods: number | null; access_months: number };
+type StorefrontOfferRow = {
+  id: string;
+  program_id: string;
+  title: string;
+  price_mxn: number | string;
+  offer_price: number | string;
+  promo_until: string | null;
+  periods: number | null;
+  access_months: number;
+};
 type PaymentRow = { provider_session_id: string; amount_mxn: number | string; status: PaymentStatus; program_id?: string; enrollment_id?: string | null };
 type MembershipPaymentRow = { provider_ref: string; amount_mxn: number | string; status: PaymentStatus };
 type MembershipPriceRow = {
