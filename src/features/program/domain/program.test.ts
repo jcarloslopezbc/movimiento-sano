@@ -33,6 +33,22 @@ describe("parseProgramInput", () => {
     expect(parsed.ok && parsed.value).not.toHaveProperty("kind");
   });
 
+  // odd/tasks/e27-strength-launch.md S2: the public description.
+  it("trims the description, stores an empty one as null and leaves it alone when the form omits it", () => {
+    const parsed = (description: string | undefined) => {
+      const result = parseProgramInput({ ...valid, description });
+      return result.ok ? result.value.description : "invalid";
+    };
+    expect(parsed("  Un programa de fuerza.  ")).toBe("Un programa de fuerza.");
+    expect(parsed("   ")).toBeNull();
+    expect(parsed(undefined)).toBeUndefined();
+  });
+
+  it("caps the description at 4000 characters", () => {
+    expect(parseProgramInput({ ...valid, description: "a".repeat(4000) }).ok).toBe(true);
+    expect(parseProgramInput({ ...valid, description: "a".repeat(4001) })).toEqual({ ok: false, errors: { description: "out_of_range" } });
+  });
+
   it("leaves a program unpublished unless asked", () => {
     const parsed = parseProgramInput(valid);
     expect(parsed.ok && parsed.value.isPublished).toBe(false);

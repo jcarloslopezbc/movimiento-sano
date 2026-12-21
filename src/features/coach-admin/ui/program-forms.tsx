@@ -55,6 +55,13 @@ export function ProgramForm({ program }: { program?: Program }) {
         defaultValue={String(program?.weeksPerBlock ?? DEFAULT_WEEKS_PER_BLOCK)}
         options={BLOCK_LENGTHS.map((weeks) => ({ value: String(weeks), label: `${weeks} semanas` }))}
       />
+      <MarkdownField
+        name="description"
+        label="Descripción para la tienda"
+        state={state}
+        defaultValue={program?.description}
+        hint="La ven las alumnas que aún no compran este programa, junto al desglose bloqueado. Máximo 4000 caracteres."
+      />
       <CheckboxField name="isPublished" label="Publicado (visible para las alumnas inscritas)" state={state} defaultValue={program?.isPublished ? "on" : ""} />
       <FormMessage state={state} />
       <Button type="submit" disabled={pending} className="self-start">

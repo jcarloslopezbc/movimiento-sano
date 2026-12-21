@@ -14,6 +14,48 @@ export type StorefrontOffer = {
 
 export type OutlineBlock = { period: number; position: number; title: string; purchased: boolean; unlocked: boolean };
 
+// The locked breakdown of a program she has not bought (odd/tasks/e27-strength-launch.md S3):
+// names only, never exercises, sets, videos or guidelines.
+export type PreviewDay = { index: number; title: string };
+export type PreviewWeek = { position: number; days: PreviewDay[] };
+export type PreviewBlock = { position: number; title: string; goal: string | null; weeks: PreviewWeek[] };
+
+// One row of `storefront_program_preview()`: a block, and one of its days when it has any.
+export type PreviewRow = {
+  program_id: string;
+  block_position: number;
+  block_title: string;
+  block_goal_md: string | null;
+  weeks_per_block: number;
+  week_position: number | null;
+  day_index: number | null;
+  day_title: string | null;
+};
+
+// Rows (already ordered) to blocks, each with every week 1..weeks_per_block, empty ones included.
+export function buildPreview(rows: readonly PreviewRow[]): PreviewBlock[] {
+  const blocks = new Map<number, PreviewBlock>();
+  for (const row of rows) {
+    let block = blocks.get(row.block_position);
+    if (!block) {
+      block = {
+        position: row.block_position,
+        title: row.block_title,
+        goal: row.block_goal_md,
+        weeks: Array.from({ length: row.weeks_per_block }, (_, index) => ({ position: index + 1, days: [] })),
+      };
+      blocks.set(row.block_position, block);
+    }
+    if (row.week_position === null || row.day_index === null || row.day_title === null) continue;
+    block.weeks.find((week) => week.position === row.week_position)?.days.push({ index: row.day_index, title: row.day_title });
+  }
+  return [...blocks.values()].sort((a, b) => a.position - b.position);
+}
+
+export function dayLabel(day: PreviewDay): string {
+  return `Día ${day.index} · ${day.title}`;
+}
+
 export type StorefrontProgram = {
   id: string;
   // A student sees a program's own row only once enrolled (RLS), so these can be unknown.
@@ -26,6 +68,10 @@ export type StorefrontProgram = {
   blockCount: number;
   // Her blocks, only for programs she is enrolled in: empty before her first purchase.
   outline: OutlineBlock[];
+  // Public description (odd/tasks/e27-strength-launch.md S2), known before her first purchase too.
+  description: string | null;
+  // Locked breakdown, only for programs she has not bought (no enrollment): empty otherwise.
+  preview: PreviewBlock[];
 };
 
 export type Storefront = { transfersEnabled: boolean; programs: StorefrontProgram[]; plans: MembershipPlanOffer[] };

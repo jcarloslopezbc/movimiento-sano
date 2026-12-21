@@ -23,6 +23,7 @@ type ProgramRow = {
   is_published: boolean;
   months_per_period: number;
   weeks_per_block: number;
+  description_md: string | null;
 };
 type WeekRow = { id: string; block_id: string; position: number; focus_md: string | null };
 type BlockRow = {
@@ -41,7 +42,7 @@ type BlockRow = {
   weeks?: WeekRow[];
 };
 
-const PROGRAM_COLUMNS = "id, slug, title, duration_weeks, is_published, months_per_period, weeks_per_block";
+const PROGRAM_COLUMNS = "id, slug, title, duration_weeks, is_published, months_per_period, weeks_per_block, description_md";
 const BLOCK_COLUMNS =
   "id, program_id, position, title, quote, goal_md, guidelines_md, rpe_min, rpe_max, rir_target, fatigue_gate, progression_rule";
 const WEEK_COLUMNS = "id, block_id, position, focus_md";
@@ -55,6 +56,7 @@ export function toProgram(row: ProgramRow): Program {
     isPublished: row.is_published,
     monthsPerPeriod: row.months_per_period,
     weeksPerBlock: row.weeks_per_block,
+    description: row.description_md,
   };
 }
 
@@ -117,6 +119,8 @@ function programRow(input: ProgramInput) {
     is_published: input.isPublished,
     months_per_period: input.monthsPerPeriod,
     weeks_per_block: input.weeksPerBlock,
+    // Omitted when the form did not send it, so the column keeps its value.
+    ...(input.description === undefined ? {} : { description_md: input.description }),
   };
 }
 
