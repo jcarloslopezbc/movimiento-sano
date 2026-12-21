@@ -55,6 +55,13 @@ export function ProgramForm({ program }: { program?: Program }) {
         defaultValue={String(program?.weeksPerBlock ?? DEFAULT_WEEKS_PER_BLOCK)}
         options={BLOCK_LENGTHS.map((weeks) => ({ value: String(weeks), label: `${weeks} semanas` }))}
       />
+      <TextField
+        name="accessFrom"
+        label="Acceso a partir del (AAAA-MM-DD)"
+        state={state}
+        defaultValue={program?.accessFrom ?? ""}
+        hint="Preventa, día de Ciudad de México. Quien compre antes empieza ese día; vacío = empieza el día de la compra. Lo ya vendido no cambia."
+      />
       <MarkdownField
         name="description"
         label="Descripción para la tienda"

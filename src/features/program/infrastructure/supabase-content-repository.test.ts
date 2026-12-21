@@ -32,7 +32,7 @@ describe("toProgramOutline", () => {
       title: "Guía anual",
       duration_weeks: 48,
       is_published: true,
-      months_per_period: 2, weeks_per_block: 4, description_md: null,
+      months_per_period: 2, weeks_per_block: 4, description_md: null, access_from: null,
       blocks: [
         {
           id: "b2",
@@ -803,6 +803,20 @@ describe("offers", () => {
     const omitted = fakeClient({ data: { id: "p1" } });
     await createSupabaseContentRepository(omitted.client).saveProgram(base, "p1");
     expect(omitted.calls.row).not.toHaveProperty("description_md");
+  });
+
+  // odd/tasks/e27-strength-launch.md S4: the access date is written when sent, kept when omitted.
+  it("writes the access date, and leaves the column alone when it is not sent", async () => {
+    const base = { slug: "guia-anual", title: "Guía anual", durationWeeks: 48, isPublished: false, monthsPerPeriod: 3, weeksPerBlock: 8 };
+    const sent = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(sent.client).saveProgram({ ...base, accessFrom: "2027-01-15" }, "p1");
+    expect(sent.calls.row).toMatchObject({ access_from: "2027-01-15" });
+    const cleared = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(cleared.client).saveProgram({ ...base, accessFrom: null }, "p1");
+    expect(cleared.calls.row).toMatchObject({ access_from: null });
+    const omitted = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(omitted.client).saveProgram(base, "p1");
+    expect(omitted.calls.row).not.toHaveProperty("access_from");
   });
 });
 

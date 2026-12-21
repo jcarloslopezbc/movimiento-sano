@@ -136,7 +136,7 @@ describe("readStorefront", () => {
     membership_prices: [{ id: "pr1", plan_id: "pl1", period: "monthly", payment_type: "card", price_mxn: "299.00" }],
   };
   const rpcs: Record<string, unknown> = {
-    storefront_programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1, description_md: "Un programa de fuerza." }],
+    storefront_programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1, description_md: "Un programa de fuerza.", access_from: "2027-01-15" }],
     storefront_program_preview: [
       { program_id: "pg1", block_position: 1, block_title: "Fuerza 01", block_goal_md: null, weeks_per_block: 1, week_position: 1, day_index: 1, day_title: "Tren inferior" },
     ],
@@ -154,17 +154,17 @@ describe("readStorefront", () => {
     from: (table: string) => {
       const result = { data: rows[table] ?? null, error: null };
       const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
-      for (const method of ["select", "eq", "order"]) chain[method] = () => chain;
+      for (const method of ["select", "eq", "gt", "order"]) chain[method] = () => chain;
       return chain;
     },
     rpc: async (name: string) => ({ data: rpcs[name] ?? null, error: null }),
   } as unknown as SupabaseClient;
 
   it("keeps the programs and offers as before and adds the plans, naming every published program of each plan", async () => {
-    const storefront = await createSupabaseEnrollmentRepository(supabase).readStorefront();
+    const storefront = await createSupabaseEnrollmentRepository(supabase).readStorefront("student-1");
     expect(storefront.transfersEnabled).toBe(true);
     expect(storefront.programs).toEqual([
-      { id: "pg1", title: "Core Sano", monthsPerPeriod: 1, nextBlock: 1, offers: [{ id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1, accessMonths: 3 }], blockCount: 4, outline: [], description: "Un programa de fuerza.", preview: [{ position: 1, title: "Fuerza 01", goal: null, weeks: [{ position: 1, days: [{ index: 1, title: "Tren inferior" }] }] }] },
+      { id: "pg1", title: "Core Sano", monthsPerPeriod: 1, nextBlock: 1, offers: [{ id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1, accessMonths: 3 }], blockCount: 4, outline: [], description: "Un programa de fuerza.", accessFrom: "2027-01-15", waitingFrom: null, preview: [{ position: 1, title: "Fuerza 01", goal: null, weeks: [{ position: 1, days: [{ index: 1, title: "Tren inferior" }] }] }] },
     ]);
     expect(storefront.plans).toEqual([
       { id: "pl1", title: "Completa", description: null, programTitles: ["Core Sano", "Fuerza"], prices: [{ id: "pr1", period: "monthly", paymentType: "card", priceMxn: 299 }] },
@@ -195,14 +195,70 @@ describe("readStorefront for a student who bought the program", () => {
       from: (table: string) => {
         const result = { data: rows[table] ?? null, error: null };
         const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
-        for (const method of ["select", "eq", "order"]) chain[method] = () => chain;
+        for (const method of ["select", "eq", "gt", "order"]) chain[method] = () => chain;
         return chain;
       },
       rpc: async (name: string) => ({ data: rpcs[name] ?? null, error: null }),
     } as unknown as SupabaseClient;
-    const [program] = (await createSupabaseEnrollmentRepository(supabase).readStorefront()).programs;
+    const [program] = (await createSupabaseEnrollmentRepository(supabase).readStorefront("student-1")).programs;
     expect(program?.outline).toEqual([{ period: 1, position: 1, title: "Fuerza 01", purchased: true, unlocked: true }]);
     expect(program?.preview).toEqual([]);
+  });
+});
+
+describe("readStorefront for a student whose purchase starts later", () => {
+  // odd/tasks/e27-strength-launch.md S4: RLS opens nothing of her waiting purchase, but she reads its row.
+  it("carries the day her purchase starts, and no locked preview since she has bought the program", async () => {
+    const rows: Record<string, unknown> = {
+      program_offers: [],
+      programs: [],
+      enrollments: [
+        { program_id: "pg1", starts_on: "2999-02-01", ends_on: null },
+        { program_id: "pg1", starts_on: "2999-01-15", ends_on: null },
+      ],
+      payment_settings: null,
+      membership_plans: [],
+      membership_prices: [],
+    };
+    const rpcs: Record<string, unknown> = {
+      storefront_programs: [{ id: "pg1", title: "Fuerza", months_per_period: 1, description_md: null, access_from: "2999-01-15" }],
+      storefront_program_preview: [
+        { program_id: "pg1", block_position: 1, block_title: "Fuerza 01", block_goal_md: null, weeks_per_block: 1, week_position: 1, day_index: 1, day_title: "Tren inferior" },
+      ],
+      next_purchasable_blocks: [{ program_id: "pg1", next_block: 2 }],
+      program_block_counts: [{ program_id: "pg1", block_count: 2 }],
+      membership_plan_programs_on_sale: [],
+    };
+    const supabase = {
+      from: (table: string) => {
+        const result = { data: rows[table] ?? null, error: null };
+        const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
+        for (const method of ["select", "eq", "gt", "order"]) chain[method] = () => chain;
+        return chain;
+      },
+      rpc: async (name: string) => ({ data: rpcs[name] ?? null, error: null }),
+    } as unknown as SupabaseClient;
+    const [program] = (await createSupabaseEnrollmentRepository(supabase).readStorefront("student-1")).programs;
+    expect(program).toMatchObject({ accessFrom: "2999-01-15", waitingFrom: "2999-01-15", outline: [], preview: [] });
+  });
+
+  it("reads only her own waiting purchases, since staff can read every student's enrollments", async () => {
+    const filters: Array<[string, unknown]> = [];
+    const supabase = {
+      from: (table: string) => {
+        const result = { data: table === "payment_settings" ? null : [], error: null };
+        const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
+        for (const method of ["select", "gt", "order"]) chain[method] = () => chain;
+        chain.eq = (column: string, value: unknown) => {
+          if (table === "enrollments") filters.push([column, value]);
+          return chain;
+        };
+        return chain;
+      },
+      rpc: async () => ({ data: [], error: null }),
+    } as unknown as SupabaseClient;
+    await createSupabaseEnrollmentRepository(supabase).readStorefront("student-1");
+    expect(filters).toContainEqual(["user_id", "student-1"]);
   });
 });
 
@@ -227,12 +283,12 @@ describe("readStorefront with many programs on sale", () => {
       from: (table: string) => {
         const result = { data: rows[table] ?? null, error: null };
         const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
-        for (const method of ["select", "eq", "order"]) chain[method] = () => chain;
+        for (const method of ["select", "eq", "gt", "order"]) chain[method] = () => chain;
         return chain;
       },
       rpc,
     } as unknown as SupabaseClient;
-    const storefront = await createSupabaseEnrollmentRepository(supabase).readStorefront();
+    const storefront = await createSupabaseEnrollmentRepository(supabase).readStorefront("student-1");
     expect(storefront.programs).toHaveLength(40);
     expect(storefront.programs.every((program) => program.nextBlock === 1 && program.blockCount === 2 && program.outline.length === 0)).toBe(true);
     expect(rpc).toHaveBeenCalledTimes(5);

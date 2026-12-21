@@ -12,7 +12,8 @@ export interface EnrollmentRepository {
   // Records a Checkout Session and grants it when paid; safe to repeat for the same session.
   recordCheckout(checkout: { sessionId: string; userId: string; offerId: string; amountMxn: number; paid: boolean }): Promise<void>;
   // Offers on sale, her next block and her block status per program (student client).
-  readStorefront(): Promise<Storefront>;
+  /** The storefront as `userId` sees it (her enrollments, her purchases that start later). */
+  readStorefront(userId: string): Promise<Storefront>;
   // Creates (or returns the one already pending for) her bank transfer of an offer; throws
   // `TransferRefusedError` when the database refuses it.
   requestTransfer(offerId: string): Promise<TransferPayment>;
@@ -22,7 +23,7 @@ export interface EnrollmentRepository {
   getTransferAccount(): Promise<TransferAccount | null>;
   // Her card payment of a Checkout session (a program or a membership); null until the webhook
   // records it.
-  getCardPayment(userId: string, sessionId: string): Promise<{ status: PaymentStatus; kind: "program" | "membership" } | null>;
+  getCardPayment(userId: string, sessionId: string): Promise<{ status: PaymentStatus; kind: "program" | "membership"; startsOn?: string } | null>;
   // A membership price whether or not it is on sale (check `isActive`); null when it does not
   // exist or the caller may not see it.
   getMembershipPrice(priceId: string): Promise<MembershipCheckoutPrice | null>;
@@ -108,7 +109,7 @@ export class CheckoutRejectedError extends Error {
 // Sends the student the details she needs to make her transfer (S4: "enviarle la informacion por
 // correo"). Throws when the email could not be sent.
 export interface TransferMailer {
-  sendTransferInstructions(instructions: { to: string; reference: string; amountMxn: number; account: TransferAccount }): Promise<void>;
+  sendTransferInstructions(instructions: { to: string; reference: string; amountMxn: number; account: TransferAccount; startsOn?: string }): Promise<void>;
 }
 
 // Records a paid technique review (odd/tasks/e15-technique-review.md S1). Safe to repeat for the

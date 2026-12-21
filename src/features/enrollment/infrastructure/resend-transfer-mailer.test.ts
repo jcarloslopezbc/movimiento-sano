@@ -33,6 +33,16 @@ describe("createResendTransferMailer", () => {
     }
   });
 
+  // odd/tasks/e27-strength-launch.md S4: a pre-sale purchase does not open on confirmation.
+  it("says when the program starts when the purchase is a pre-sale, instead of promising access on confirmation", async () => {
+    const fetcher = vi.fn(async () => new Response("{}", { status: 200 }));
+    const mailer = createResendTransferMailer({ apiKey: "re_test", from: "x@mail.example.com" }, fetcher);
+    await mailer.sendTransferInstructions({ ...instructions, startsOn: "2027-01-15" });
+    const body = JSON.parse(String((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body.text).toContain("Cuando confirmemos tu transferencia, tu programa empieza el viernes 15 de enero de 2027.");
+    expect(body.text).not.toContain("Tu acceso se abre cuando confirmemos");
+  });
+
   it("throws when Resend refuses the email", async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ message: "domain not verified" }), { status: 403 }));
     const mailer = createResendTransferMailer({ apiKey: "re_test", from: "x@mail.example.com" }, fetcher);

@@ -82,6 +82,26 @@ export function createSupabaseWorkoutRepository(supabase: SupabaseClient): Worko
       };
     },
 
+    async upcomingEnrollment(userId, today) {
+      // RLS keeps the program closed until the start date, so the title comes from the definer storefront
+      // function; her own enrollment row is readable.
+      const { data, error } = await supabase
+        .from("enrollments")
+        .select("program_id, starts_on")
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .gt("starts_on", today)
+        .order("starts_on", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (error) fail("her upcoming enrollment", error);
+      if (!data) return null;
+      const programs = await supabase.rpc("storefront_programs");
+      if (programs.error) fail("the programs on sale", programs.error);
+      const program = ((programs.data ?? []) as { id: string; title: string }[]).find((row) => row.id === data.program_id);
+      return { programTitle: program?.title ?? "Tu programa", startsOn: data.starts_on };
+    },
+
     async profile(userId) {
       const { data, error } = await supabase.from("onboarding_answers").select("environment, level").eq("user_id", userId).maybeSingle();
       if (error) fail("the onboarding answers", error);

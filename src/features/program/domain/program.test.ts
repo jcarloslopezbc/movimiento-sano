@@ -49,6 +49,24 @@ describe("parseProgramInput", () => {
     expect(parseProgramInput({ ...valid, description: "a".repeat(4001) })).toEqual({ ok: false, errors: { description: "out_of_range" } });
   });
 
+  // odd/tasks/e27-strength-launch.md S4: the "access from" date of a pre-sale.
+  it("reads the access date as a calendar day, stores an empty one as null and leaves it alone when the form omits it", () => {
+    const parsed = (accessFrom: string | undefined) => {
+      const result = parseProgramInput({ ...valid, accessFrom });
+      return result.ok ? result.value.accessFrom : "invalid";
+    };
+    expect(parsed("2027-01-15")).toBe("2027-01-15");
+    expect(parsed(" 2027-01-15 ")).toBe("2027-01-15");
+    expect(parsed("   ")).toBeNull();
+    expect(parsed(undefined)).toBeUndefined();
+  });
+
+  it("rejects an access date that is not a real calendar day", () => {
+    for (const bad of ["15/01/2027", "2027-1-5", "2027-02-30", "2027-13-01", "mañana"]) {
+      expect(parseProgramInput({ ...valid, accessFrom: bad })).toEqual({ ok: false, errors: { accessFrom: "invalid" } });
+    }
+  });
+
   it("leaves a program unpublished unless asked", () => {
     const parsed = parseProgramInput(valid);
     expect(parsed.ok && parsed.value.isPublished).toBe(false);

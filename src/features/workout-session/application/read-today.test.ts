@@ -30,6 +30,7 @@ const RULE = {
 function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutRepository {
   return {
     activeEnrollment: vi.fn(async () => ENROLLMENT),
+    upcomingEnrollment: vi.fn(async () => null),
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
     block: vi.fn(async () => BLOCK),
     blockProgression: vi.fn(async () => RULE),
@@ -175,6 +176,25 @@ describe("readToday", () => {
     expect(await readToday(repository({ routinesForBlock: vi.fn(async () => []) }), { userId: "u-1", today: "2026-12-01" })).toEqual(noRoutine);
     expect(await readToday(repository({ days: vi.fn(async () => []) }), { userId: "u-1", today: "2026-12-01" })).toEqual(noRoutine);
     expect(await readToday(repository({ block: vi.fn(async () => null) }), { userId: "u-1", today: "2026-12-01" })).toEqual({ ...noRoutine, blockTitle: null });
+  });
+
+  // odd/tasks/e27-strength-launch.md S4: a purchase of a pre-sale starts later.
+  it("tells her when her program starts while her only enrollment is still ahead, with nothing to train", async () => {
+    const upcomingEnrollment = vi.fn(async () => ({ programTitle: "Sistema de Fuerza Progresiva", startsOn: "2027-01-15" }));
+    const repo = repository({ activeEnrollment: vi.fn(async () => null), upcomingEnrollment });
+    expect(await readToday(repo, { userId: "u-1", today: "2026-12-21" })).toEqual({
+      status: "not_started",
+      programTitle: "Sistema de Fuerza Progresiva",
+      startsOn: "2027-01-15",
+    });
+    expect(upcomingEnrollment).toHaveBeenCalledWith("u-1", "2026-12-21");
+  });
+
+  it("keeps her active enrollment when she also has one that starts later", async () => {
+    const upcomingEnrollment = vi.fn(async () => ({ programTitle: "Sistema de Fuerza Progresiva", startsOn: "2027-01-15" }));
+    const repo = repository({ upcomingEnrollment });
+    expect(await readToday(repo, { userId: "u-1", today: "2026-12-01" })).toMatchObject({ status: "ready" });
+    expect(upcomingEnrollment).not.toHaveBeenCalled();
   });
 
   // odd/tasks/e14-wix-parity.md S1: the follow-along video (home or the gym's functional area) and the

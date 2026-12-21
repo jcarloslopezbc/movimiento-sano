@@ -57,6 +57,9 @@ export type ProgramInput = {
   // Public description; null clears it. Absent (undefined) = the form did not send it, so storage
   // leaves it as it is (a form that predates the field never wipes it).
   description?: string | null;
+  // Pre-sale (odd/tasks/e27-strength-launch.md S4): purchases made before this Mexico City calendar day
+  // (YYYY-MM-DD) start on it; null clears it. Absent (undefined) = storage leaves it as it is.
+  accessFrom?: string | null;
 };
 
 export type BlockInput = {
@@ -96,6 +99,20 @@ function description(raw: RawField): FieldResult<string | null | undefined> {
   return { value: value || null };
 }
 
+const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function accessFrom(raw: RawField): FieldResult<string | null | undefined> {
+  if (raw === undefined) return { value: undefined };
+  const value = text(raw);
+  if (!value) return { value: null };
+  const match = CALENDAR_DAY.exec(value);
+  if (!match) return { problem: "invalid" };
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const real = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return real ? { value } : { problem: "invalid" };
+}
+
 export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInput> {
   const slug = text(raw.slug).toLowerCase();
   return collect<ProgramInput>({
@@ -106,6 +123,7 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
     monthsPerPeriod: integer(raw.monthsPerPeriod, 1, MAX_MONTHS_PER_PERIOD),
     weeksPerBlock: blockLength(raw.weeksPerBlock),
     description: description(raw.description),
+    accessFrom: accessFrom(raw.accessFrom),
   });
 }
 

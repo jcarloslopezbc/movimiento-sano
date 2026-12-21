@@ -5,6 +5,7 @@ import { CheckInReminder } from "@/features/next-week/ui/check-in-reminder";
 
 import { isWeekDone, NextWeekCard } from "@/features/next-week/ui/next-week-card";
 
+import { formatLongDate } from "@/shared/domain/long-date";
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
@@ -27,8 +28,6 @@ function Message({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-const DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
 // `welcomeLink`: the way back to her program welcome, shown next to the program name.
 export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeLink?: React.ReactNode }) {
   switch (today.status) {
@@ -47,7 +46,7 @@ export function TodayView({ today, welcomeLink }: { today: TodayScreen; welcomeL
     case "not_started":
       return (
         <Message title={today.programTitle}>
-          <p className="text-muted-foreground">Tu programa empieza el {DATE.format(new Date(`${today.startsOn}T00:00:00Z`))}.</p>
+          <p className="text-muted-foreground">Tu programa empieza el {formatLongDate(today.startsOn)}.</p>
           <ProgramsLink />
         </Message>
       );

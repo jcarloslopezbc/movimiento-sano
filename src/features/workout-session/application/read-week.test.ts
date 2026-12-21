@@ -28,6 +28,7 @@ const GYM_DAYS: DaySummary[] = [
 function repository(overrides: Partial<WorkoutRepository> = {}): WorkoutRepository {
   return {
     activeEnrollment: vi.fn(async () => ENROLLMENT),
+    upcomingEnrollment: vi.fn(async () => null),
     profile: vi.fn(async () => ({ environment: "home", level: "basic" }) as const),
     block: vi.fn(async () => ({ id: "b-1", title: "Bloque 1" })),
     blockProgression: vi.fn(async () => null),

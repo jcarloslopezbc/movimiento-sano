@@ -8,6 +8,7 @@ describe("fieldErrorMessage", () => {
     ["slug", "invalid", "Usa minúsculas, números y guiones (por ejemplo guia-anual)."],
     ["durationWeeks", "out_of_range", "Debe ser al menos 1."],
     ["description", "out_of_range", "Máximo 4000 caracteres."],
+    ["accessFrom", "invalid", "Usa una fecha real con el formato AAAA-MM-DD (por ejemplo 2027-01-15)."],
     ["blockPosition", "out_of_range", "Elige un número de 1 en adelante."],
     ["weekPosition", "out_of_range", "Elige un número del 1 al número de semanas del bloque."],
     ["rpeMin", "invalid", "Usa un número con máximo un decimal (por ejemplo 6.5)."],

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { formatLongDate } from "@/shared/domain/long-date";
+
 import { formatPrice } from "../domain/storefront";
 import type { TransferMailer } from "../application/ports";
 
@@ -19,7 +21,7 @@ export function readResendEnv(source: Record<string, string | undefined> = proce
 // idempotency key makes a repeated request within 24 h return the first send.
 export function createResendTransferMailer(env: ResendEnv, fetcher: typeof fetch = fetch): TransferMailer {
   return {
-    async sendTransferInstructions({ to, reference, amountMxn, account }) {
+    async sendTransferInstructions({ to, reference, amountMxn, account, startsOn }) {
       const amount = formatPrice(amountMxn);
       const lines = [
         `Para completar tu compra transfiere ${amount} a esta cuenta:`,
@@ -27,7 +29,9 @@ export function createResendTransferMailer(env: ResendEnv, fetcher: typeof fetch
         `Banco: ${account.bank}`,
         `Destinatario: ${account.recipient}`,
         `Concepto: ${reference}`,
-        "Escribe la referencia en el concepto. Tu acceso se abre cuando confirmemos tu transferencia.",
+        startsOn
+          ? `Escribe la referencia en el concepto. Cuando confirmemos tu transferencia, tu programa empieza el ${formatLongDate(startsOn)}.`
+          : "Escribe la referencia en el concepto. Tu acceso se abre cuando confirmemos tu transferencia.",
       ];
       const response = await fetcher("https://api.resend.com/emails", {
         method: "POST",
