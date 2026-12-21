@@ -136,7 +136,10 @@ describe("readStorefront", () => {
     membership_prices: [{ id: "pr1", plan_id: "pl1", period: "monthly", payment_type: "card", price_mxn: "299.00" }],
   };
   const rpcs: Record<string, unknown> = {
-    storefront_programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1 }],
+    storefront_programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1, description_md: "Un programa de fuerza." }],
+    storefront_program_preview: [
+      { program_id: "pg1", block_position: 1, block_title: "Fuerza 01", block_goal_md: null, weeks_per_block: 1, week_position: 1, day_index: 1, day_title: "Tren inferior" },
+    ],
     // One call each for every program on sale.
     next_purchasable_blocks: [{ program_id: "pg1", next_block: 1 }],
     program_block_counts: [{ program_id: "pg1", block_count: 4 }],
@@ -161,11 +164,45 @@ describe("readStorefront", () => {
     const storefront = await createSupabaseEnrollmentRepository(supabase).readStorefront();
     expect(storefront.transfersEnabled).toBe(true);
     expect(storefront.programs).toEqual([
-      { id: "pg1", title: "Core Sano", monthsPerPeriod: 1, nextBlock: 1, offers: [{ id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1, accessMonths: 3 }], blockCount: 4, outline: [] },
+      { id: "pg1", title: "Core Sano", monthsPerPeriod: 1, nextBlock: 1, offers: [{ id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1, accessMonths: 3 }], blockCount: 4, outline: [], description: "Un programa de fuerza.", preview: [{ position: 1, title: "Fuerza 01", goal: null, weeks: [{ position: 1, days: [{ index: 1, title: "Tren inferior" }] }] }] },
     ]);
     expect(storefront.plans).toEqual([
       { id: "pl1", title: "Completa", description: null, programTitles: ["Core Sano", "Fuerza"], prices: [{ id: "pr1", period: "monthly", paymentType: "card", priceMxn: 299 }] },
     ]);
+  });
+});
+
+describe("readStorefront for a student who bought the program", () => {
+  it("keeps her outline and shows no locked preview of it", async () => {
+    const rows: Record<string, unknown> = {
+      program_offers: [],
+      programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1, description_md: "Descripción" }],
+      payment_settings: null,
+      membership_plans: [],
+      membership_prices: [],
+    };
+    const rpcs: Record<string, unknown> = {
+      storefront_programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1, description_md: "Descripción" }],
+      storefront_program_preview: [
+        { program_id: "pg1", block_position: 1, block_title: "Fuerza 01", block_goal_md: null, weeks_per_block: 1, week_position: 1, day_index: 1, day_title: "Tren inferior" },
+      ],
+      next_purchasable_blocks: [{ program_id: "pg1", next_block: 2 }],
+      program_block_counts: [{ program_id: "pg1", block_count: 2 }],
+      program_outline: [{ period: 1, block_position: 1, block_title: "Fuerza 01", purchased: true, unlocked: true }],
+      membership_plan_programs_on_sale: [],
+    };
+    const supabase = {
+      from: (table: string) => {
+        const result = { data: rows[table] ?? null, error: null };
+        const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve(result), maybeSingle: async () => result };
+        for (const method of ["select", "eq", "order"]) chain[method] = () => chain;
+        return chain;
+      },
+      rpc: async (name: string) => ({ data: rpcs[name] ?? null, error: null }),
+    } as unknown as SupabaseClient;
+    const [program] = (await createSupabaseEnrollmentRepository(supabase).readStorefront()).programs;
+    expect(program?.outline).toEqual([{ period: 1, position: 1, title: "Fuerza 01", purchased: true, unlocked: true }]);
+    expect(program?.preview).toEqual([]);
   });
 });
 
@@ -198,6 +235,6 @@ describe("readStorefront with many programs on sale", () => {
     const storefront = await createSupabaseEnrollmentRepository(supabase).readStorefront();
     expect(storefront.programs).toHaveLength(40);
     expect(storefront.programs.every((program) => program.nextBlock === 1 && program.blockCount === 2 && program.outline.length === 0)).toBe(true);
-    expect(rpc).toHaveBeenCalledTimes(4);
+    expect(rpc).toHaveBeenCalledTimes(5);
   });
 });

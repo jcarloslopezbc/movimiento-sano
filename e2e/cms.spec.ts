@@ -879,6 +879,16 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await page.reload();
   await expect(data.getByLabel("Bloques por periodo")).toHaveValue("3");
 
+  // The store description (odd/tasks/e27-strength-launch.md S2): saved, kept by later saves.
+  await data.getByLabel("Descripción para la tienda", { exact: true }).fill("Programa de fuerza para la tienda.");
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Guardado.");
+  await data.getByLabel("Título").fill("Programa a la venta 3");
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Guardado.");
+  await page.reload();
+  await expect(data.getByLabel("Descripción para la tienda", { exact: true })).toHaveValue("Programa de fuerza para la tienda.");
+
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByText("Editar Año").click();
   await page.getByRole("button", { name: "Borrar oferta" }).last().click();

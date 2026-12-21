@@ -59,6 +59,7 @@ const FIELD_MESSAGES: Record<string, Partial<Record<FieldProblem, string>>> = {
   perSide: { invalid: CHOOSE },
   goalTag: { invalid: CHOOSE },
   progressionRule: { invalid: CHOOSE },
+  description: { out_of_range: "Máximo 4000 caracteres." },
   durationWeeks: { invalid: WHOLE_NUMBER, out_of_range: "Debe ser al menos 1." },
   blockPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número de 1 en adelante." },
   weekPosition: { invalid: WHOLE_NUMBER, out_of_range: "Elige un número del 1 al número de semanas del bloque." },

@@ -5,7 +5,7 @@ import { isMembershipPaymentType, isMembershipPeriod } from "@/features/membersh
 import type { CheckoutOffer, MembershipCheckoutPrice } from "../domain/checkout";
 import type { MembershipPlanOffer, MembershipPriceOffer } from "../domain/membership-offers";
 import { CheckoutRejectedError, type EnrollmentRepository, TransferRefusedError } from "../application/ports";
-import type { OutlineBlock, PaymentStatus, StorefrontOffer, StorefrontProgram, TransferPayment, TransferRefusal } from "../domain/storefront";
+import { buildPreview, type PreviewRow, type OutlineBlock, type PaymentStatus, StorefrontOffer, StorefrontProgram, TransferPayment, TransferRefusal } from "../domain/storefront";
 
 type OfferRow = { id: string; program_id: string; title: string; price_mxn: number | string; access_months: number; is_active: boolean };
 
@@ -49,19 +49,24 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
     },
 
     async readStorefront() {
-      const [offersResult, programsResult, settings, onSale, plans] = await Promise.all([
+      const [offersResult, programsResult, settings, onSale, plans, previewResult] = await Promise.all([
         supabase.from("program_offers").select("id, program_id, title, price_mxn, periods, access_months").eq("is_active", true).order("price_mxn"),
         // Programs she is enrolled in (RLS), plus every published program on sale
         // (`storefront_programs`, readable before her first purchase).
-        supabase.from("programs").select("id, title, months_per_period").order("title"),
+        supabase.from("programs").select("id, title, months_per_period, description_md").order("title"),
         supabase.from("payment_settings").select("transfer_enabled, clabe, bank, recipient").maybeSingle(),
         supabase.rpc("storefront_programs"),
         readMembershipPlans(supabase),
+        // Names of blocks, weeks and days of the programs on sale (never exercises or videos).
+        supabase.rpc("storefront_program_preview"),
       ]);
       if (offersResult.error) throw new Error(`Could not read the offers: ${offersResult.error.message}`, { cause: offersResult.error });
       if (programsResult.error) throw new Error(`Could not read the programs: ${programsResult.error.message}`, { cause: programsResult.error });
       if (settings.error) throw new Error(`Could not read the payment settings: ${settings.error.message}`, { cause: settings.error });
       if (onSale.error) throw new Error(`Could not read the programs on sale: ${onSale.error.message}`, { cause: onSale.error });
+      if (previewResult.error) throw new Error(`Could not read the program previews: ${previewResult.error.message}`, { cause: previewResult.error });
+      const previewRows = new Map<string, PreviewRow[]>();
+      for (const row of (previewResult.data ?? []) as PreviewRow[]) previewRows.set(row.program_id, [...(previewRows.get(row.program_id) ?? []), row]);
 
       const known = new Map([...(onSale.data as ProgramRow[]), ...(programsResult.data as ProgramRow[])].map((p) => [p.id, p]));
       const offersByProgram = new Map<string, StorefrontOffer[]>();
@@ -90,6 +95,9 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
             offers: offersByProgram.get(id) ?? [],
             blockCount,
             outline,
+            description: program?.description_md ?? null,
+            // Only for programs she has not bought: a buyer keeps her own outline.
+            preview: enrolled.has(id) ? [] : buildPreview(previewRows.get(id) ?? []),
           };
         }),
       );
@@ -226,7 +234,7 @@ export function isPermanentRefusal(code: string | undefined): boolean {
   return code.startsWith("22") || code.startsWith("23") || code === "P0002";
 }
 
-type ProgramRow = { id: string; title: string; months_per_period: number };
+type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null };
 type StorefrontOfferRow = { id: string; program_id: string; title: string; price_mxn: number | string; periods: number | null; access_months: number };
 type PaymentRow = { provider_session_id: string; amount_mxn: number | string; status: PaymentStatus };
 type MembershipPaymentRow = { provider_ref: string; amount_mxn: number | string; status: PaymentStatus };

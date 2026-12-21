@@ -40,6 +40,8 @@ export const DEFAULT_MONTHS_PER_PERIOD = 2;
 // Weeks in each block of a program (odd/tasks/e24-block-length.md S1): 4 by default, or 8.
 export const BLOCK_LENGTHS = [4, 8] as const;
 export const DEFAULT_WEEKS_PER_BLOCK = 4;
+// Public description shown in the storefront (odd/tasks/e27-strength-launch.md S2); mirrors the column check.
+export const MAX_DESCRIPTION_LENGTH = 4000;
 
 
 export type ProgramInput = {
@@ -52,6 +54,9 @@ export type ProgramInput = {
   monthsPerPeriod: number;
   // Weeks per block, required for the same reason: a form never resets it by omission.
   weeksPerBlock: number;
+  // Public description; null clears it. Absent (undefined) = the form did not send it, so storage
+  // leaves it as it is (a form that predates the field never wipes it).
+  description?: string | null;
 };
 
 export type BlockInput = {
@@ -84,6 +89,13 @@ function blockLength(raw: RawField): FieldResult<number> {
   return (BLOCK_LENGTHS as readonly number[]).includes(length.value) ? length : { problem: "invalid" };
 }
 
+function description(raw: RawField): FieldResult<string | null | undefined> {
+  if (raw === undefined) return { value: undefined };
+  const value = text(raw);
+  if ([...value].length > MAX_DESCRIPTION_LENGTH) return { problem: "out_of_range" };
+  return { value: value || null };
+}
+
 export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInput> {
   const slug = text(raw.slug).toLowerCase();
   return collect<ProgramInput>({
@@ -93,6 +105,7 @@ export function parseProgramInput(raw: Raw<ProgramInput>): Validated<ProgramInpu
     isPublished: { value: checked(raw.isPublished) },
     monthsPerPeriod: integer(raw.monthsPerPeriod, 1, MAX_MONTHS_PER_PERIOD),
     weeksPerBlock: blockLength(raw.weeksPerBlock),
+    description: description(raw.description),
   });
 }
 

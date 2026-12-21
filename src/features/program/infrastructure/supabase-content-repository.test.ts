@@ -32,7 +32,7 @@ describe("toProgramOutline", () => {
       title: "Guía anual",
       duration_weeks: 48,
       is_published: true,
-      months_per_period: 2, weeks_per_block: 4,
+      months_per_period: 2, weeks_per_block: 4, description_md: null,
       blocks: [
         {
           id: "b2",
@@ -789,6 +789,20 @@ describe("offers", () => {
     );
     expect(calls.row).toMatchObject({ months_per_period: 3, weeks_per_block: 8 });
     expect(calls.row).not.toHaveProperty("kind");
+  });
+
+  // odd/tasks/e27-strength-launch.md S2: the description is written when sent, kept when omitted.
+  it("writes the public description, and leaves the column alone when it is not sent", async () => {
+    const base = { slug: "guia-anual", title: "Guía anual", durationWeeks: 48, isPublished: false, monthsPerPeriod: 3, weeksPerBlock: 8 };
+    const sent = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(sent.client).saveProgram({ ...base, description: "Fuerza." }, "p1");
+    expect(sent.calls.row).toMatchObject({ description_md: "Fuerza." });
+    const cleared = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(cleared.client).saveProgram({ ...base, description: null }, "p1");
+    expect(cleared.calls.row).toMatchObject({ description_md: null });
+    const omitted = fakeClient({ data: { id: "p1" } });
+    await createSupabaseContentRepository(omitted.client).saveProgram(base, "p1");
+    expect(omitted.calls.row).not.toHaveProperty("description_md");
   });
 });
 

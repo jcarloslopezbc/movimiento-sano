@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blockStatusLabel, formatPrice, presentOffer, transferRefusalMessage } from "./storefront";
+import { blockStatusLabel, buildPreview, dayLabel, formatPrice, presentOffer, transferRefusalMessage } from "./storefront";
 
 describe("formatPrice", () => {
   it("shows pesos with thousands separators and two decimals", () => {
@@ -12,7 +12,7 @@ describe("formatPrice", () => {
 
 describe("presentOffer", () => {
   it("counts the program's blocks before her first purchase, when her outline is still empty", () => {
-    const firstTime = { id: "p", title: "Mujer Fuerte", monthsPerPeriod: 1, nextBlock: 1, offers: [], blockCount: 2, outline: [] };
+    const firstTime = { id: "p", title: "Mujer Fuerte", monthsPerPeriod: 1, nextBlock: 1, offers: [], blockCount: 2, outline: [], description: null, preview: [] };
     expect(presentOffer({ ...base, periods: null }, firstTime).includes).toBe("2 bloques (del 1 al 2)");
   });
 
@@ -73,5 +73,41 @@ describe("transferRefusalMessage", () => {
     expect(transferRefusalMessage("nothing_to_buy")).toMatch(/ya compraste/i);
     expect(transferRefusalMessage("unauthenticated")).toMatch(/inicia sesión/i);
     expect(transferRefusalMessage("unavailable")).toMatch(/inténtalo/i);
+  });
+});
+
+describe("buildPreview", () => {
+  const row = { program_id: "p", block_position: 1, block_title: "Fuerza 01", block_goal_md: "Estímulo inicial", weeks_per_block: 3 };
+
+  it("lists every week of the block and each day under its week, in order", () => {
+    const blocks = buildPreview([
+      { ...row, week_position: 1, day_index: 1, day_title: "Tren inferior" },
+      { ...row, week_position: 1, day_index: 2, day_title: "Tren superior y core" },
+      { ...row, week_position: 3, day_index: 1, day_title: "Tren inferior" },
+      { ...row, block_position: 2, block_title: "Fuerza 02", block_goal_md: null, week_position: null, day_index: null, day_title: null },
+    ]);
+    expect(blocks).toEqual([
+      {
+        position: 1,
+        title: "Fuerza 01",
+        goal: "Estímulo inicial",
+        weeks: [
+          { position: 1, days: [{ index: 1, title: "Tren inferior" }, { index: 2, title: "Tren superior y core" }] },
+          { position: 2, days: [] },
+          { position: 3, days: [{ index: 1, title: "Tren inferior" }] },
+        ],
+      },
+      { position: 2, title: "Fuerza 02", goal: null, weeks: [{ position: 1, days: [] }, { position: 2, days: [] }, { position: 3, days: [] }] },
+    ]);
+  });
+
+  it("returns nothing for no rows", () => {
+    expect(buildPreview([])).toEqual([]);
+  });
+});
+
+describe("dayLabel", () => {
+  it("joins the day number and its name", () => {
+    expect(dayLabel({ index: 2, title: "Tren superior y core" })).toBe("Día 2 · Tren superior y core");
   });
 });
