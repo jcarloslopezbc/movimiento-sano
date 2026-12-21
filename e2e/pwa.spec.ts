@@ -11,7 +11,7 @@ test("web app manifest describes the installable app", async ({ request }) => {
     name: "Movimiento Sano",
     short_name: "Movimiento Sano",
     lang: "es-MX",
-    start_url: "/",
+    start_url: "/app",
     scope: "/",
     display: "standalone",
     theme_color: "#fff8f5",

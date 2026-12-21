@@ -1,6 +1,8 @@
 import { SerwistProvider } from "@serwist/turbopack/react";
 import type { Metadata, Viewport } from "next";
 import { Quicksand, Source_Sans_3 } from "next/font/google";
+
+import { InstallPromptWatcher } from "@/features/install/ui/install-prompt-watcher";
 import "./globals.css";
 
 // Same families as lauravizcaya.com and the Movimiento Sano logo.
@@ -49,6 +51,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* No reload of every page on reconnect: only the pages served offline reload (ReloadWhenOnline),
             so sets typed but not saved are not lost (odd/tasks/e20-offline-today.md S7). */}
         <SerwistProvider swUrl="/sw.js" disable={process.env.NODE_ENV === "development"} reloadOnOnline={false}>
+          {/* Captures beforeinstallprompt/appinstalled early on every page for the install guide (odd/tasks/app-launch-sale.md T4). */}
+          <InstallPromptWatcher />
           {children}
         </SerwistProvider>
       </body>

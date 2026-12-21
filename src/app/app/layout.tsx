@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { InstallGuide } from "@/features/install/ui/install-guide";
 import { OfflineLinkGuard } from "@/features/student-shell/ui/offline-link-guard";
 import { StudentBottomNav } from "@/features/student-shell/ui/student-bottom-nav";
 import { AppOutdatedNotice } from "@/features/workout-session/ui/app-outdated-notice";
@@ -17,6 +18,8 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       </Suspense>
       <OfflineLinkGuard />
       <AppOutdatedNotice />
+      {/* Guided PWA install on first entry; dismissible, never blocks training (odd/tasks/app-launch-sale.md T4). */}
+      <InstallGuide />
     </>
   );
 }
