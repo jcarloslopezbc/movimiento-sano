@@ -19,6 +19,9 @@ export type SessionKey = { enrollmentId: string; dayId: string; blockPosition: n
 export interface WorkoutRepository {
   // Her active enrollment today (the latest started when several); null without one.
   activeEnrollment(userId: string, today: string): Promise<ActiveEnrollment | null>;
+  // Her next purchase that has not started yet (odd/tasks/e27-strength-launch.md S4): the earliest start
+  // after today; null without one. Only for telling her when it starts: nothing of it is open yet.
+  upcomingEnrollment(userId: string, today: string): Promise<{ programTitle: string; startsOn: string } | null>;
   // Her onboarding environment and level; null before she answers.
   profile(userId: string): Promise<Profile | null>;
   // The block at a position of the program; null when she cannot read it.

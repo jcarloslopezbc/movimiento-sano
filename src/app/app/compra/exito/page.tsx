@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { readCardPayment } from "@/features/enrollment/application/read-purchase";
+import { startsOnNote } from "@/features/enrollment/domain/storefront";
 import { createSupabaseEnrollmentRepository } from "@/features/enrollment/infrastructure/supabase-enrollment-repository";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 import { buttonVariants } from "@/shared/ui/primitives/button";
@@ -45,7 +46,13 @@ async function PaymentStatus({ searchParams }: { searchParams: PageProps<"/app/c
     const membership = reading.kind === "membership";
     return (
       <>
-        <p className="text-muted-foreground">{membership ? "Recibimos tu pago y tu membresía ya está activa." : "Recibimos tu pago y tu acceso ya está activo."}</p>
+        <p className="text-muted-foreground">
+          {membership
+            ? "Recibimos tu pago y tu membresía ya está activa."
+            : reading.startsOn
+              ? `Recibimos tu pago. ${startsOnNote(reading.startsOn)}`
+              : "Recibimos tu pago y tu acceso ya está activo."}
+        </p>
         <Link href={membership ? "/app/programas" : "/app/compra"} className={buttonVariants({ size: "lg" })}>
           {membership ? "Elegir mis programas" : "Ver mis bloques"}
         </Link>

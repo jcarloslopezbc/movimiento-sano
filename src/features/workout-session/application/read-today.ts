@@ -17,7 +17,11 @@ export async function readToday(
   // together. A read started early but not needed (she has no enrollment) may fail unnoticed, as before.
   const profileRead = settledLater(repository.profile(request.userId));
   const enrollment = await repository.activeEnrollment(request.userId, request.today);
-  if (!enrollment) return { status: "no_enrollment" };
+  if (!enrollment) {
+    // A purchase that starts later (a pre-sale): she waits, with nothing to train yet.
+    const upcoming = await repository.upcomingEnrollment(request.userId, request.today);
+    return upcoming ? { status: "not_started", programTitle: upcoming.programTitle, startsOn: upcoming.startsOn } : { status: "no_enrollment" };
+  }
   const position = enrollment.position;
   if (!position) return { status: "not_started", programTitle: enrollment.programTitle, startsOn: enrollment.startsOn };
   const completedRead = settledLater(repository.completedDays(enrollment.id, position.blockPosition, position.weekInBlock));

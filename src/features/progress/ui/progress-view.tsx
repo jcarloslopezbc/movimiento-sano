@@ -1,6 +1,8 @@
 import { CheckCircle2Icon, LockIcon, LockKeyholeIcon } from "lucide-react";
 import Link from "next/link";
 
+import { formatLongDate } from "@/shared/domain/long-date";
+
 import { Badge } from "@/shared/ui/primitives/badge";
 import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
@@ -14,8 +16,6 @@ import type { ProgressPage } from "./progress-data";
 // The progress screen (odd/tasks/e8-progress.md S6), laid out after the Stitch design "Mi Progreso y
 // Mapa de Bloques": header with two tabs, KPI cards, load chart and record, and the map of blocks.
 
-const DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const formatDate = (date: string) => DATE.format(new Date(`${date}T00:00:00Z`));
 
 function Message({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -177,7 +177,7 @@ export function ProgressView({ progress }: { progress: ProgressPage }) {
   if (progress.status === "not_started") {
     return (
       <Message title={progress.programTitle}>
-        <p className="text-muted-foreground">Tu programa empieza el {formatDate(progress.startsOn)}. Aquí verás tu progreso cuando comiences.</p>
+        <p className="text-muted-foreground">Tu programa empieza el {formatLongDate(progress.startsOn)}. Aquí verás tu progreso cuando comiences.</p>
       </Message>
     );
   }

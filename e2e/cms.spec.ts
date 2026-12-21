@@ -889,6 +889,19 @@ test("a coach sets how the program is sold: months per period, offers, and the p
   await page.reload();
   await expect(data.getByLabel("Descripción para la tienda", { exact: true })).toHaveValue("Programa de fuerza para la tienda.");
 
+  // The pre-sale date (odd/tasks/e27-strength-launch.md S4): saved, kept by later saves, rejected when not a date.
+  await data.getByLabel("Acceso a partir del (AAAA-MM-DD)").fill("2027-02-30");
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Usa una fecha real con el formato AAAA-MM-DD");
+  await data.getByLabel("Acceso a partir del (AAAA-MM-DD)").fill("2027-01-15");
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Guardado.");
+  await data.getByLabel("Título").fill("Programa a la venta 4");
+  await data.getByRole("button", { name: "Guardar programa" }).click();
+  await expect(data).toContainText("Guardado.");
+  await page.reload();
+  await expect(data.getByLabel("Acceso a partir del (AAAA-MM-DD)")).toHaveValue("2027-01-15");
+
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByText("Editar Año").click();
   await page.getByRole("button", { name: "Borrar oferta" }).last().click();

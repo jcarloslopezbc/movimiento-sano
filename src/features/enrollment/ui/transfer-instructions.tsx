@@ -9,7 +9,7 @@ import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { readTransferInstructions } from "../application/read-purchase";
-import { formatPrice, type PaymentStatus } from "../domain/storefront";
+import { formatPrice, type PaymentStatus, pendingTransferStartNote, startsOnNote } from "../domain/storefront";
 import { createSupabaseEnrollmentRepository } from "../infrastructure/supabase-enrollment-repository";
 import { groupClabe } from "./clabe";
 import { CopyButton } from "./copy-button";
@@ -49,7 +49,8 @@ export async function TransferInstructions({ reference }: { reference: string })
   const result = await readTransferInstructions({ repository: createSupabaseEnrollmentRepository(supabase) }, { userId: data.user?.id ?? null, reference });
   if (result.status === "not_found") notFound();
   const { transfer, account } = result;
-  const note = transfer.status === "pending" ? null : STATUS_NOTE[transfer.status];
+  // A pre-sale purchase does not open when it is paid: she is told the day it starts instead.
+  const note = transfer.status === "pending" ? null : transfer.status === "paid" && transfer.startsOn ? `Recibimos tu transferencia. ${startsOnNote(transfer.startsOn)}` : STATUS_NOTE[transfer.status];
   const pending = note === null;
 
   return (
@@ -86,7 +87,7 @@ export async function TransferInstructions({ reference }: { reference: string })
             </dl>
             <p className="flex items-start gap-2.5 rounded-xl bg-secondary p-3.5 text-sm text-foreground">
               <InfoIcon aria-hidden="true" className="mt-0.5 size-4.5 shrink-0 text-secondary-foreground" />
-              Tu acceso se abre cuando confirmemos tu transferencia.
+              {transfer.startsOn ? pendingTransferStartNote(transfer.startsOn) : "Tu acceso se abre cuando confirmemos tu transferencia."}
             </p>
           </>
         ) : pending ? (

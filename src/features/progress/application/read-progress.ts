@@ -24,7 +24,10 @@ export type Progress =
 // the Today screen (same repository rule, same stored position), so both agree on her block and week.
 export async function readProgress(repository: ProgressRepository, request: { userId: string; today: string }): Promise<Progress> {
   const enrollment = await repository.activeEnrollment(request.userId, request.today);
-  if (!enrollment) return { status: "no_enrollment" };
+  if (!enrollment) {
+    const upcoming = await repository.upcomingEnrollment(request.userId, request.today);
+    return upcoming ? { status: "not_started", programTitle: upcoming.programTitle, startsOn: upcoming.startsOn } : { status: "no_enrollment" };
+  }
   const position = enrollment.position;
   if (!position) return { status: "not_started", programTitle: enrollment.programTitle, startsOn: enrollment.startsOn };
 

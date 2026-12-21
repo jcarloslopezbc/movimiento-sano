@@ -15,7 +15,10 @@ import { createSupabaseLibraryRepository } from "../infrastructure/supabase-libr
 
 export type PlayableEntry = WithVideo<LibraryEntry, { title: string; url: string; durationSeconds: number | null; thumbnailUrl: string | null }>;
 export type PlayableSection = { category: LibraryCategory; entries: PlayableEntry[] };
-export type LibraryPage = { status: "no_enrollment" } | { status: "ready"; sections: PlayableSection[] };
+export type LibraryPage =
+  | { status: "no_enrollment" }
+  | { status: "not_started"; programTitle: string; startsOn: string }
+  | { status: "ready"; sections: PlayableSection[] };
 
 // The library screen's data: videos become signed player URLs only here, after the RLS-checked read.
 export async function loadLibrary(): Promise<LibraryPage> {

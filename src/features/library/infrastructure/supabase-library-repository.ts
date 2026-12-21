@@ -2,6 +2,8 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { createSupabaseWorkoutRepository } from "@/features/workout-session/infrastructure/supabase-workout-repository";
+
 import type { LibraryRepository } from "../application/ports";
 import type { LibraryEntry, LibraryVideo, TrainingLevel } from "../domain/library";
 
@@ -47,6 +49,9 @@ const placement = (links: Link[]) => ({
 
 export function createSupabaseLibraryRepository(supabase: SupabaseClient): LibraryRepository {
   return {
+    // The same read as Today's (odd/tasks/e27-strength-launch.md S4).
+    upcomingEnrollment: createSupabaseWorkoutRepository(supabase).upcomingEnrollment,
+
     async hasActiveEnrollment(userId, today) {
       const { data, error } = await supabase
         .from("enrollments")

@@ -19,7 +19,7 @@ import { isUuid, PROGRAMS_PATH, staffContentRepository } from "./staff-content";
 // Server Actions of the content CMS (docs/technical-spec.md §7). Each one checks the staff role
 // itself (staffContentRepository); bound ids come from the browser and are checked as uuids.
 
-const PROGRAM_FIELDS = ["slug", "title", "durationWeeks", "isPublished", "monthsPerPeriod", "weeksPerBlock", "description"] as const;
+const PROGRAM_FIELDS = ["slug", "title", "durationWeeks", "isPublished", "monthsPerPeriod", "weeksPerBlock", "description", "accessFrom"] as const;
 const BLOCK_FIELDS = [
   "position",
   "title",

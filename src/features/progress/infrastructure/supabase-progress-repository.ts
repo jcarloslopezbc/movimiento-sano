@@ -31,6 +31,7 @@ export function createSupabaseProgressRepository(supabase: SupabaseClient): Prog
   return {
     // The Today screen's enrollment and position (odd/tasks/e21-week-by-completion.md S2).
     activeEnrollment: createSupabaseWorkoutRepository(supabase).activeEnrollment,
+    upcomingEnrollment: createSupabaseWorkoutRepository(supabase).upcomingEnrollment,
 
     async profile(userId) {
       const { data, error } = await supabase.from("onboarding_answers").select("environment, level").eq("user_id", userId).maybeSingle();

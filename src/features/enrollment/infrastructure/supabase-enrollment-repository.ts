@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isMembershipPaymentType, isMembershipPeriod } from "@/features/membership/domain/membership";
+import { accessToday } from "@/features/workout-session/domain/today";
 
 import type { CheckoutOffer, MembershipCheckoutPrice } from "../domain/checkout";
 import type { MembershipPlanOffer, MembershipPriceOffer } from "../domain/membership-offers";
@@ -48,8 +49,9 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       if (error) throw new Error(`Could not record the checkout: ${error.message}`, { cause: error });
     },
 
-    async readStorefront() {
-      const [offersResult, programsResult, settings, onSale, plans, previewResult] = await Promise.all([
+    async readStorefront(userId) {
+      const today = accessToday();
+      const [offersResult, programsResult, settings, onSale, plans, previewResult, waitingResult] = await Promise.all([
         supabase.from("program_offers").select("id, program_id, title, price_mxn, periods, access_months").eq("is_active", true).order("price_mxn"),
         // Programs she is enrolled in (RLS), plus every published program on sale
         // (`storefront_programs`, readable before her first purchase).
@@ -59,12 +61,23 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
         readMembershipPlans(supabase),
         // Names of blocks, weeks and days of the programs on sale (never exercises or videos).
         supabase.rpc("storefront_program_preview"),
+        // Her purchases that start later (odd/tasks/e27-strength-launch.md S4): RLS opens nothing of them yet,
+        // but she reads her own enrollment rows. Filtered by her id: staff can read every student's rows.
+        supabase.from("enrollments").select("program_id, starts_on, ends_on").eq("user_id", userId).eq("status", "active").gt("starts_on", today),
       ]);
       if (offersResult.error) throw new Error(`Could not read the offers: ${offersResult.error.message}`, { cause: offersResult.error });
       if (programsResult.error) throw new Error(`Could not read the programs: ${programsResult.error.message}`, { cause: programsResult.error });
       if (settings.error) throw new Error(`Could not read the payment settings: ${settings.error.message}`, { cause: settings.error });
       if (onSale.error) throw new Error(`Could not read the programs on sale: ${onSale.error.message}`, { cause: onSale.error });
       if (previewResult.error) throw new Error(`Could not read the program previews: ${previewResult.error.message}`, { cause: previewResult.error });
+      if (waitingResult.error) throw new Error(`Could not read her waiting purchases: ${waitingResult.error.message}`, { cause: waitingResult.error });
+      // The earliest start per program she waits for.
+      const waiting = new Map<string, string>();
+      for (const row of (waitingResult.data ?? []) as WaitingRow[]) {
+        if (row.ends_on !== null && row.ends_on < today) continue;
+        const current = waiting.get(row.program_id);
+        if (current === undefined || row.starts_on < current) waiting.set(row.program_id, row.starts_on);
+      }
       const previewRows = new Map<string, PreviewRow[]>();
       for (const row of (previewResult.data ?? []) as PreviewRow[]) previewRows.set(row.program_id, [...(previewRows.get(row.program_id) ?? []), row]);
 
@@ -97,7 +110,10 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
             outline,
             description: program?.description_md ?? null,
             // Only for programs she has not bought: a buyer keeps her own outline.
-            preview: enrolled.has(id) ? [] : buildPreview(previewRows.get(id) ?? []),
+            // A buyer who waits for the start has bought it too.
+            preview: enrolled.has(id) || waiting.has(id) ? [] : buildPreview(previewRows.get(id) ?? []),
+            accessFrom: program?.access_from ?? null,
+            waitingFrom: waiting.get(id) ?? null,
           };
         }),
       );
@@ -113,19 +129,21 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       const reason = transferRefusalReason(error?.code);
       if (reason) throw new TransferRefusedError(reason);
       if (error) throw new Error(`Could not request the transfer: ${error.message}`, { cause: error });
-      return toTransfer(data as PaymentRow);
+      // Cosmetic (the email and page words): a failure here never fails the request.
+      const startsOn = await purchaseStart(supabase, data as PaymentRow).catch(() => null);
+      return toTransfer(data as PaymentRow, startsOn);
     },
 
     async getTransfer(userId, reference) {
       const { data, error } = await supabase
         .from("payments")
-        .select("provider_session_id, amount_mxn, status")
+        .select("provider_session_id, amount_mxn, status, program_id, enrollment_id")
         .eq("provider", "transfer")
         .eq("provider_session_id", reference)
         .eq("user_id", userId)
         .maybeSingle();
       if (error) throw new Error(`Could not read the transfer: ${error.message}`, { cause: error });
-      if (data) return toTransfer(data as PaymentRow);
+      if (data) return toTransfer(data as PaymentRow, await purchaseStart(supabase, data as PaymentRow));
 
       // Not a program payment: it may be her membership transfer (references never collide).
       const membership = await supabase
@@ -148,13 +166,16 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
     async getCardPayment(userId, sessionId) {
       const { data, error } = await supabase
         .from("payments")
-        .select("status")
+        .select("status, program_id, enrollment_id")
         .eq("provider", "stripe")
         .eq("provider_session_id", sessionId)
         .eq("user_id", userId)
         .maybeSingle();
       if (error) throw new Error(`Could not read the payment: ${error.message}`, { cause: error });
-      if (data) return { status: (data as { status: PaymentStatus }).status, kind: "program" };
+      if (data) {
+        const startsOn = await purchaseStart(supabase, data as unknown as PaymentRow);
+        return { status: (data as { status: PaymentStatus }).status, kind: "program", ...(startsOn ? { startsOn } : {}) };
+      }
 
       const membership = await supabase
         .from("membership_payments")
@@ -234,9 +255,10 @@ export function isPermanentRefusal(code: string | undefined): boolean {
   return code.startsWith("22") || code.startsWith("23") || code === "P0002";
 }
 
-type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null };
+type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null; access_from?: string | null };
+type WaitingRow = { program_id: string; starts_on: string; ends_on: string | null };
 type StorefrontOfferRow = { id: string; program_id: string; title: string; price_mxn: number | string; periods: number | null; access_months: number };
-type PaymentRow = { provider_session_id: string; amount_mxn: number | string; status: PaymentStatus };
+type PaymentRow = { provider_session_id: string; amount_mxn: number | string; status: PaymentStatus; program_id?: string; enrollment_id?: string | null };
 type MembershipPaymentRow = { provider_ref: string; amount_mxn: number | string; status: PaymentStatus };
 type MembershipPriceRow = {
   id: string;
@@ -249,8 +271,25 @@ type MembershipPriceRow = {
 };
 type SettingsRow = { transfer_enabled: boolean; clabe: string | null; bank: string | null; recipient: string | null };
 
-function toTransfer(row: PaymentRow): TransferPayment {
-  return { reference: row.provider_session_id, amountMxn: Number(row.amount_mxn), status: row.status };
+function toTransfer(row: PaymentRow, startsOn: string | null = null): TransferPayment {
+  return { reference: row.provider_session_id, amountMxn: Number(row.amount_mxn), status: row.status, ...(startsOn ? { startsOn } : {}) };
+}
+
+// The day a program purchase starts, when it is still ahead (odd/tasks/e27-strength-launch.md S4): the
+// start of the enrollment it granted, else (still pending) the program's access date. Null otherwise.
+async function purchaseStart(supabase: SupabaseClient, row: PaymentRow): Promise<string | null> {
+  if (!row.program_id) return null;
+  const today = accessToday();
+  if (row.enrollment_id) {
+    const { data, error } = await supabase.from("enrollments").select("starts_on").eq("id", row.enrollment_id).maybeSingle();
+    if (error) throw new Error(`Could not read the purchase start: ${error.message}`, { cause: error });
+    const startsOn = (data as { starts_on: string } | null)?.starts_on ?? null;
+    return startsOn && startsOn > today ? startsOn : null;
+  }
+  const { data, error } = await supabase.rpc("storefront_programs");
+  if (error) throw new Error(`Could not read the programs on sale: ${error.message}`, { cause: error });
+  const accessFrom = ((data ?? []) as { id: string; access_from: string | null }[]).find((program) => program.id === row.program_id)?.access_from ?? null;
+  return accessFrom && accessFrom > today ? accessFrom : null;
 }
 
 function toMembershipTransfer(row: MembershipPaymentRow): TransferPayment {

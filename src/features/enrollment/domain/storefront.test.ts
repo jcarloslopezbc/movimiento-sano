@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blockStatusLabel, buildPreview, dayLabel, formatPrice, presentOffer, transferRefusalMessage } from "./storefront";
+import { accessNotice, blockStatusLabel, buildPreview, dayLabel, formatPrice, pendingTransferStartNote, presentOffer, transferRefusalMessage } from "./storefront";
 
 describe("formatPrice", () => {
   it("shows pesos with thousands separators and two decimals", () => {
@@ -12,7 +12,7 @@ describe("formatPrice", () => {
 
 describe("presentOffer", () => {
   it("counts the program's blocks before her first purchase, when her outline is still empty", () => {
-    const firstTime = { id: "p", title: "Mujer Fuerte", monthsPerPeriod: 1, nextBlock: 1, offers: [], blockCount: 2, outline: [], description: null, preview: [] };
+    const firstTime = { id: "p", title: "Mujer Fuerte", monthsPerPeriod: 1, nextBlock: 1, offers: [], blockCount: 2, outline: [], description: null, preview: [], accessFrom: null, waitingFrom: null };
     expect(presentOffer({ ...base, periods: null }, firstTime).includes).toBe("2 bloques (del 1 al 2)");
   });
 
@@ -109,5 +109,35 @@ describe("buildPreview", () => {
 describe("dayLabel", () => {
   it("joins the day number and its name", () => {
     expect(dayLabel({ index: 2, title: "Tren superior y core" })).toBe("Día 2 · Tren superior y core");
+  });
+});
+
+// odd/tasks/e27-strength-launch.md S4: what the program card says about the start of access.
+describe("accessNotice", () => {
+  const today = "2026-12-21";
+
+  it("tells everyone the access date while it is ahead", () => {
+    expect(accessNotice({ accessFrom: "2027-01-15", waitingFrom: null }, today)).toBe("Acceso a partir del viernes 15 de enero de 2027");
+  });
+
+  it("says nothing without a date, or once the date is today or past", () => {
+    expect(accessNotice({ accessFrom: null, waitingFrom: null }, today)).toBeNull();
+    expect(accessNotice({ accessFrom: "2026-12-21", waitingFrom: null }, today)).toBeNull();
+    expect(accessNotice({ accessFrom: "2026-12-01", waitingFrom: null }, today)).toBeNull();
+  });
+
+  it("tells a buyer who waits for the start when her purchase starts, instead of the program's date", () => {
+    expect(accessNotice({ accessFrom: "2027-01-15", waitingFrom: "2027-01-15" }, today)).toBe("Tu compra empieza el viernes 15 de enero de 2027");
+  });
+
+  it("ignores a waiting purchase that has already started", () => {
+    expect(accessNotice({ accessFrom: null, waitingFrom: "2026-12-21" }, today)).toBeNull();
+  });
+});
+
+describe("pendingTransferStartNote", () => {
+  // A transfer confirmed after the access date opens on the day it is confirmed (grant_payment starts on the later day).
+  it("names the access date and the confirmation day, whichever comes later", () => {
+    expect(pendingTransferStartNote("2027-01-15")).toBe("Tu programa empieza el viernes 15 de enero de 2027, o el día que confirmemos tu transferencia si es después.");
   });
 });

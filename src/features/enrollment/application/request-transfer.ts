@@ -27,12 +27,12 @@ export async function emailInstructions(
   repository: EnrollmentRepository,
   mailer: TransferMailer,
   to: string,
-  transfer: { reference: string; amountMxn: number },
+  transfer: { reference: string; amountMxn: number; startsOn?: string },
 ): Promise<void> {
   try {
     const account = await repository.getTransferAccount();
     if (!account) return;
-    await mailer.sendTransferInstructions({ to, reference: transfer.reference, amountMxn: transfer.amountMxn, account });
+    await mailer.sendTransferInstructions({ to, reference: transfer.reference, amountMxn: transfer.amountMxn, account, ...(transfer.startsOn ? { startsOn: transfer.startsOn } : {}) });
   } catch (error) {
     console.error(`Could not email the transfer details of ${transfer.reference}`, error);
   }

@@ -1,6 +1,8 @@
 // What the student screens show about offers, transfers and block status. Pure, no I/O.
 // UI copy is neutral Spanish; identifiers stay in English.
 
+import { formatLongDate } from "@/shared/domain/long-date";
+
 import type { MembershipPlanOffer } from "./membership-offers";
 
 export type StorefrontOffer = {
@@ -72,6 +74,11 @@ export type StorefrontProgram = {
   description: string | null;
   // Locked breakdown, only for programs she has not bought (no enrollment): empty otherwise.
   preview: PreviewBlock[];
+  // Pre-sale (odd/tasks/e27-strength-launch.md S4): the day purchases of the program start on (YYYY-MM-DD),
+  // known before her first purchase; null without one.
+  accessFrom: string | null;
+  // The day her own purchase starts, only while it is still ahead (RLS keeps a waiting enrollment closed).
+  waitingFrom: string | null;
 };
 
 export type Storefront = { transfersEnabled: boolean; programs: StorefrontProgram[]; plans: MembershipPlanOffer[] };
@@ -80,7 +87,19 @@ export type TransferAccount = { clabe: string; bank: string; recipient: string }
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "unfulfilled";
 
-export type TransferPayment = { reference: string; amountMxn: number; status: PaymentStatus };
+// `startsOn`: the day her purchase starts when that is still ahead (a pre-sale, odd/tasks/e27-strength-launch.md S4).
+export type TransferPayment = { reference: string; amountMxn: number; status: PaymentStatus; startsOn?: string };
+
+// "Tu programa empieza el viernes 15 de enero de 2027."
+export function startsOnNote(startsOn: string): string {
+  return `Tu programa empieza el ${formatLongDate(startsOn)}.`;
+}
+
+// Before staff confirm a pre-sale transfer: `grant_payment` starts on the later of the access date and
+// the confirmation day, so a transfer confirmed after the access date opens that day.
+export function pendingTransferStartNote(startsOn: string): string {
+  return `Tu programa empieza el ${formatLongDate(startsOn)}, o el día que confirmemos tu transferencia si es después.`;
+}
 
 export type TransferRefusal = "unauthenticated" | "disabled" | "not_on_sale" | "nothing_to_buy";
 
@@ -116,6 +135,14 @@ function includesLabel(offer: StorefrontOffer, { monthsPerPeriod, nextBlock, blo
   const last = offer.periods === null ? blockCount : Math.min(nextBlock + offer.periods * monthsPerPeriod! - 1, blockCount);
   const count = last - nextBlock + 1;
   return count === 1 ? `1 bloque (el ${nextBlock})` : `${count} bloques (del ${nextBlock} al ${last})`;
+}
+
+// What the program card says about when access starts: her own purchase's start when she waits for it,
+// else the program's access date for everyone; null when nothing is ahead. `today`: Mexico City day.
+export function accessNotice(program: Pick<StorefrontProgram, "accessFrom" | "waitingFrom">, today: string): string | null {
+  if (program.waitingFrom && program.waitingFrom > today) return `Tu compra empieza el ${formatLongDate(program.waitingFrom)}`;
+  if (program.accessFrom && program.accessFrom > today) return `Acceso a partir del ${formatLongDate(program.accessFrom)}`;
+  return null;
 }
 
 export function blockStatusLabel(block: Pick<OutlineBlock, "purchased" | "unlocked">): string {

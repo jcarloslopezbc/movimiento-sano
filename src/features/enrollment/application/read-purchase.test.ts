@@ -40,6 +40,12 @@ describe("readCardPayment", () => {
     expect(await readCardPayment({ repository: empty }, { userId: "u1", sessionId: undefined })).toEqual({ status: "not_yet" });
   });
 
+  // odd/tasks/e27-strength-launch.md S4: the day a pre-sale purchase starts reaches the page.
+  it("carries the day a paid purchase starts when it is still ahead", async () => {
+    const repository = fakeEnrollmentRepository({ getCardPayment: vi.fn(async () => ({ status: "paid" as const, kind: "program" as const, startsOn: "2027-01-15" })) });
+    expect(await readCardPayment({ repository }, { userId: "u1", sessionId: "cs_3" })).toEqual({ status: "recorded", payment: "paid", kind: "program", startsOn: "2027-01-15" });
+  });
+
   it("tells a membership payment from a program payment, so the page can word it", async () => {
     const repository = fakeEnrollmentRepository({ getCardPayment: vi.fn(async () => ({ status: "paid" as const, kind: "membership" as const })) });
     expect(await readCardPayment({ repository }, { userId: "u1", sessionId: "cs_2" })).toEqual({ status: "recorded", payment: "paid", kind: "membership" });
