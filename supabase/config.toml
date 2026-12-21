@@ -460,3 +460,39 @@ max_client_conn = 200
 
 [remotes.staging.storage.vector]
 enabled = false
+
+# Hosted production project (docs/technical-spec.md §3.4), Free plan for now. Same settings as staging
+# with the production domain. Apply with `supabase config push --project-ref ltsivzfdgzytkugrqjms`
+# after reviewing `supabase config diff`; needs RESEND_SMTP_KEY (a sending-only key scoped to
+# mail.lauravizcaya.com, separate from staging's) in the environment.
+[remotes.production]
+project_id = "ltsivzfdgzytkugrqjms"
+
+[remotes.production.auth]
+site_url = "https://app.lauravizcaya.com"
+additional_redirect_urls = ["https://app.lauravizcaya.com/auth/confirm"]
+
+[remotes.production.auth.rate_limit]
+# Supabase's default once custom SMTP is on; above the expected login volume and Resend's free quota (100/day).
+email_sent = 30
+
+[remotes.production.auth.email]
+max_frequency = "60s"
+
+[remotes.production.auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_SMTP_KEY)"
+admin_email = "no-reply@mail.lauravizcaya.com"
+sender_name = "Movimiento Sano"
+
+# Keep the hosted values for settings unrelated to auth (Free plan pooler sizing, no vector buckets).
+# These copy the current Free plan values: update them if the project moves to Pro, or a push resets them.
+[remotes.production.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.production.storage.vector]
+enabled = false
