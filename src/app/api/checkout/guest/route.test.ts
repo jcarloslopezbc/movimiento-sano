@@ -110,17 +110,33 @@ describe("POST /api/checkout/guest", () => {
     expect(response.headers.get("location")).toBe("https://pay.example/otra@correo.com");
   });
 
-  it("keys the limit on the landing proxy's X-Client-IP, not on the shared last X-Forwarded-For entry", async () => {
-    const proxy = "203.0.113.200, 10.0.0.2";
-    mocks.forward.set("x-forwarded-for", proxy);
-    const send = (client: string, attempt: number) =>
-      post(form({ email: `c${attempt}@correo.com`, plan: "block" }), { "content-type": "application/x-www-form-urlencoded" });
-    mocks.forward.set("x-client-ip", "198.51.100.1");
+  it("keys the limit on the landing proxy's X-Client-IP when the request came through a listed proxy", async () => {
+    process.env.LANDING_PROXY_IPS = "10.0.0.2";
+    try {
+      const proxy = "203.0.113.200, 10.0.0.2";
+      mocks.forward.set("x-forwarded-for", proxy);
+      const send = (attempt: number) =>
+        post(form({ email: `c${attempt}@correo.com`, plan: "block" }), { "content-type": "application/x-www-form-urlencoded" });
+      mocks.forward.set("x-client-ip", "198.51.100.1");
+      let last: Response | null = null;
+      for (let attempt = 0; attempt < 11; attempt += 1) last = await send(attempt);
+      expect(last!.headers.get("location")).toBe("https://www.lauravizcaya.com/lanzamiento?error=intentos");
+      mocks.forward.set("x-client-ip", "198.51.100.2");
+      const other = await send(0);
+      expect(other.headers.get("location")).toBe("https://pay.example/c0@correo.com");
+    } finally {
+      delete process.env.LANDING_PROXY_IPS;
+    }
+  });
+
+  it("ignores a caller-supplied X-Client-IP when the request did not come through the landing proxy", async () => {
+    delete process.env.LANDING_PROXY_IPS;
+    mocks.forward.set("x-forwarded-for", "203.0.113.92");
     let last: Response | null = null;
-    for (let attempt = 0; attempt < 11; attempt += 1) last = await send("198.51.100.1", attempt);
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      mocks.forward.set("x-client-ip", `198.51.100.${attempt + 50}`);
+      last = await post(form({ email: `s${attempt}@correo.com`, plan: "block" }), { "content-type": "application/x-www-form-urlencoded" });
+    }
     expect(last!.headers.get("location")).toBe("https://www.lauravizcaya.com/lanzamiento?error=intentos");
-    mocks.forward.set("x-client-ip", "198.51.100.2");
-    const other = await send("198.51.100.2", 0);
-    expect(other.headers.get("location")).toBe("https://pay.example/c0@correo.com");
   });
 });

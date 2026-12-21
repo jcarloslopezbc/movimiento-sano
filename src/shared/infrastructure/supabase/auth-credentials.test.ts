@@ -6,16 +6,22 @@ const PUBLISHABLE = "sb_publishable_test";
 const SECRET = "sb_secret_test";
 
 describe("checkoutIpFrom", () => {
-  it("prefers the landing proxy's X-Client-IP over the shared proxy address at the end of X-Forwarded-For", () => {
-    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "198.51.100.7")).toBe("198.51.100.7");
-    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "198.51.100.8, 10.0.0.9")).toBe("198.51.100.8");
+  it("uses X-Client-IP only when the last X-Forwarded-For entry is a configured landing proxy", () => {
+    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "198.51.100.7", "10.0.0.2")).toBe("198.51.100.7");
+    expect(checkoutIpFrom("203.0.113.200, 10.0.0.3", "198.51.100.8, 10.0.0.9", "10.0.0.2, 10.0.0.3")).toBe("198.51.100.8");
+  });
+
+  it("ignores a caller-supplied X-Client-IP when the request did not come through a listed proxy", () => {
+    expect(checkoutIpFrom("198.51.100.9", "198.51.100.10", "10.0.0.2")).toBe("198.51.100.9");
+    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "198.51.100.7", "")).toBe("10.0.0.2");
+    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "198.51.100.7", undefined)).toBe("10.0.0.2");
   });
 
   it("falls back to the last X-Forwarded-For entry when X-Client-IP is missing or malformed", () => {
-    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", null)).toBe("10.0.0.2");
-    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "not-an-ip")).toBe("10.0.0.2");
-    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "fe80::1%eth0")).toBe("10.0.0.2");
-    expect(checkoutIpFrom(null, null)).toBeUndefined();
+    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", null, "10.0.0.2")).toBe("10.0.0.2");
+    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "not-an-ip", "10.0.0.2")).toBe("10.0.0.2");
+    expect(checkoutIpFrom("203.0.113.200, 10.0.0.2", "fe80::1%eth0", "10.0.0.2")).toBe("10.0.0.2");
+    expect(checkoutIpFrom(null, null, "10.0.0.2")).toBeUndefined();
   });
 });
 
