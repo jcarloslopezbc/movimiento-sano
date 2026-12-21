@@ -39,7 +39,7 @@ describe("createResendTransferMailer", () => {
     const mailer = createResendTransferMailer({ apiKey: "re_test", from: "x@mail.example.com" }, fetcher);
     await mailer.sendTransferInstructions({ ...instructions, startsOn: "2027-01-15" });
     const body = JSON.parse(String((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body));
-    expect(body.text).toContain("Cuando confirmemos tu transferencia, tu programa empieza el viernes 15 de enero de 2027.");
+    expect(body.text).toContain("Tu programa empieza el viernes 15 de enero de 2027, o el día que confirmemos tu transferencia si es después.");
     expect(body.text).not.toContain("Tu acceso se abre cuando confirmemos");
   });
 

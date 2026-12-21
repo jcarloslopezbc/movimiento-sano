@@ -122,6 +122,6 @@ test("a transfer for a pre-sale says when the program starts instead of promisin
   await page.goto("/app/compra");
   await page.getByRole("listitem").filter({ hasText: `Bloque ${slug}` }).getByRole("button", { name: /Pagar por transferencia/ }).click();
   await expect(page).toHaveURL(/\/app\/compra\/transferencia\/MS-[0-9A-F]{8}$/);
-  await expect(page.getByText(`Cuando confirmemos tu transferencia, tu programa empieza el ${ACCESS_FROM_SHOWN}.`)).toBeVisible();
+  await expect(page.getByText(`Tu programa empieza el ${ACCESS_FROM_SHOWN}, o el día que confirmemos tu transferencia si es después.`)).toBeVisible();
   await expect(page.getByText("Tu acceso se abre cuando confirmemos tu transferencia.")).toHaveCount(0);
 });

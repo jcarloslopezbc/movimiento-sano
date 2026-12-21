@@ -95,6 +95,12 @@ export function startsOnNote(startsOn: string): string {
   return `Tu programa empieza el ${formatLongDate(startsOn)}.`;
 }
 
+// Before staff confirm a pre-sale transfer: `grant_payment` starts on the later of the access date and
+// the confirmation day, so a transfer confirmed after the access date opens that day.
+export function pendingTransferStartNote(startsOn: string): string {
+  return `Tu programa empieza el ${formatLongDate(startsOn)}, o el día que confirmemos tu transferencia si es después.`;
+}
+
 export type TransferRefusal = "unauthenticated" | "disabled" | "not_on_sale" | "nothing_to_buy";
 
 export function formatPrice(priceMxn: number): string {

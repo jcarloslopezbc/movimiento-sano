@@ -9,7 +9,7 @@ import { buttonVariants } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { readTransferInstructions } from "../application/read-purchase";
-import { formatPrice, type PaymentStatus, startsOnNote } from "../domain/storefront";
+import { formatPrice, type PaymentStatus, pendingTransferStartNote, startsOnNote } from "../domain/storefront";
 import { createSupabaseEnrollmentRepository } from "../infrastructure/supabase-enrollment-repository";
 import { groupClabe } from "./clabe";
 import { CopyButton } from "./copy-button";
@@ -87,7 +87,7 @@ export async function TransferInstructions({ reference }: { reference: string })
             </dl>
             <p className="flex items-start gap-2.5 rounded-xl bg-secondary p-3.5 text-sm text-foreground">
               <InfoIcon aria-hidden="true" className="mt-0.5 size-4.5 shrink-0 text-secondary-foreground" />
-              {transfer.startsOn ? `Cuando confirmemos tu transferencia, ${startsOnNote(transfer.startsOn).replace(/^Tu/, "tu")}` : "Tu acceso se abre cuando confirmemos tu transferencia."}
+              {transfer.startsOn ? pendingTransferStartNote(transfer.startsOn) : "Tu acceso se abre cuando confirmemos tu transferencia."}
             </p>
           </>
         ) : pending ? (

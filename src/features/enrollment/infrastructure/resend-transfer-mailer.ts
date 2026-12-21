@@ -1,8 +1,6 @@
 import "server-only";
 
-import { formatLongDate } from "@/shared/domain/long-date";
-
-import { formatPrice } from "../domain/storefront";
+import { formatPrice, pendingTransferStartNote } from "../domain/storefront";
 import type { TransferMailer } from "../application/ports";
 
 export type ResendEnv = { apiKey: string; from: string };
@@ -30,7 +28,7 @@ export function createResendTransferMailer(env: ResendEnv, fetcher: typeof fetch
         `Destinatario: ${account.recipient}`,
         `Concepto: ${reference}`,
         startsOn
-          ? `Escribe la referencia en el concepto. Cuando confirmemos tu transferencia, tu programa empieza el ${formatLongDate(startsOn)}.`
+          ? `Escribe la referencia en el concepto. ${pendingTransferStartNote(startsOn)}`
           : "Escribe la referencia en el concepto. Tu acceso se abre cuando confirmemos tu transferencia.",
       ];
       const response = await fetcher("https://api.resend.com/emails", {

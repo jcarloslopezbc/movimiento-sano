@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accessNotice, blockStatusLabel, buildPreview, dayLabel, formatPrice, presentOffer, transferRefusalMessage } from "./storefront";
+import { accessNotice, blockStatusLabel, buildPreview, dayLabel, formatPrice, pendingTransferStartNote, presentOffer, transferRefusalMessage } from "./storefront";
 
 describe("formatPrice", () => {
   it("shows pesos with thousands separators and two decimals", () => {
@@ -132,5 +132,12 @@ describe("accessNotice", () => {
 
   it("ignores a waiting purchase that has already started", () => {
     expect(accessNotice({ accessFrom: null, waitingFrom: "2026-12-21" }, today)).toBeNull();
+  });
+});
+
+describe("pendingTransferStartNote", () => {
+  // A transfer confirmed after the access date opens on the day it is confirmed (grant_payment starts on the later day).
+  it("names the access date and the confirmation day, whichever comes later", () => {
+    expect(pendingTransferStartNote("2027-01-15")).toBe("Tu programa empieza el viernes 15 de enero de 2027, o el día que confirmemos tu transferencia si es después.");
   });
 });
