@@ -84,4 +84,20 @@ describe("install prompt store", () => {
     expect(readInstallPromptSnapshot()).toEqual({ canPrompt: false, installed: true });
     stop();
   });
+
+  it("keeps the same snapshot object while nothing changes (useSyncExternalStore needs a stable identity)", () => {
+    const before = readInstallPromptSnapshot();
+    expect(readInstallPromptSnapshot()).toBe(before);
+
+    const target = fakeTarget();
+    const stop = watchInstallEvents(target);
+    target.dispatch(installPromptEvent("accepted"));
+    const afterPrompt = readInstallPromptSnapshot();
+    expect(afterPrompt).not.toBe(before);
+    expect(readInstallPromptSnapshot()).toBe(afterPrompt);
+
+    target.dispatch(new Event("appinstalled"));
+    expect(readInstallPromptSnapshot()).not.toBe(afterPrompt);
+    stop();
+  });
 });
