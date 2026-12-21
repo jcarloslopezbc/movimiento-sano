@@ -1,0 +1,311 @@
+{
+  "source": "Sistema de Fuerza Progresiva 2027-1.pdf",
+  "programSlug": "sistema-fuerza-progresiva",
+  "routine": {
+    "title": "Casa · Semana 1",
+    "environment": "home",
+    "coverWeeks": 8,
+    "isPublished": true
+  },
+  "blocks": [
+    {
+      "position": 1,
+      "weekOffset": 0
+    }
+  ],
+  "exercises": [
+    "Puentes con barra/mancuerna",
+    "Peso muerto rumano con barra o mancuernas",
+    "Sentadilla goblet o sentadilla con barra",
+    "Desplante atrás / Split squat",
+    "Abducción de cadera con banda/polea",
+    "Remo con barra / mancuerna",
+    "Press de pecho con mancuernas",
+    "Press militar con mancuernas",
+    "Elevaciones laterales con mancuerna",
+    "Escaladores directos",
+    "Sentadilla con barra / mancuerna",
+    "Peso muerto sumo con barra/mancuernas",
+    "Desplante con deficit",
+    "Extensión de cadera con banda/polea (patada de glúteo)",
+    "Remo unilateral con mancuerna",
+    "Empuje medio con apoyo de rodillas",
+    "Superman con acercamiento escapular",
+    "Curl de bíceps con mancuernas",
+    "Press francés con mancuerna",
+    "Escaladores cruzados"
+  ],
+  "days": [
+    {
+      "weekFrom": 1,
+      "weekTo": 1,
+      "dayIndex": 1,
+      "title": "Tren inferior",
+      "exercises": [
+        {
+          "exercise": "Puentes con barra/mancuerna",
+          "setsScheme": "8-10×4",
+          "restSeconds": 90,
+          "restSecondsMax": 120,
+          "tempo": "3-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "secondIntensityValueMax": 8,
+          "notesMd": "3 seg descenso, 1 seg máxima contracción arriba, subida potente."
+        },
+        {
+          "exercise": "Peso muerto rumano con barra o mancuernas",
+          "setsScheme": "8-10×4",
+          "restSeconds": 90,
+          "tempo": "3-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "intensityValueMax": 3,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "notesMd": "Control excéntrico, sentir elongación isquiosural."
+        },
+        {
+          "exercise": "Sentadilla goblet o sentadilla con barra",
+          "setsScheme": "8-10×3",
+          "restSeconds": 90,
+          "tempo": "3-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "intensityValueMax": 3,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "notesMd": "Control en descenso, estabilidad de tronco."
+        },
+        {
+          "exercise": "Desplante atrás / Split squat",
+          "setsScheme": "10×3",
+          "restSeconds": 75,
+          "tempo": "2-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 8,
+          "perSide": "leg",
+          "notesMd": "Control de rodilla y cadera."
+        },
+        {
+          "exercise": "Abducción de cadera con banda/polea",
+          "setsScheme": "15-20×3",
+          "restSeconds": 45,
+          "restSecondsMax": 60,
+          "tempo": "2-1-2-1",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 8,
+          "notesMd": "Pausa en máxima apertura."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 1,
+      "dayIndex": 2,
+      "title": "Tren superior y core",
+      "exercises": [
+        {
+          "exercise": "Remo con barra / mancuerna",
+          "setsScheme": "8-10×4",
+          "restSeconds": 90,
+          "tempo": "2-1-1-1",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "secondIntensityValueMax": 8,
+          "notesMd": "2 seg descenso, 1 seg contracción escapular, subida controlada, pausa al final del recorrido."
+        },
+        {
+          "exercise": "Press de pecho con mancuernas",
+          "setsScheme": "8-10×4",
+          "restSeconds": 90,
+          "tempo": "3-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "notesMd": "Control en descenso, pausa ligera abajo, empuje estable."
+        },
+        {
+          "exercise": "Press militar con mancuernas",
+          "setsScheme": "8-10×3",
+          "restSeconds": 75,
+          "restSecondsMax": 90,
+          "tempo": "2-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "intensityValueMax": 3,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "notesMd": "Control de tronco, evitar compensaciones lumbares."
+        },
+        {
+          "exercise": "Elevaciones laterales con mancuerna",
+          "setsScheme": "12-15×3",
+          "tempo": "2-1-2-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 8,
+          "supersetGroup": "A",
+          "notesMd": "Superset A. Movimiento controlado, sin impulso."
+        },
+        {
+          "exercise": "Escaladores directos",
+          "setsScheme": "8×3",
+          "restSeconds": 45,
+          "restSecondsMax": 60,
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "secondIntensityValueMax": 8,
+          "perSide": "side",
+          "supersetGroup": "A",
+          "notesMd": "Superset A. Controlando la respiración. Descanso después del superset."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 1,
+      "dayIndex": 3,
+      "title": "Tren inferior",
+      "exercises": [
+        {
+          "exercise": "Sentadilla con barra / mancuerna",
+          "setsScheme": "8-10×4",
+          "restSeconds": 90,
+          "restSecondsMax": 120,
+          "tempo": "3-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "secondIntensityValueMax": 8,
+          "notesMd": "3 seg descenso, pausa manteniendo tensión, ascenso controlado y potente."
+        },
+        {
+          "exercise": "Peso muerto sumo con barra/mancuernas",
+          "setsScheme": "8-10×3",
+          "restSeconds": 90,
+          "tempo": "2-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "intensityValueMax": 3,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "notesMd": "Control de bajada, empuje del suelo y estabilidad de cadera."
+        },
+        {
+          "exercise": "Desplante con deficit",
+          "setsScheme": "10×3",
+          "tempo": "2-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 8,
+          "perSide": "leg",
+          "supersetGroup": "A",
+          "notesMd": "Superset A. Subida controlada con énfasis en pierna de apoyo."
+        },
+        {
+          "exercise": "Extensión de cadera con banda/polea (patada de glúteo)",
+          "setsScheme": "12-15×3",
+          "restSeconds": 60,
+          "tempo": "2-1-2-1",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 8,
+          "perSide": "leg",
+          "supersetGroup": "A",
+          "notesMd": "Superset A. Pausa en máxima extensión sin compensar con lumbar. Descanso después del superset."
+        }
+      ]
+    },
+    {
+      "weekFrom": 1,
+      "weekTo": 1,
+      "dayIndex": 4,
+      "title": "Tren superior y core",
+      "exercises": [
+        {
+          "exercise": "Remo unilateral con mancuerna",
+          "setsScheme": "8-10×4",
+          "restSeconds": 90,
+          "tempo": "2-1-1-1",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "secondIntensityValueMax": 8,
+          "perSide": "side",
+          "notesMd": "Control escapular y recorrido completo."
+        },
+        {
+          "exercise": "Empuje medio con apoyo de rodillas",
+          "setsScheme": "8-10×4",
+          "restSeconds": 90,
+          "tempo": "3-1-1-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 7,
+          "notesMd": "Descenso controlado, pausa ligera y empuje potente manteniendo alineación corporal."
+        },
+        {
+          "exercise": "Superman con acercamiento escapular",
+          "setsScheme": "12-15×3",
+          "tempo": "2-2-2-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 8,
+          "supersetGroup": "A",
+          "notesMd": "Superset A. Pausa de 2 segundos en la retracción escapular."
+        },
+        {
+          "exercise": "Curl de bíceps con mancuernas",
+          "setsScheme": "10-12×3",
+          "restSeconds": 60,
+          "tempo": "2-1-2-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 8,
+          "supersetGroup": "A",
+          "notesMd": "Superset A. Control sin balanceo. Descanso después del superset."
+        },
+        {
+          "exercise": "Press francés con mancuerna",
+          "setsScheme": "10-12×3",
+          "restSeconds": 60,
+          "tempo": "2-1-2-0",
+          "intensityType": "rir",
+          "intensityValue": 2,
+          "secondIntensityType": "rpe",
+          "secondIntensityValue": 8,
+          "supersetGroup": "B",
+          "notesMd": "Superset B (en el PDF la lista del superset B empieza en B2). Control del movimiento manteniendo codos estables. Descanso después del superset."
+        },
+        {
+          "exercise": "Escaladores cruzados",
+          "setsScheme": "20×3",
+          "restSeconds": 45,
+          "notesMd": "20 repeticiones en total (10 por lado). Ritmo controlado, llevando la rodilla hacia el codo contrario sin perder estabilidad del tronco.",
+          "intensityType": "rpe",
+          "intensityValue": 8
+        }
+      ]
+    }
+  ]
+}

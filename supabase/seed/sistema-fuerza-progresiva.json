@@ -1,0 +1,269 @@
+{
+  "source": "Sistema de Fuerza Progresiva 2027-1.pdf",
+  "program": {
+    "slug": "sistema-fuerza-progresiva",
+    "title": "Sistema de Fuerza Progresiva",
+    "durationWeeks": 48,
+    "weeksPerBlock": 8,
+    "monthsPerPeriod": 1,
+    "isPublished": true,
+    "accessMode": "progress",
+    "accessFrom": "2027-01-15",
+    "descriptionMd": "Sistema de Fuerza Progresiva es un programa anual de entrenamiento periodizado, dividido en 6 bloques. Cada bloque dura 8 semanas e incluye 4 días de entrenamiento por semana.\n\nSu objetivo es aumentar la fuerza, desarrollar masa muscular y mejorar la composición corporal. Puedes entrenarlo en casa, con pesos libres, o en el gimnasio.\n\nEstá pensado para mujeres mayores de 18 años, con o sin experiencia previa en entrenamiento de fuerza. Todas entran a entrenar fuerza y composición corporal; lo que cambia en cada bloque es el estímulo: una progresión distinta, nuevas variaciones y objetivos secundarios para seguir avanzando y evitar el estancamiento.\n\nLos bloques no son niveles. La secuencia se vive como una colección de temporadas: el bloque 1 es el estímulo inicial del año, el bloque 2 una nueva fase de adaptación y progresión, el bloque 3 un nuevo estímulo, y así sucesivamente.\n\nCada bloque tiene una duración de 8 semanas y utiliza diferentes estrategias de entrenamiento para continuar desarrollando fuerza, masa muscular y composición corporal."
+  },
+  "blocks": [
+    {
+      "position": 1,
+      "title": "Fuerza 01",
+      "goalMd": "Aumentar fuerza, masa muscular y mejorar composición corporal.",
+      "weeks": [
+        {
+          "position": 1,
+          "isPublished": true
+        },
+        {
+          "position": 2,
+          "isPublished": false
+        },
+        {
+          "position": 3,
+          "isPublished": false
+        },
+        {
+          "position": 4,
+          "isPublished": false
+        },
+        {
+          "position": 5,
+          "isPublished": false
+        },
+        {
+          "position": 6,
+          "isPublished": false
+        },
+        {
+          "position": 7,
+          "isPublished": false
+        },
+        {
+          "position": 8,
+          "isPublished": false
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "title": "Fuerza 02",
+      "goalMd": "Aumentar fuerza, masa muscular y mejorar composición corporal.",
+      "weeks": [
+        {
+          "position": 1,
+          "isPublished": false
+        },
+        {
+          "position": 2,
+          "isPublished": false
+        },
+        {
+          "position": 3,
+          "isPublished": false
+        },
+        {
+          "position": 4,
+          "isPublished": false
+        },
+        {
+          "position": 5,
+          "isPublished": false
+        },
+        {
+          "position": 6,
+          "isPublished": false
+        },
+        {
+          "position": 7,
+          "isPublished": false
+        },
+        {
+          "position": 8,
+          "isPublished": false
+        }
+      ]
+    },
+    {
+      "position": 3,
+      "title": "Fuerza 03",
+      "goalMd": "Aumentar fuerza, masa muscular y mejorar composición corporal.",
+      "weeks": [
+        {
+          "position": 1,
+          "isPublished": false
+        },
+        {
+          "position": 2,
+          "isPublished": false
+        },
+        {
+          "position": 3,
+          "isPublished": false
+        },
+        {
+          "position": 4,
+          "isPublished": false
+        },
+        {
+          "position": 5,
+          "isPublished": false
+        },
+        {
+          "position": 6,
+          "isPublished": false
+        },
+        {
+          "position": 7,
+          "isPublished": false
+        },
+        {
+          "position": 8,
+          "isPublished": false
+        }
+      ]
+    },
+    {
+      "position": 4,
+      "title": "Fuerza 04",
+      "goalMd": "Aumentar fuerza, masa muscular y mejorar composición corporal.",
+      "weeks": [
+        {
+          "position": 1,
+          "isPublished": false
+        },
+        {
+          "position": 2,
+          "isPublished": false
+        },
+        {
+          "position": 3,
+          "isPublished": false
+        },
+        {
+          "position": 4,
+          "isPublished": false
+        },
+        {
+          "position": 5,
+          "isPublished": false
+        },
+        {
+          "position": 6,
+          "isPublished": false
+        },
+        {
+          "position": 7,
+          "isPublished": false
+        },
+        {
+          "position": 8,
+          "isPublished": false
+        }
+      ]
+    },
+    {
+      "position": 5,
+      "title": "Fuerza 05",
+      "goalMd": "Aumentar fuerza, masa muscular y mejorar composición corporal.",
+      "weeks": [
+        {
+          "position": 1,
+          "isPublished": false
+        },
+        {
+          "position": 2,
+          "isPublished": false
+        },
+        {
+          "position": 3,
+          "isPublished": false
+        },
+        {
+          "position": 4,
+          "isPublished": false
+        },
+        {
+          "position": 5,
+          "isPublished": false
+        },
+        {
+          "position": 6,
+          "isPublished": false
+        },
+        {
+          "position": 7,
+          "isPublished": false
+        },
+        {
+          "position": 8,
+          "isPublished": false
+        }
+      ]
+    },
+    {
+      "position": 6,
+      "title": "Fuerza 06",
+      "goalMd": "Aumentar fuerza, masa muscular y mejorar composición corporal.",
+      "weeks": [
+        {
+          "position": 1,
+          "isPublished": false
+        },
+        {
+          "position": 2,
+          "isPublished": false
+        },
+        {
+          "position": 3,
+          "isPublished": false
+        },
+        {
+          "position": 4,
+          "isPublished": false
+        },
+        {
+          "position": 5,
+          "isPublished": false
+        },
+        {
+          "position": 6,
+          "isPublished": false
+        },
+        {
+          "position": 7,
+          "isPublished": false
+        },
+        {
+          "position": 8,
+          "isPublished": false
+        }
+      ]
+    }
+  ],
+  "offers": [
+    {
+      "title": "Un bloque",
+      "periods": 1,
+      "priceMxn": 998,
+      "promoPriceMxn": 899,
+      "promoUntil": "2026-12-31",
+      "accessMonths": 12
+    },
+    {
+      "title": "Programa completo (6 bloques)",
+      "periods": null,
+      "priceMxn": 5400,
+      "promoPriceMxn": 5100,
+      "promoUntil": "2026-12-31",
+      "accessMonths": 12
+    }
+  ],
+  "library": []
+}

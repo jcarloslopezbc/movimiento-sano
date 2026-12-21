@@ -362,7 +362,7 @@ The engine suggests only; it never changes the prescription automatically.
 2. Pull titles and durations from the Bunny API for library `79941`.
 3. Transcribe the gym routine into seed JSON (`workout_templates` → `workout_days` → `day_exercises`). Manual work plus coach validation: the PDF tables are not machine-reliable.
 4. Re-upload YouTube/Loom demos to Bunny.
-5. Seed via idempotent script (`supabase/seed/*.ts`), reviewed by Laura in a staging environment before production. Implemented for the unambiguous content: `pnpm seed:content` (`supabase/seed/README.md`); routines and daily workout videos wait for §1.3.
+5. Seed via idempotent script (`supabase/seed/*.ts`), reviewed by Laura in a staging environment before production. Implemented for the unambiguous content: `pnpm seed:content` (`supabase/seed/README.md`); routines and daily workout videos wait for §1.3. `pnpm seed:content --set fuerza` loads the "Sistema de Fuerza Progresiva" launch content (program, 6 blocks with only block 1 week 1 published, launch offers, week-1 home routine; `odd/tasks/e27-strength-launch.md` S9). `programs.months_per_period` counts blocks per sale period, so that program sets it to 1: an offer of one period sells one block.
 6. Existing PDF buyers are not migrated (client decision 2026-11-24): they purchase a new year. Drop `migration` from `enrollments.source`.
 
 ## 10. Testing strategy

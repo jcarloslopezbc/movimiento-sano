@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { blockRow, libraryItemInput, libraryItemKey, missing, parseSeedData, weekRow } from "./content-plan";
+import { blockRow, libraryItemInput, libraryItemKey, missing, offerRow, parseSeedData, programRow, weekRow } from "./content-plan";
 
 const GUID = "1e6aaa8f-0871-4d91-b2b3-d4972870724a";
 const block = {
@@ -149,5 +149,80 @@ describe("guide content", () => {
 
   it("refuses a block whose RPE range is inverted", () => {
     expect(() => parseSeedData({ ...data, blocks: [{ ...block, rpeMin: 9, rpeMax: 7 }] })).toThrow(/rpeMin/);
+  });
+});
+
+describe("Sistema de Fuerza Progresiva content (odd/tasks/e27-strength-launch.md S9)", () => {
+  const strength = parseSeedData(JSON.parse(readFileSync(new URL("./sistema-fuerza-progresiva.json", import.meta.url), "utf8")));
+
+  it("is the published, pre-sale, access-by-progress program with one block per sale period", () => {
+    expect(strength.program).toMatchObject({
+      slug: "sistema-fuerza-progresiva",
+      title: "Sistema de Fuerza Progresiva",
+      durationWeeks: 48,
+      weeksPerBlock: 8,
+      // One period = one block: an offer of N periods sells N blocks (grant_payment multiplies by this).
+      monthsPerPeriod: 1,
+      isPublished: true,
+      accessMode: "progress",
+      accessFrom: "2027-01-15",
+    });
+    expect(strength.program.descriptionMd).toContain("Cada bloque tiene una duración de 8 semanas");
+    expect(strength.program.descriptionMd).not.toMatch(/Borrador|Laura/);
+    expect(programRow(strength.program)).toMatchObject({ is_published: true, access_mode: "progress", access_from: "2027-01-15", months_per_period: 1 });
+  });
+
+  it("has 6 blocks Fuerza 01-06 with 8 weeks each, only block 1 week 1 published, all 48 rows listed", () => {
+    expect(strength.blocks.map((b) => b.title)).toEqual(["Fuerza 01", "Fuerza 02", "Fuerza 03", "Fuerza 04", "Fuerza 05", "Fuerza 06"]);
+    expect(strength.blocks.every((b) => b.goalMd === "Aumentar fuerza, masa muscular y mejorar composición corporal.")).toBe(true);
+    const weeks = strength.blocks.flatMap((b) => b.weeks.map((w) => ({ block: b.position, week: w.position, published: w.isPublished })));
+    expect(weeks).toHaveLength(48);
+    expect(weeks.filter((w) => w.published !== false)).toEqual([{ block: 1, week: 1, published: true }]);
+    expect(weekRow("b1", strength.blocks[1]!.weeks[0]!)).toMatchObject({ is_published: false });
+    expect(blockRow("p1", strength.blocks[0]!)).not.toHaveProperty("progression_rule");
+  });
+
+  it("has the two launch offers with their promo until 2026-12-31, valid for the CMS offer parser", async () => {
+    const { parseOfferInput } = await import("../../src/features/program/domain/sale");
+    expect(strength.offers.map((o) => [o.title, o.periods, o.priceMxn, o.promoPriceMxn, o.promoUntil])).toEqual([
+      ["Un bloque", 1, 998, 899, "2026-12-31"],
+      ["Programa completo (6 bloques)", null, 5400, 5100, "2026-12-31"],
+    ]);
+    for (const o of strength.offers) {
+      expect(parseOfferInput({
+          title: o.title,
+          periods: o.periods === null ? "" : String(o.periods),
+          priceMxn: String(o.priceMxn),
+          promoPriceMxn: String(o.promoPriceMxn),
+          promoUntil: o.promoUntil ?? "",
+          accessMonths: String(o.accessMonths),
+          isActive: "on",
+        })).toMatchObject({ ok: true });
+    }
+    expect(offerRow("p1", strength.offers[0]!)).toMatchObject({ program_id: "p1", periods: 1, promo_price_mxn: 899, promo_until: "2026-12-31" });
+  });
+
+  it("plans a second run with nothing to create when everything is stored", () => {
+    const key = (o: { periods: number | null }) => String(o.periods);
+    expect(missing(strength.offers, strength.offers.map(key), key)).toEqual([]);
+    expect(missing(strength.offers, ["1"], key).map((o) => o.periods)).toEqual([null]);
+  });
+
+  it("refuses offers that would sell more than 12 blocks, a lone promo field, and a promo above the price", () => {
+    const base = { title: "x", periods: 1, priceMxn: 100, accessMonths: 12 };
+    const withOffers = (offers: unknown[], monthsPerPeriod = 2) => ({ ...data, program: { ...data.program, monthsPerPeriod }, offers });
+    expect(() => parseSeedData(withOffers([{ ...base, periods: 7 }]))).toThrow(/more than 12/);
+    expect(() => parseSeedData(withOffers([{ ...base, promoPriceMxn: 90 }]))).toThrow(/come together/);
+    expect(() => parseSeedData(withOffers([{ ...base, promoPriceMxn: 100, promoUntil: "2026-12-31" }]))).toThrow(/below/);
+    expect(() => parseSeedData(withOffers([base, base]))).toThrow(/Repeated/);
+  });
+
+  it("keeps the guide program unpublished with no offers", () => {
+    const guide = parseSeedData(JSON.parse(readFileSync(new URL("./guia-anual.json", import.meta.url), "utf8")));
+    expect(guide.program.isPublished).toBe(false);
+    expect(guide.offers).toEqual([]);
+    expect(programRow(guide.program)).toMatchObject({ is_published: false, weeks_per_block: 4, access_from: null, description_md: null });
+    expect(programRow(guide.program)).not.toHaveProperty("months_per_period");
+    expect(weekRow("b1", guide.blocks[0]!.weeks[0]!)).not.toHaveProperty("is_published");
   });
 });
