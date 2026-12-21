@@ -56,7 +56,7 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
         supabase.from("program_offers").select("id, program_id, title, price_mxn, offer_price, promo_until, periods, access_months").eq("is_active", true).order("offer_price"),
         // Programs she is enrolled in (RLS), plus every published program on sale
         // (`storefront_programs`, readable before her first purchase).
-        supabase.from("programs").select("id, title, months_per_period, description_md").order("title"),
+        supabase.from("programs").select("id, title, months_per_period, description_md, weeks_per_block").order("title"),
         supabase.from("payment_settings").select("transfer_enabled, clabe, bank, recipient").maybeSingle(),
         supabase.rpc("storefront_programs"),
         readMembershipPlans(supabase),
@@ -109,6 +109,7 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
             id,
             title: program?.title ?? null,
             monthsPerPeriod: program?.months_per_period ?? null,
+            weeksPerBlock: program?.weeks_per_block ?? null,
             nextBlock,
             offers: offersByProgram.get(id) ?? [],
             blockCount,
@@ -261,7 +262,7 @@ export function isPermanentRefusal(code: string | undefined): boolean {
   return code.startsWith("22") || code.startsWith("23") || code === "P0002";
 }
 
-type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null; access_from?: string | null; access_mode?: AccessMode };
+type ProgramRow = { id: string; title: string; months_per_period: number; description_md?: string | null; weeks_per_block?: number | null; access_from?: string | null; access_mode?: AccessMode };
 type WaitingRow = { program_id: string; starts_on: string; ends_on: string | null };
 type StorefrontOfferRow = {
   id: string;

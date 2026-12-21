@@ -2,7 +2,7 @@ import { Lock } from "lucide-react";
 
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
-import { accessNotice, blockStatusLabel, dayLabel, presentOffer, type PreviewBlock, type StorefrontProgram } from "../domain/storefront";
+import { accessNotice, blockLabel, blockStatusLabel, dayLabel, presentOffer, previewSummary, weekLabel, type PreviewBlock, type StorefrontProgram } from "../domain/storefront";
 import { PurchaseButtons } from "./purchase-buttons";
 
 // The card of a program on sale (Stitch "Compra y Periodos"): shared by /app/compra and the Programas tab.
@@ -10,6 +10,7 @@ import { PurchaseButtons } from "./purchase-buttons";
 // each block's name and goal, then its weeks with the name of each day. Names only.
 function LockedPreview({ heading, blocks, level }: { heading: string; blocks: PreviewBlock[]; level: 2 | 3 }) {
   const Sub = level === 2 ? "h3" : "h4";
+  const summary = previewSummary(blocks);
   return (
     <Card size="sm">
       <CardContent className="flex flex-col gap-2">
@@ -17,14 +18,14 @@ function LockedPreview({ heading, blocks, level }: { heading: string; blocks: Pr
           <Lock aria-hidden="true" className="size-4 text-muted-foreground" />
           Contenido del programa <span className="text-sm font-normal text-muted-foreground">(se desbloquea al comprar)</span>
         </Sub>
+        {summary ? <p className="text-sm text-muted-foreground">{summary}</p> : null}
         <ol aria-label={`Bloques de ${heading}`} className="flex flex-col gap-2">
-          {blocks.map((block) => (
+          {blocks.map((block, index) => (
             <li key={block.position}>
-              <details className="group rounded-lg border border-border px-3 py-2">
+              {/* The first block starts open so the breakdown reads as a list of weeks, not a closed fold. */}
+              <details className="group rounded-lg border border-border px-3 py-2" open={index === 0}>
                 <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
-                  <span>
-                    Bloque {block.position}: {block.title}
-                  </span>
+                  <span>{blockLabel(block)}</span>
                   <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">
                     <Lock aria-hidden="true" className="size-3.5" />
                     Bloqueado
@@ -35,10 +36,8 @@ function LockedPreview({ heading, blocks, level }: { heading: string; blocks: Pr
                   <ol aria-label={`Semanas del bloque ${block.position}`} className="flex flex-col gap-2">
                     {block.weeks.map((week) => (
                       <li key={week.position} className="flex flex-col gap-0.5">
-                        <span className="font-semibold">Semana {week.position}</span>
-                        {!week.published ? (
-                          <span className="text-muted-foreground">Próximamente</span>
-                        ) : week.days.length > 0 ? (
+                        <span className="font-semibold">{weekLabel(week)}</span>
+                        {week.published && week.days.length > 0 ? (
                           <ul className="flex flex-col gap-0.5 text-muted-foreground">
                             {week.days.map((day) => (
                               <li key={day.index}>{dayLabel(day)}</li>

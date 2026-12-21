@@ -77,7 +77,9 @@ test("a student with a program sees her program with Continuar and another one o
   const available = disponibles.getByRole("region", { name: other.title });
   await expect(available.getByText(`Descripción ${other.slug}`)).toBeVisible();
   await expect(available.getByText("Contenido del programa")).toBeVisible();
-  await expect(available.getByText("Bloque 1: Fuerza 01")).toBeVisible();
+  await expect(available.getByText("2 bloques · 4 semanas por bloque · 1 día por semana")).toBeVisible();
+  await expect(available.getByText("Bloque 1: Fuerza 01 · 4 semanas")).toBeVisible();
+  await expect(available.getByText("Incluye 2 bloques (del 1 al 2) de 4 semanas · 8 semanas en total")).toBeVisible();
   await expect(available.getByText("$998.00")).toBeVisible();
   await expect(available.getByRole("button", { name: /Pagar con tarjeta/ })).toBeVisible();
   // What she bought is not offered again.

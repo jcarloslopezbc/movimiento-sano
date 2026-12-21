@@ -136,7 +136,7 @@ describe("readStorefront", () => {
     membership_prices: [{ id: "pr1", plan_id: "pl1", period: "monthly", payment_type: "card", price_mxn: "299.00" }],
   };
   const rpcs: Record<string, unknown> = {
-    storefront_programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1, description_md: "Un programa de fuerza.", access_from: "2027-01-15" }],
+    storefront_programs: [{ id: "pg1", title: "Core Sano", months_per_period: 1, description_md: "Un programa de fuerza.", access_from: "2027-01-15", weeks_per_block: 8 }],
     storefront_program_preview: [
       { program_id: "pg1", block_position: 1, block_title: "Fuerza 01", block_goal_md: null, weeks_per_block: 1, week_position: 1, day_index: 1, day_title: "Tren inferior", week_published: true },
     ],
@@ -164,7 +164,7 @@ describe("readStorefront", () => {
     const storefront = await createSupabaseEnrollmentRepository(supabase).readStorefront("student-1");
     expect(storefront.transfersEnabled).toBe(true);
     expect(storefront.programs).toEqual([
-      { id: "pg1", title: "Core Sano", monthsPerPeriod: 1, nextBlock: 1, offers: [{ id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1, accessMonths: 3 }], blockCount: 4, outline: [], description: "Un programa de fuerza.", accessFrom: "2027-01-15", accessMode: "months", waitingFrom: null, preview: [{ position: 1, title: "Fuerza 01", goal: null, weeks: [{ position: 1, published: true, days: [{ index: 1, title: "Tren inferior" }] }] }] },
+      { id: "pg1", title: "Core Sano", monthsPerPeriod: 1, weeksPerBlock: 8, nextBlock: 1, offers: [{ id: "o1", title: "Dos meses", priceMxn: 1500, periods: 1, accessMonths: 3 }], blockCount: 4, outline: [], description: "Un programa de fuerza.", accessFrom: "2027-01-15", accessMode: "months", waitingFrom: null, preview: [{ position: 1, title: "Fuerza 01", goal: null, weeks: [{ position: 1, published: true, days: [{ index: 1, title: "Tren inferior" }] }] }] },
     ]);
     expect(storefront.plans).toEqual([
       { id: "pl1", title: "Completa", description: null, programTitles: ["Core Sano", "Fuerza"], prices: [{ id: "pr1", period: "monthly", paymentType: "card", priceMxn: 299 }] },
