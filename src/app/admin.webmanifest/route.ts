@@ -8,7 +8,9 @@ const ADMIN_MANIFEST = {
   description: "Panel de administración de Movimiento Sano.",
   lang: "es-MX",
   start_url: "/admin",
-  scope: "/admin",
+  // The whole origin, not /admin: an expired session redirects to /login?next=/admin and that
+  // must stay inside the installed panel's standalone window (review finding R3-001).
+  scope: "/",
   display: "standalone",
   background_color: "#fff8f5",
   theme_color: "#fff8f5",

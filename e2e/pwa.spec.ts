@@ -162,7 +162,7 @@ test("the staff panel has its own installable web app manifest", async ({ reques
     short_name: "Panel",
     lang: "es-MX",
     start_url: "/admin",
-    scope: "/admin",
+    scope: "/",
     display: "standalone",
     background_color: "#fff8f5",
     theme_color: "#fff8f5",
@@ -176,6 +176,21 @@ test("the staff panel has its own installable web app manifest", async ({ reques
     const iconResponse = await request.get(icon.src);
     expect(iconResponse.status(), icon.src).toBe(200);
   }
+});
+
+test("the admin manifest scope keeps the sign-in redirect inside the installed panel", async ({ request }) => {
+  // R3-001: with scope /admin, the guard's redirect to /login?next=/admin for an expired session
+  // left the installed panel's window. The broad scope covers both the login and the panel.
+  const manifest = await (await request.get("/admin.webmanifest")).json();
+  expect(manifest.start_url).toBe("/admin");
+  const inScope = (path: string) => {
+    const scope = new URL(manifest.scope, "https://app.example/");
+    const target = new URL(path, "https://app.example/");
+    return target.origin === scope.origin && target.pathname.startsWith(scope.pathname);
+  };
+  expect(inScope("/login?next=%2Fadmin")).toBe(true);
+  expect(inScope("/auth/confirm?next=%2Fadmin")).toBe(true);
+  expect(inScope("/admin")).toBe(true);
 });
 
 test("the student app manifest offers a shortcut to the staff panel", async ({ request }) => {
