@@ -21,6 +21,7 @@ export type NoticeData = {
   "staff.review_submitted": { student: string; exercise: string };
   "staff.review_due": { student: string; exercise: string };
   "staff.pain_reported": { student: string; zones: string };
+  "student.test": Record<string, never>;
   "student.payment_confirmed": { program: string };
   "student.payment_rejected": { reference: string };
 };
@@ -127,6 +128,16 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         title: "Dolor reportado",
         body: fit([name, zones].filter((part) => part.trim()).join(" · "), BODY_MAX),
         url: "/admin/alertas",
+      }),
+  },
+  "student.test": {
+    audience: "student",
+    priority: "urgent",
+    build: () =>
+      student({
+        title: "Avisos activados",
+        body: "Este teléfono ya recibe avisos de Movimiento Sano.",
+        url: "/app/avisos",
       }),
   },
   "student.payment_confirmed": {

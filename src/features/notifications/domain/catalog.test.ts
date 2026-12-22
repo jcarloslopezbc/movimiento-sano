@@ -10,6 +10,7 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "staff.review_submitted": { student: "Ana López", exercise: "Sentadilla búlgara" },
   "staff.review_due": { student: "Ana López", exercise: "Sentadilla búlgara" },
   "staff.pain_reported": { student: "Ana López", zones: "lumbar, rodilla" },
+  "student.test": {},
   "student.payment_confirmed": { program: "Sistema de Fuerza Progresiva" },
   "student.payment_rejected": { reference: "MS-AB12CD34" },
 };
