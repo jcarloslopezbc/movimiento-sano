@@ -3,13 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { adminNav, isCurrent } from "./admin-nav-paths";
+import { adminNav, isCurrent, noticesBadgeFor } from "./admin-nav-paths";
 
 type NavItem = { href: string; label: string; badge?: number };
 
-export function AdminNav({ alertCount, memberships }: { alertCount: number; memberships: boolean }) {
+export function AdminNav({
+  alertCount,
+  memberships,
+  unreadNotices = null,
+}: {
+  alertCount: number;
+  memberships: boolean;
+  unreadNotices?: number | null;
+}) {
   const pathname = usePathname();
-  const items: NavItem[] = adminNav(memberships).map((item) => (item.href === "/admin" ? { ...item, badge: alertCount } : item));
+  const items: NavItem[] = adminNav(memberships).map((item) => ({
+    ...item,
+    badge: noticesBadgeFor(item.href, unreadNotices, alertCount),
+  }));
   return (
     <nav aria-label="Menú del panel" className="flex flex-row flex-wrap gap-1.5 md:flex-col">
       {items.map((item) => {
@@ -23,7 +34,10 @@ export function AdminNav({ alertCount, memberships }: { alertCount: number; memb
           >
             {item.label}
             {item.badge && item.badge > 0 ? (
-              <span aria-label={`${item.badge} alertas sin resolver`} className="rounded-full bg-primary px-2 py-0.5 text-xs tabular-nums text-primary-foreground">
+              <span
+                aria-label={item.href === "/admin/avisos" ? `${item.badge} avisos sin leer` : `${item.badge} alertas sin resolver`}
+                className="rounded-full bg-primary px-2 py-0.5 text-xs tabular-nums text-primary-foreground"
+              >
                 {item.badge}
               </span>
             ) : null}

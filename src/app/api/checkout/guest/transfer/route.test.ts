@@ -3,19 +3,24 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const mocks = vi.hoisted(() => ({
+  sendStaffNotification: vi.fn(async () => {}),
   forward: new Map<string, string>(),
   catalog: { findLaunchOffer: vi.fn(async (plan: string) => (plan === "block" ? mocks.OFFER : null)) },
   mailer: { sendTransferInstructions: vi.fn<(instructions: { to: string; reference: string; amountMxn: number; account: unknown; instructionsUrl: string; startsOn?: string }) => Promise<void>>(async () => {}) },
   OFFER: { id: "offer-1", programId: "program-1", title: "Un bloque", priceMxn: 899, accessMonths: 12, isActive: true },
   program: { access_from: "2027-01-15" as string | null },
   rpc: vi.fn(async () => ({
-    data: { provider_session_id: "MS-ABCD1234", amount_mxn: "899.00", status: "pending", program_id: "program-1", email: "ana@correo.com" },
+    data: { id: "pay-g1", provider_session_id: "MS-ABCD1234", amount_mxn: "899.00", status: "pending", program_id: "program-1", email: "ana@correo.com" },
     error: null,
   })),
   settings: { transfer_enabled: true, clabe: "012180001234567891", bank: "BBVA", recipient: "Movimiento Sano" },
 }));
 
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
+vi.mock("@/features/notifications/infrastructure/server-notifications", () => ({
+  sendNotification: vi.fn(async () => {}),
+  sendStaffNotification: mocks.sendStaffNotification,
+}));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => ({ get: (name: string) => mocks.forward.get(name) ?? null })) }));
 vi.mock("@/shared/infrastructure/supabase/service", () => ({
   createServiceSupabase: vi.fn(() => ({
@@ -97,6 +102,24 @@ describe("POST /api/checkout/guest/transfer", () => {
     const response = await post(JSON.stringify({ email: "ana@correo.com", plan: "block" }), { "content-type": "application/json", accept: "application/json" });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ reference: "MS-ABCD1234" });
+  });
+
+  it("notifies staff of the pending transfer once the payment row is recorded", async () => {
+    mocks.sendStaffNotification.mockClear();
+    await post(JSON.stringify({ email: "ana@correo.com", plan: "block" }), { "content-type": "application/json", accept: "application/json" });
+    expect(mocks.sendStaffNotification).toHaveBeenCalledTimes(1);
+    expect(mocks.sendStaffNotification).toHaveBeenCalledWith({
+      kind: "staff.transfer_pending",
+      data: { reference: "MS-ABCD1234", amount: "$899.00", email: "ana@correo.com" },
+      dedupKey: "transfer-pending:pay-g1",
+    });
+  });
+
+  it("does not notify staff when the transfer request was refused", async () => {
+    mocks.sendStaffNotification.mockClear();
+    mocks.rpc.mockRejectedValueOnce(Object.assign(new Error("transfers are disabled"), { code: "55000" }));
+    await post(form({ email: "ana@correo.com", plan: "block" }), { "content-type": "application/x-www-form-urlencoded" });
+    expect(mocks.sendStaffNotification).not.toHaveBeenCalled();
   });
 
   it("sends a form validation error back to the landing with a short code", async () => {

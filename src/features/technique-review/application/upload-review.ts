@@ -1,3 +1,5 @@
+import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
+import { sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
 import { reviewDueAt } from "../domain/deadline";
 import { parseSubmission } from "../domain/submission";
 import type { ReviewUploadRepository, ReviewVideoStore, UploadPermission } from "./ports";
@@ -71,9 +73,24 @@ export async function submitReview(
 
     const dueAt = reviewDueAt(input.now);
     const sent = await deps.repository.submit(review.id, { ...submission.value, submittedAt: input.now, dueAt });
+    if (sent) await noticeReviewSubmitted(input.userId, review.id, submission.value.exercise);
     return sent ? { status: "submitted", dueAt: dueAt.toISOString() } : { status: "already_submitted" };
   } catch (error) {
     console.error("Could not submit the review", error);
     return { status: "unavailable" };
+  }
+}
+
+// The staff notice of a review waiting for an answer (push-notifications S2), sent only after the
+// review moved to submitted, and never able to fail the submission. The dedup key is the review's
+// id, and the student label is the account email /admin/revisiones shows for her row.
+async function noticeReviewSubmitted(userId: string, reviewId: string, exercise: string): Promise<void> {
+  try {
+    const { data, error } = await createServiceSupabase().auth.admin.getUserById(userId);
+    if (error) throw new Error(`Could not read the account of the submitted review: ${error.message}`, { cause: error });
+    const student = data?.user?.email || userId;
+    await sendStaffNotification({ kind: "staff.review_submitted", data: { student, exercise }, dedupKey: `review-submitted:${reviewId}` });
+  } catch (error) {
+    console.error("Could not record the submitted-review notice", error);
   }
 }

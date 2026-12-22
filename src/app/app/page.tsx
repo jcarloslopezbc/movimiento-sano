@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { loadHabitWeek } from "@/features/habits/ui/habit-data";
+import { EnableNotifications } from "@/features/notifications/ui/enable-notifications";
 import { loadWelcome } from "@/features/welcome/ui/welcome-data";
 import { WelcomeHeaderLink, WelcomeLink } from "@/features/welcome/ui/welcome-view";
 import { HabitWeekCard } from "@/features/habits/ui/habit-week";
@@ -12,6 +13,7 @@ import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { loadReviewLink } from "@/features/technique-review/ui/student-reviews-data";
 import { ReviewLink } from "@/features/technique-review/ui/student-reviews-view";
 import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
+import { readWebPushEnv } from "@/features/notifications/infrastructure/web-push-sender";
 import { loadToday } from "@/features/workout-session/ui/today-data";
 import { TodayView } from "@/features/workout-session/ui/today-view";
 
@@ -48,6 +50,15 @@ async function Today({ searchParams }: PageProps<"/app">) {
       }
     />
   );
+}
+
+// Activating notices on this phone (push-notifications T3): above the fold, before the welcome
+// and her workout. The VAPID public key is read here, per request; without keys the card renders
+// nothing on Today (the account screen keeps its quiet note).
+async function EnableNotices() {
+  await connection();
+  await requireOnboarded();
+  return <EnableNotifications publicKey={readWebPushEnv()?.publicKey ?? null} />;
 }
 
 // The program welcome, above the workout (odd/tasks/e14-wix-parity.md S2) while she has not opened it
@@ -96,6 +107,7 @@ export default function AppHome(props: PageProps<"/app">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10">
       <Suspense fallback={<TodaySkeleton />}>
+        <EnableNotices />
         <Welcome />
         <Today {...props} />
         <Habits />

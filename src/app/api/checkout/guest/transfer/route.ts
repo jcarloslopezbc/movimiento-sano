@@ -6,6 +6,8 @@ import { createRateLimiter } from "@/features/auth/application/rate-limiter";
 import { parseEmail } from "@/features/auth/domain/credentials";
 import { parseGuestPlan } from "@/features/enrollment/application/guest-checkout";
 import { accessToday } from "@/features/workout-session/domain/today";
+import { formatPrice } from "@/features/enrollment/domain/storefront";
+import { sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
 import { createSupabaseGuestOfferCatalog } from "@/features/enrollment/infrastructure/supabase-guest-offer-catalog";
 import { createResendGuestTransferMailer } from "@/features/enrollment/infrastructure/resend-guest-transfer-mailer";
 import { readResendEnv } from "@/features/enrollment/infrastructure/resend-transfer-mailer";
@@ -58,8 +60,16 @@ export async function POST(request: Request) {
       console.error(`Could not record the guest transfer of ${email.value}`, error);
       return reject("no_disponible", 503);
     }
-    const payment = data as { provider_session_id: string; amount_mxn: number | string; program_id: string };
+    const payment = data as { id: string; provider_session_id: string; amount_mxn: number | string; program_id: string; email: string | null };
     const reference = payment.provider_session_id;
+    // The staff notice of the pending transfer to validate (push-notifications S2), keyed by the
+    // payment row's id so a repeated request for the same pending payment dedupes. It runs after
+    // the row is recorded and can never fail the response (the helpers swallow their own errors).
+    await sendStaffNotification({
+      kind: "staff.transfer_pending",
+      data: { reference, amount: formatPrice(Number(payment.amount_mxn)), email: payment.email ?? "" },
+      dedupKey: `transfer-pending:${payment.id}`,
+    });
     const instructionsUrl = `${landingUrl}/lanzamiento/transferencia?ref=${reference}`;
     await sendInstructions(service, email.value, {
       reference,

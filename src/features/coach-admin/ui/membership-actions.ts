@@ -4,12 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { MEMBERSHIP_PAYMENT_TYPES, MEMBERSHIP_PERIODS } from "@/features/membership/domain/membership";
+import { formatPrice } from "@/features/enrollment/domain/storefront";
+import { sendNotification, sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
 import { requireStaff } from "@/features/profiles/ui/require-staff";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import type { FormState } from "./form-state";
 import { activeFieldName, deletePlanMessage, membershipTransferResultMessage, parsePlanInput, parsePriceGrid, parseProgramSelection, priceFieldName } from "./membership-validation";
 import { isUuid } from "./staff-content";
+import { readEmails } from "./payment-data";
 
 // Server Actions of /admin/membresias and the membership transfers of /admin/pagos
 // (odd/tasks/e18-membership.md S1, S2, S9). Each one checks the staff role first; RLS checks again.
@@ -119,8 +122,50 @@ async function reviewTransfer(action: "confirm" | "reject", paymentId: string): 
   revalidatePath(PAYMENTS_PATH);
   // `strict` selects raise no_data_found (P0002) for a payment that is not a transfer.
   if (error) return membershipTransferResultMessage(action, null, error.code === "P0002" || error.code === "02000" ? "P0002" : error.code);
-  const status = (data as { status?: unknown } | null)?.status;
+  const row = data as { id: string; status: string; user_id: string | null; plan_id: string; provider_ref: string; amount_mxn: number | string } | null;
+  if (row) {
+    if (action === "confirm") await noticeConfirmedTransfer(supabase, row);
+    else await noticeRejectedTransfer(row);
+  }
+  const status = (row as { status?: unknown } | null)?.status;
   return membershipTransferResultMessage(action, typeof status === "string" ? { status } : null);
+}
+
+// The notices of a confirmed membership transfer (push-notifications S2), sent after the RPC
+// already granted it, and never able to fail the action: every failure here is logged and swallowed.
+async function noticeConfirmedTransfer(
+  supabase: Awaited<ReturnType<typeof createServerSupabase>>,
+  row: { id: string; status: string; user_id: string | null; plan_id: string; amount_mxn: number | string },
+): Promise<void> {
+  if (row.status !== "paid") return;
+  try {
+    const { data: plan, error } = await supabase.from("membership_plans").select("title").eq("id", row.plan_id).maybeSingle();
+    if (error) throw new Error(`Could not read the plan of the confirmed membership transfer: ${error.message}`, { cause: error });
+    const title = (plan as { title: string } | null)?.title ?? "Programa";
+    const emails = await readEmails(row.user_id ? [row.user_id] : []);
+    const data = { program: title, amount: formatPrice(Number(row.amount_mxn)), email: row.user_id ? (emails.get(row.user_id) ?? row.user_id) : "Cuenta borrada" };
+    await sendStaffNotification({ kind: "staff.sale", data, dedupKey: `sale:${row.id}` });
+    if (row.user_id) {
+      await sendNotification({ kind: "student.payment_confirmed", data: { program: title }, recipients: [row.user_id], dedupKey: `payment-confirmed:${row.id}` });
+    }
+  } catch (error) {
+    console.error("Could not record the confirmed membership-transfer notice", error);
+  }
+}
+
+// Her notice that the transfer did not pass validation (push-notifications S1).
+async function noticeRejectedTransfer(row: { id: string; status: string; user_id: string | null; provider_ref: string }): Promise<void> {
+  if (row.status !== "failed" || !row.user_id) return;
+  try {
+    await sendNotification({
+      kind: "student.payment_rejected",
+      data: { reference: row.provider_ref },
+      recipients: [row.user_id],
+      dedupKey: `payment-rejected:${row.id}`,
+    });
+  } catch (error) {
+    console.error("Could not record the rejected membership-transfer notice", error);
+  }
 }
 
 export async function confirmMembershipTransferAction(paymentId: string): Promise<FormState> {

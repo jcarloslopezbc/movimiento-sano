@@ -1,4 +1,29 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The staff notice needs the student's email: the service client reads the auth user by id.
+const noticeMocks = vi.hoisted(() => ({
+  sendStaffNotification: vi.fn(async () => {}),
+  accountEmail: "alumna@example.com" as string | null,
+  lookupFails: false,
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/shared/infrastructure/supabase/service", () => ({
+  createServiceSupabase: vi.fn(() => ({
+    auth: {
+      admin: {
+        getUserById: async () => {
+          if (noticeMocks.lookupFails) throw new Error("auth down");
+          return { data: { user: noticeMocks.accountEmail ? { email: noticeMocks.accountEmail } : null } };
+        },
+      },
+    },
+  })),
+}));
+vi.mock("@/features/notifications/infrastructure/server-notifications", () => ({
+  sendNotification: vi.fn(async () => {}),
+  sendStaffNotification: noticeMocks.sendStaffNotification,
+}));
 
 import type { OwnReview, ReviewUploadRepository, ReviewVideoStore } from "./ports";
 import { prepareReviewUpload, submitReview } from "./upload-review";
@@ -120,5 +145,47 @@ describe("submitReview", () => {
     expect(await submitReview(fakes({ id: "r1", status: "answered", videoId: "v1" }), input)).toEqual({ status: "already_submitted" });
     const raced = fakes({ ...WAITING, videoId: "v1" }, { submit: vi.fn(async () => false) });
     expect(await submitReview(raced, input)).toEqual({ status: "already_submitted" });
+  });
+
+  describe("the staff notice of the review to answer", () => {
+    beforeEach(() => {
+      noticeMocks.sendStaffNotification.mockClear();
+      noticeMocks.accountEmail = "alumna@example.com";
+      noticeMocks.lookupFails = false;
+    });
+
+    it("notifies staff once the review is sent, labelled like /admin/revisiones does", async () => {
+      await submitReview(fakes({ ...WAITING, videoId: "v1" }), input);
+      expect(noticeMocks.sendStaffNotification).toHaveBeenCalledTimes(1);
+      expect(noticeMocks.sendStaffNotification).toHaveBeenCalledWith({
+        kind: "staff.review_submitted",
+        data: { student: "alumna@example.com", exercise: "Sentadilla" },
+        dedupKey: "review-submitted:r1",
+      });
+    });
+
+    it("sends nothing unless the review moved to submitted", async () => {
+      for (const deps of [fakes(), fakes({ id: "r1", status: "submitted", videoId: "v1" }), fakes({ ...WAITING, videoId: "v1" }, { submit: vi.fn(async () => false) })]) {
+        await submitReview(deps, input);
+        expect(noticeMocks.sendStaffNotification).not.toHaveBeenCalled();
+      }
+    });
+
+    it("keeps her user id as the label when the account email cannot be read", async () => {
+      noticeMocks.accountEmail = null;
+      await submitReview(fakes({ ...WAITING, videoId: "v1" }), input);
+      expect(noticeMocks.sendStaffNotification).toHaveBeenCalledWith({
+        kind: "staff.review_submitted",
+        data: { student: "u1", exercise: "Sentadilla" },
+        dedupKey: "review-submitted:r1",
+      });
+    });
+
+    it("still returns the submitted result when the notice cannot be recorded", async () => {
+      noticeMocks.lookupFails = true;
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(await submitReview(fakes({ ...WAITING, videoId: "v1" }), input)).toEqual({ status: "submitted", dueAt: new Date("2026-12-10T16:00:00Z").toISOString() });
+      expect(noticeMocks.sendStaffNotification).not.toHaveBeenCalled();
+    });
   });
 });
