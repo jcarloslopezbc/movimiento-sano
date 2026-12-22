@@ -107,9 +107,12 @@ type EnrollmentRow = {
 
 const ENROLLMENT_LIMIT = 1000;
 
-// Same rule as `generate_alerts()` for who counts as active: status active, started, not ended, program
-// published. A student with several enrollments counts once, by the one she chose, else the latest
-// started (the rule of the Today and Progress screens).
+// Who counts as active on the dashboard: status active, not ended, program published, whether or
+// not the program has started yet (pre-start enrollments, like the 2027-01-15 launch, count so the
+// coach sees who has already enrolled; decision 2026-12-22). `generate_alerts()` keeps its
+// starts_on <= today rule. A student with several enrollments counts once: an enrollment she has
+// already started beats a pre-start one; within the same kind, the one she chose, else the latest
+// started (the rule of the Today and Progress screens for started ones).
 export function createSupabaseDashboardSource(
   supabase: SupabaseClient,
   collaborators: { emails: Emails; pendingTransfers: DashboardSource["pendingTransfers"] },
@@ -121,7 +124,6 @@ export function createSupabaseDashboardSource(
         .select("id, user_id, program_id, starts_on, created_at, program:programs!inner(title)")
         .eq("status", "active")
         .eq("program.is_published", true)
-        .lte("starts_on", today)
         .or(`ends_on.is.null,ends_on.gte.${today}`)
         // The program she chose to continue, else the latest started.
         .order("selected_at", { ascending: false, nullsFirst: false })
@@ -131,24 +133,31 @@ export function createSupabaseDashboardSource(
         .limit(ENROLLMENT_LIMIT);
       if (error) fail("list the active enrollments", error);
       const rows = (data as unknown as EnrollmentRow[]).filter((row) => row.program);
-      const seen = new Set<string>();
-      const students: ActiveStudent[] = [];
+      // One enrollment per student: the query already orders chosen first, else latest started. A
+      // pre-start enrollment (like a 2027-01-15 presale) represents her only when she has no
+      // started active enrollment, so a future purchase never hides her current program.
+      const byUser = new Map<string, EnrollmentRow[]>();
       for (const row of rows) {
-        if (seen.has(row.user_id) || !row.program) continue;
-        seen.add(row.user_id);
-        students.push({
-          userId: row.user_id,
-          enrollmentId: row.id,
-          programId: row.program_id,
-          programTitle: row.program.title,
-          startsOn: row.starts_on,
-          position: null,
-        });
+        const list = byUser.get(row.user_id);
+        if (list) list.push(row);
+        else byUser.set(row.user_id, [row]);
       }
-      // The query picks each student's program (chosen first); the list itself stays most recently
-      // started first, newest enrollment first on the same day, as the dashboard shows it.
-      const started = new Map(rows.map((row) => [row.id, `${row.starts_on}|${row.created_at}`]));
-      students.sort((a, b) => started.get(b.enrollmentId)!.localeCompare(started.get(a.enrollmentId)!));
+      const picked: EnrollmentRow[] = [];
+      for (const userRows of byUser.values()) {
+        const startedRows = userRows.filter((row) => row.starts_on <= today);
+        picked.push((startedRows.length > 0 ? startedRows : userRows)[0]!);
+      }
+      const students: ActiveStudent[] = picked.map((row) => ({
+        userId: row.user_id,
+        enrollmentId: row.id,
+        programId: row.program_id,
+        programTitle: row.program!.title,
+        startsOn: row.starts_on,
+        position: null,
+      }));
+      // The list stays most recently started first, newest enrollment first on the same day.
+      const order = new Map(picked.map((row) => [row.id, `${row.starts_on}|${row.created_at}`]));
+      students.sort((a, b) => order.get(b.enrollmentId)!.localeCompare(order.get(a.enrollmentId)!));
       // Her stored position and the enrollment holding it, as the Today screen reads them, for every
       // student in one call (odd/tasks/e21-week-by-completion.md S2).
       if (students.length > 0) {

@@ -9,6 +9,9 @@ export type RecentStudent = {
   userId: string;
   student: string;
   programTitle: string;
+  startsOn: string;
+  // Her program opens after today: shown as "Por empezar" and "Empieza el …" in the table.
+  notStarted: boolean;
   blockPosition: number | null;
   week: number | null;
   environment: "gym" | "home" | null;
@@ -89,17 +92,24 @@ export async function readCoachDashboard(dependencies: Dependencies, today: stri
     alerts,
     recent: shown.map((student, index) => {
       const figure = figures[index]!;
+      const kinds = openKinds.get(student.userId) ?? [];
+      const notStarted = student.startsOn > today;
       return {
         userId: student.userId,
         student: emails.get(student.userId) ?? student.userId,
         programTitle: student.programTitle,
+        startsOn: student.startsOn,
+        notStarted,
         blockPosition: figure.position?.blockPosition ?? null,
         week: figure.position?.weekInBlock ?? null,
         environment: figure.profile?.environment ?? null,
         level: figure.profile?.level ?? null,
         lastSessionAt: lastSessions.get(student.enrollmentId) ?? null,
         adherence: figure.percent,
-        status: studentAlertStatus(openKinds.get(student.userId) ?? []),
+        status:
+          kinds.length === 0 && notStarted
+            ? { label: "Por empezar", tone: "muted" }
+            : studentAlertStatus(kinds),
       };
     }),
   };
