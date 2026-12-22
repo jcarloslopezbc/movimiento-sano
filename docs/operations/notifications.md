@@ -1,0 +1,108 @@
+# Push notifications (PWA)
+
+Students get a notice when something of theirs needs an action in the app or in their program
+(confirmed or rejected payment, new week published, review answered, membership), and staff get the
+operational notices (sale or enrollment, a bank transfer that needs validation, a technique review
+whose answer is due, a student who reported pain). The in-app inbox (`/app/avisos`, `/admin`) is the
+source of truth: a notice is recorded there first, and the push is only the bell that rings. Push
+delivery never runs inside the payment path — the notice is recorded after the payment or action is
+already stored, and the cron sweep retries whatever a crashed request left. Spec:
+`odd/tasks/push-notifications.md` S1-S5.
+
+## How it works
+
+1. A trigger records a notice in `notifications` (one row per staff member or student, with a dedup
+   key), and `notification_deliveries` gets one row per live device.
+2. The server sends the push right after the response (`after()`), and a Coolify scheduled task
+   calls `GET /api/cron/notifications` every minute as the safety net: it dispatches due deliveries
+   (retries with backoff, notices queued for the morning, anything a crashed request left), and it
+   creates the due staff notices: transfer reminders, reported pain, reviews to answer.
+3. Dedup keys (`transfer-reminder:<payment_id>:<YYYY-MM-DD>`, `alert:<alert_id>`,
+   `review-due:<review_id>`) make the minute-by-minute scan safe: the store upserts with
+   `ON CONFLICT (user_id, dedup_key) DO NOTHING`, so a repeated run records nothing new. A
+   pending transfer unresolved for more than 24 h gets one reminder per day, created only from
+   08:00 Mexico City so it lands with the morning and not at midnight. Dead subscriptions (the
+   push service answering 404/410) are marked dropped and disabled.
+
+The cron answers `200` with a JSON summary even when a section fails (the next minute retries it):
+
+```json
+{ "dispatched": 3, "retried": 1, "dropped": 2, "reminders": 2, "alerts": 1, "reviewsDue": 0, "skipped": [], "errors": [] }
+```
+
+`dispatched`/`retried`/`dropped` are the delivery sweep's totals; `reminders`, `alerts` and
+`reviewsDue` are the staff notices the run sent for (the dedup key is what keeps a repeated run
+from recording the same notice twice). `skipped` reports sections that did nothing on purpose —
+missing VAPID keys, or the transfer reminders waiting for 08:00 Mexico City — and `errors` the
+sections that failed, with the status still 200. The route answers `500` only when it cannot run at
+all: `CRON_SECRET` not set (before that it is `500` for every request, never open), a wrong secret
+is `401`, or the collaborators could not be built. Watch the summary in the Coolify scheduled-task
+logs (`curl -fsS` fails the task on 401/500, not on a section error).
+
+## Environment (app service in Coolify)
+
+| Variable | Notes |
+| --- | --- |
+| `VAPID_PUBLIC_KEY` | Required for push. `npx web-push generate-vapid-keys`. |
+| `VAPID_PRIVATE_KEY` | Required for push (the private one of the same pair). |
+| `VAPID_SUBJECT` | Contact for the push service, as a `mailto:` URL (e.g. `mailto:pagos@mail.lauravizcaya.com`). |
+| `CRON_SECRET` | Required (already used by the alerts digest). |
+| `SUPABASE_SECRET_KEY` | Required (already used by the Stripe webhook). |
+
+Generate the VAPID pair once (`npx web-push generate-vapid-keys`) and set the three variables in
+Coolify. They are read server-side per request — one Docker image serves every environment and they
+are never `NEXT_PUBLIC_*`. To rotate them: generate a new pair, set both new values in Coolify,
+restart the app (the keys are read per request, no build is needed), and leave the old pair valid
+for a day or two if the push service still accepts it; every subscription keeps working because the
+subscription itself is independent of the VAPID keys. `.env.example` still needs these three lines
+(`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) added by hand.
+
+When the keys are absent, nothing breaks: notices keep landing in the inbox, the cron reports
+`"skipped": ["push delivery: VAPID keys are not configured…"]` and no delivery is attempted or
+claimed as sent.
+
+## Coolify scheduled task
+
+In the app resource: Scheduled Tasks, Add.
+
+- Name: `notifications-cron`
+- Command (runs inside the app container, so the secret comes from its own environment):
+
+  ```sh
+  sh -c 'curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/notifications'
+  ```
+
+  Use the port the container listens on. If the image has no `curl`, use
+  `node -e "fetch('http://127.0.0.1:3000/api/cron/notifications',{headers:{authorization:'Bearer '+process.env.CRON_SECRET}}).then(async r=>{console.log(r.status,await r.text());process.exit(r.ok?0:1)})"`.
+- Frequency: `* * * * *` (every minute; the sweep is cheap when nothing is due and the dedup keys
+  make overlaps harmless). Set the task timezone to UTC — the hour rules inside the sweep are
+  already Mexico City.
+- Container: the app.
+
+## Devices and iOS
+
+- A device registers itself from the permission card in the app; "Enviar aviso de prueba" sends a
+  test notice to that phone alone, so a student can confirm it works before anything real happens.
+- iOS only shows pushes inside the installed PWA (iOS 16.4+); otherwise the app shows the install
+  guide instead of the permission prompt. Sign-out deletes that device's subscription (and the
+  user's subscriptions), so a shared phone stops receiving.
+- Subscriptions the push service answers 404/410 (uninstalled, cleared data) are pruned: the
+  delivery is dropped and the subscription disabled, so they are never retried again.
+
+## Check it
+
+```sh
+curl -i -H "Authorization: Bearer $CRON_SECRET" https://<app-domain>/api/cron/notifications
+```
+
+Without the header the answer is `401`; with it, `200` and the summary above (twice in a row in the
+same minute answers the same counts for deliveries, while the dedup keys keep the notices at one
+per fact).
+
+## Known gaps (not in this phase)
+
+- F3 student calendar rules (check-in, advance week, published week, program start, new welcome,
+  finished block, review upload/answer, membership) — pending user approval.
+- F4 dashboard messages composer (audience, preview, schedule, history, caps) — pending.
+- Membership payment failure notice in the Stripe webhook (`invoice.payment_failed`) — pending,
+  waits for F3 and the Stripe event being enabled.
