@@ -15,7 +15,8 @@ export interface AlertRepository {
   saveSettings(settings: AlertSettings): Promise<void>;
 }
 
-// One student with an active enrollment today (the latest started when she has several).
+// One student with an active enrollment (started or pre-start, decision 2026-12-22). When she has
+// several, a started enrollment wins, then the one she chose, else the latest started.
 export type ActiveStudent = {
   userId: string;
   enrollmentId: string;

@@ -92,8 +92,8 @@ describe("readCoachDashboard", () => {
       TODAY,
     );
     expect(result.recent).toEqual([
-      { userId: "a", student: "a@example.com", programTitle: "Guía Anual", blockPosition: 1, week: 1, environment: "gym", level: "basic", lastSessionAt: "2026-12-04T14:30:00Z", adherence: 50, status: { label: "Alerta dolor", tone: "danger" } },
-      { userId: "b", student: "b@example.com", programTitle: "Guía Anual", blockPosition: 1, week: 1, environment: "gym", level: "basic", lastSessionAt: null, adherence: 100, status: { label: "Sin alertas", tone: "success" } },
+      { userId: "a", student: "a@example.com", programTitle: "Guía Anual", startsOn: "2026-12-01", notStarted: false, blockPosition: 1, week: 1, environment: "gym", level: "basic", lastSessionAt: "2026-12-04T14:30:00Z", adherence: 50, status: { label: "Alerta dolor", tone: "danger" } },
+      { userId: "b", student: "b@example.com", programTitle: "Guía Anual", startsOn: "2026-12-01", notStarted: false, blockPosition: 1, week: 1, environment: "gym", level: "basic", lastSessionAt: null, adherence: 100, status: { label: "Sin alertas", tone: "success" } },
     ]);
   });
 
@@ -108,6 +108,22 @@ describe("readCoachDashboard", () => {
     const longAgo = student("a", { startsOn: "2026-08-01", position: { blockPosition: 2, weekInBlock: 4 } });
     const result = await readCoachDashboard({ source: source([longAgo]), progress: progress({}), alerts: alerts([]) }, TODAY);
     expect(result.recent[0]).toMatchObject({ blockPosition: 2, week: 4 });
+  });
+
+  it("marks a student whose program starts later as enrolled and 'Por empezar', without adherence", async () => {
+    const future = student("a", { startsOn: "2027-01-15", position: null });
+    const result = await readCoachDashboard({ source: source([future]), progress: progress({}), alerts: alerts([]) }, TODAY);
+    expect(result.kpis.activeStudents).toBe(1);
+    expect(result.recent[0]).toMatchObject({
+      userId: "a",
+      startsOn: "2027-01-15",
+      notStarted: true,
+      blockPosition: null,
+      week: null,
+      adherence: null,
+      lastSessionAt: null,
+      status: { label: "Por empezar", tone: "muted" },
+    });
   });
 
   it("has no adherence for a student without a position, and none to average with nobody", async () => {

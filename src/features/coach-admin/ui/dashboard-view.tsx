@@ -7,6 +7,7 @@ import { ENVIRONMENT_LABELS, LEVEL_LABELS } from "./labels";
 
 const MONEY = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 const DATE = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
+const START_DATE = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "UTC" });
 
 const TONES: Record<StatusTone, string> = {
   danger: "bg-destructive/10 text-destructive",
@@ -36,7 +37,7 @@ function alertsNote(summary: CoachDashboard["kpis"]["unresolved"]): string {
 export function KpiCards({ kpis }: { kpis: CoachDashboard["kpis"] }) {
   return (
     <section aria-label="Indicadores principales" className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Kpi label="Alumnas activas" value={String(kpis.activeStudents)} note="Con inscripción vigente" />
+      <Kpi label="Alumnas activas" value={String(kpis.activeStudents)} note="Con inscripción activa" />
       <Kpi
         label="Adherencia promedio"
         value={kpis.averageAdherence === null ? "—" : `${kpis.averageAdherence}%`}
@@ -53,6 +54,7 @@ export function KpiCards({ kpis }: { kpis: CoachDashboard["kpis"] }) {
 }
 
 function place(student: RecentStudent): string {
+  if (student.notStarted) return `Empieza el ${START_DATE.format(new Date(`${student.startsOn}T00:00:00Z`))}`;
   return student.blockPosition === null ? "Aún sin bloque" : `Bloque ${student.blockPosition} · Sem ${student.week}`;
 }
 

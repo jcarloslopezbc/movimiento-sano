@@ -151,7 +151,7 @@ export function readTools({ content, alerts, dashboard, today }: AssistantToolDe
     }),
     defineTool({
       name: "get_active_students_summary",
-      description: "How many students have an active enrollment today, in total and per program.",
+      description: "How many students have an active enrollment (including programs that have not started yet), in total and per program.",
       kind: "read",
       properties: {},
       run: async () => {

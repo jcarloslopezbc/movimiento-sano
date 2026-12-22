@@ -36,9 +36,10 @@ function row(id: string, startsOn: string, selectedAt: string | null): Row {
 // does (nulls last on a descending order unless told otherwise) and honours `.limit()`.
 function fakeSupabase(rows: Row[], position: (target: string, program: string) => unknown[] = () => []): SupabaseClient {
   const orders: { column: string; ascending: boolean; nullsFirst: boolean }[] = [];
+  const filters: ((row: Row) => boolean)[] = [];
   let limit = Infinity;
   const result = () => {
-    const sorted = [...rows].sort((a, b) => {
+    const sorted = rows.filter((row) => filters.every((filter) => filter(row))).sort((a, b) => {
       for (const { column, ascending, nullsFirst } of orders) {
         const x = (a as unknown as Record<string, string | null>)[column] as string | null;
         const y = (b as unknown as Record<string, string | null>)[column] as string | null;
@@ -54,7 +55,10 @@ function fakeSupabase(rows: Row[], position: (target: string, program: string) =
   const builder: Record<string, unknown> = {
     select: () => builder,
     eq: () => builder,
-    lte: () => builder,
+    lte: (column: string, value: string) => {
+      filters.push((row) => String((row as unknown as Record<string, string | null>)[column]) <= value);
+      return builder;
+    },
     or: () => builder,
     order: (column: string, options?: { ascending?: boolean; nullsFirst?: boolean }) => {
       const ascending = options?.ascending ?? true;
@@ -122,6 +126,31 @@ describe.each(readers)("the active enrollment of $name", ({ activeId }) => {
   it("is the latest started among those chosen at the same moment", async () => {
     const rows = [row("a", "2026-12-01", "2026-12-08T10:00:00Z"), row("b", "2026-12-04", "2026-12-08T10:00:00Z")];
     expect(await activeId(rows)).toBe("b");
+  });
+});
+
+// Decision 2026-12-22: the dashboard also shows active enrollments whose program has not started
+// yet (the 2027-01-15 launch), so the coach sees who has already enrolled.
+describe("the coach dashboard before the program starts", () => {
+  it("includes an active enrollment that starts in the future", async () => {
+    const future = { ...row("future", "2027-01-15", null), user_id: "u1" };
+    const source = createSupabaseDashboardSource(fakeSupabase([future]), { emails: async () => new Map(), pendingTransfers: async () => [] as never });
+    expect(await source.activeStudents(today)).toEqual([expect.objectContaining({ enrollmentId: "future", userId: "u1", startsOn: "2027-01-15" })]);
+  });
+
+  // Verifier finding B1: a pre-start purchase must not hide the program she is already doing.
+  it("keeps her started enrollment over an unselected future one", async () => {
+    const current = { ...row("cur", "2026-10-01", null), user_id: "u1" };
+    const future = { ...row("fut", "2027-01-15", null), user_id: "u1" };
+    const source = createSupabaseDashboardSource(fakeSupabase([future, current]), { emails: async () => new Map(), pendingTransfers: async () => [] as never });
+    expect(await source.activeStudents(today)).toEqual([expect.objectContaining({ enrollmentId: "cur", userId: "u1", startsOn: "2026-10-01" })]);
+  });
+
+  it("keeps her chose current enrollment over a future one", async () => {
+    const current = { ...row("cur", "2026-10-01", "2026-12-01T00:00:00Z"), user_id: "u1" };
+    const future = { ...row("fut", "2027-01-15", null), user_id: "u1" };
+    const source = createSupabaseDashboardSource(fakeSupabase([future, current]), { emails: async () => new Map(), pendingTransfers: async () => [] as never });
+    expect(await source.activeStudents(today)).toEqual([expect.objectContaining({ enrollmentId: "cur", userId: "u1" })]);
   });
 });
 
