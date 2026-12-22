@@ -45,7 +45,7 @@ logs (`curl -fsS` fails the task on 401/500, not on a section error).
 | --- | --- |
 | `VAPID_PUBLIC_KEY` | Required for push. `npx web-push generate-vapid-keys`. |
 | `VAPID_PRIVATE_KEY` | Required for push (the private one of the same pair). |
-| `VAPID_SUBJECT` | Contact for the push service, as a `mailto:` URL (e.g. `mailto:pagos@mail.lauravizcaya.com`). |
+| `VAPID_SUBJECT` | Contact for the push service, as a `mailto:` URL (e.g. `mailto:lauravizcaya@movimientosano.online`). |
 | `CRON_SECRET` | Required (already used by the alerts digest). |
 | `SUPABASE_SECRET_KEY` | Required (already used by the Stripe webhook). |
 

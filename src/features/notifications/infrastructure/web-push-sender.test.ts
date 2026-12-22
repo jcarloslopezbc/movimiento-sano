@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 import { createWebPushSender, readWebPushEnv } from "./web-push-sender";
 import type { PushMessage, PushTarget } from "../application/ports";
 
-const env = { publicKey: "pub-key", privateKey: "priv-key", subject: "mailto:pagos@mail.lauravizcaya.com" };
+const env = { publicKey: "pub-key", privateKey: "priv-key", subject: "mailto:lauravizcaya@movimientosano.online" };
 const target: PushTarget = {
   endpoint: "https://push.example/device-1",
   p256dh: "p256dh-key",
@@ -27,7 +27,7 @@ describe("readWebPushEnv", () => {
     expect(readWebPushEnv({ VAPID_PUBLIC_KEY: "pub", VAPID_PRIVATE_KEY: "priv" })).toEqual({
       publicKey: "pub",
       privateKey: "priv",
-      subject: "mailto:pagos@mail.lauravizcaya.com",
+      subject: "mailto:lauravizcaya@movimientosano.online",
     });
     expect(
       readWebPushEnv({ VAPID_PUBLIC_KEY: "pub", VAPID_PRIVATE_KEY: "priv", VAPID_SUBJECT: "mailto:hola@b.mx" })

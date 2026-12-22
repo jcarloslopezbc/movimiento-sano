@@ -6,7 +6,8 @@ import type { PushMessage, PushResult, PushSender, PushTarget } from "../applica
 
 export type WebPushEnv = { publicKey: string; privateKey: string; subject: string };
 
-const DEFAULT_SUBJECT = "mailto:pagos@mail.lauravizcaya.com";
+// A mailbox the team reads: push services write here if they see a problem with our pushes.
+const DEFAULT_SUBJECT = "mailto:lauravizcaya@movimientosano.online";
 
 // Read at runtime, per request (never NEXT_PUBLIC_*): one Docker image serves every environment
 // and the VAPID keys only exist in Coolify (push-notifications S5).
