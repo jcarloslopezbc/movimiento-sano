@@ -44,7 +44,9 @@ function toPendingTransfer(row: PaymentRow, names: Map<string, string>): Pending
   };
 }
 
-const PENDING_COLUMNS = "id, amount_mxn, email, user_id, created_at";
+const PAYMENT_COLUMNS = "id, amount_mxn, email, user_id, created_at";
+// membership_payments has no email column: its buyer label falls back to the display name.
+const MEMBERSHIP_PAYMENT_COLUMNS = "id, amount_mxn, user_id, created_at";
 
 // Service-role adapter: RLS does not apply here, and every read below is a fixed, reviewed
 // statement — no request data reaches a query. Returns every pending transfer; the sweep decides
@@ -54,14 +56,14 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
     async pendingTransfers(): Promise<PendingTransfer[]> {
       const payments = await supabase
         .from("payments")
-        .select(`${PENDING_COLUMNS}, provider_session_id`)
+        .select(`${PAYMENT_COLUMNS}, provider_session_id`)
         .eq("provider", "transfer")
         .eq("status", "pending")
         .order("created_at", { ascending: true });
       if (payments.error) throw new Error(`pending payments read failed: ${payments.error.message}`, { cause: payments.error });
       const membershipPayments = await supabase
         .from("membership_payments")
-        .select(`${PENDING_COLUMNS}, provider_ref`)
+        .select(`${MEMBERSHIP_PAYMENT_COLUMNS}, provider_ref`)
         .eq("provider", "transfer")
         .eq("status", "pending")
         .order("created_at", { ascending: true });
@@ -69,7 +71,11 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
 
       const rows: PaymentRow[] = [
         ...((payments.data ?? []) as (PaymentRow & { provider_session_id: string })[]).map((row) => ({ ...row, reference: row.provider_session_id })),
-        ...((membershipPayments.data ?? []) as (PaymentRow & { provider_ref: string })[]).map((row) => ({ ...row, reference: row.provider_ref })),
+        ...((membershipPayments.data ?? []) as (Omit<PaymentRow, "email"> & { provider_ref: string })[]).map((row) => ({
+          ...row,
+          email: null,
+          reference: row.provider_ref,
+        })),
       ];
       const names = await displayNames(supabase, rows.flatMap((row) => (row.user_id ? [row.user_id] : [])));
       return rows.map((row) => toPendingTransfer(row, names));
