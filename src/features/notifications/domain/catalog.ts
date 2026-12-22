@@ -1,0 +1,157 @@
+// Catalogue of every notice the app can send (odd/tasks/push-notifications.md S1, S2): one place
+// for the audience, the priority, the wording and the deep link of each kind. Pure data, no I/O.
+
+export const TITLE_MAX = 60;
+export const BODY_MAX = 160;
+
+export type NoticeAudience = "student" | "staff";
+export type NoticePriority = "normal" | "urgent";
+
+export type Notice = {
+  title: string;
+  body: string;
+  url: string;
+};
+
+export type NoticeData = {
+  "staff.sale": { program: string; amount: string; email: string };
+  "staff.enrollment": { student: string; program: string };
+  "staff.transfer_pending": { reference: string; amount: string; email: string };
+  "staff.transfer_reminder": { reference: string; amount: string; email: string; days: number };
+  "staff.review_submitted": { student: string; exercise: string };
+  "staff.review_due": { student: string; exercise: string };
+  "staff.pain_reported": { student: string; zones: string };
+  "student.payment_confirmed": { program: string };
+  "student.payment_rejected": { reference: string };
+};
+
+export type NoticeKind = keyof NoticeData;
+
+type NoticeSpec<K extends NoticeKind> = {
+  audience: NoticeAudience;
+  priority: NoticePriority;
+  build(data: NoticeData[K]): Notice;
+};
+
+const trim = (value: string) => value.replace(/\s+/g, " ").trim();
+
+// Keeps a notice inside what a phone shows without cutting a word in half.
+export function fit(value: string, max: number): string {
+  const text = trim(value);
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  const base = lastSpace > max * 0.5 ? cut.slice(0, lastSpace) : cut;
+  return `${base.trimEnd()}…`;
+}
+
+// Payment references are `MS-XXXXXXXX` (request_transfer): keep the path safe whatever arrives.
+const transferPath = (reference: string) => `/app/compra/transferencia/${encodeURIComponent(trim(reference))}`;
+
+const student = (notice: Notice): Notice => {
+  if (!/^\/app(\/|$)/.test(notice.url)) throw new Error(`student notice must stay inside /app: ${notice.url}`);
+  return notice;
+};
+
+const staff = (notice: Notice): Notice => {
+  if (!/^\/admin(\/|$)/.test(notice.url)) throw new Error(`staff notice must stay inside /admin: ${notice.url}`);
+  return notice;
+};
+
+export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
+  "staff.sale": {
+    audience: "staff",
+    priority: "urgent",
+    build: ({ program, amount, email }) =>
+      staff({
+        title: "Nueva venta",
+        body: fit(`${program} · ${amount} · ${email}`, BODY_MAX),
+        url: "/admin/pagos",
+      }),
+  },
+  "staff.enrollment": {
+    audience: "staff",
+    priority: "urgent",
+    build: ({ student: name, program }) =>
+      staff({
+        title: "Nueva inscripción",
+        body: fit(`${name} · ${program}`, BODY_MAX),
+        url: "/admin/inscripciones",
+      }),
+  },
+  "staff.transfer_pending": {
+    audience: "staff",
+    priority: "urgent",
+    build: ({ reference, amount, email }) =>
+      staff({
+        title: "Transferencia por validar",
+        body: fit(`${reference} · ${amount} · ${email}`, BODY_MAX),
+        url: "/admin/pagos",
+      }),
+  },
+  "staff.transfer_reminder": {
+    audience: "staff",
+    priority: "normal",
+    build: ({ reference, amount, email, days }) =>
+      staff({
+        title: "Transferencia sin validar",
+        body: fit(`${reference} · ${amount} · ${email} · ${days} días`, BODY_MAX),
+        url: "/admin/pagos",
+      }),
+  },
+  "staff.review_submitted": {
+    audience: "staff",
+    priority: "urgent",
+    build: ({ student: name, exercise }) =>
+      staff({
+        title: "Revisión técnica por responder",
+        body: fit(`${name} · ${exercise}`, BODY_MAX),
+        url: "/admin/revisiones",
+      }),
+  },
+  "staff.review_due": {
+    audience: "staff",
+    priority: "normal",
+    build: ({ student: name, exercise }) =>
+      staff({
+        title: "Revisión técnica vence mañana",
+        body: fit(`${name} · ${exercise}`, BODY_MAX),
+        url: "/admin/revisiones",
+      }),
+  },
+  "staff.pain_reported": {
+    audience: "staff",
+    priority: "urgent",
+    build: ({ student: name, zones }) =>
+      staff({
+        title: "Dolor reportado",
+        body: fit([name, zones].filter((part) => part.trim()).join(" · "), BODY_MAX),
+        url: "/admin/alertas",
+      }),
+  },
+  "student.payment_confirmed": {
+    audience: "student",
+    priority: "urgent",
+    build: ({ program }) =>
+      student({
+        title: "Pago confirmado",
+        body: fit(`${program} ya está activo.`, BODY_MAX),
+        url: "/app",
+      }),
+  },
+  "student.payment_rejected": {
+    audience: "student",
+    priority: "urgent",
+    build: ({ reference }) =>
+      student({
+        title: "Tu transferencia no se pudo validar",
+        body: "Revisa los datos y escríbenos por WhatsApp.",
+        url: transferPath(reference),
+      }),
+  },
+};
+
+export function buildNotice<K extends NoticeKind>(kind: K, data: NoticeData[K]): Notice {
+  const notice = NOTICES[kind].build(data);
+  return { title: fit(notice.title, TITLE_MAX), body: fit(notice.body, BODY_MAX), url: notice.url };
+}
