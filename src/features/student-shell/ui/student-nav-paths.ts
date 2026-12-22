@@ -1,9 +1,11 @@
 // The student bottom navigation from the Stitch design: five tabs (Programas: what she bought and what is on sale), the check-in under "Hoy".
+// Avisos (push-notifications T3) is the sixth tab: her inbox, between Biblioteca and Cuenta.
 export const STUDENT_NAV = [
   { href: "/app", label: "Hoy" },
   { href: "/app/programas", label: "Programas" },
   { href: "/app/progreso", label: "Progreso" },
   { href: "/app/biblioteca", label: "Biblioteca" },
+  { href: "/app/avisos", label: "Avisos" },
   { href: "/app/cuenta", label: "Cuenta" },
 ] as const;
 

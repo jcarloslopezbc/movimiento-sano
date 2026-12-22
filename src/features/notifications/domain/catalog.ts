@@ -21,7 +21,9 @@ export type NoticeData = {
   "staff.review_submitted": { student: string; exercise: string };
   "staff.review_due": { student: string; exercise: string };
   "staff.pain_reported": { student: string; zones: string };
+  "staff.test": Record<string, never>;
   "student.test": Record<string, never>;
+  "student.enrollment_granted": { program: string };
   "student.payment_confirmed": { program: string };
   "student.payment_rejected": { reference: string };
 };
@@ -130,6 +132,16 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         url: "/admin/alertas",
       }),
   },
+  "staff.test": {
+    audience: "staff",
+    priority: "urgent",
+    build: () =>
+      staff({
+        title: "Avisos activados",
+        body: "Este dispositivo ya recibe avisos del panel.",
+        url: "/admin/avisos",
+      }),
+  },
   "student.test": {
     audience: "student",
     priority: "urgent",
@@ -138,6 +150,16 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         title: "Avisos activados",
         body: "Este teléfono ya recibe avisos de Movimiento Sano.",
         url: "/app/avisos",
+      }),
+  },
+  "student.enrollment_granted": {
+    audience: "student",
+    priority: "urgent",
+    build: ({ program }) =>
+      student({
+        title: "Ya tienes acceso",
+        body: fit(`${program} ya está activo.`, BODY_MAX),
+        url: "/app",
       }),
   },
   "student.payment_confirmed": {
@@ -165,4 +187,10 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
 export function buildNotice<K extends NoticeKind>(kind: K, data: NoticeData[K]): Notice {
   const notice = NOTICES[kind].build(data);
   return { title: fit(notice.title, TITLE_MAX), body: fit(notice.body, BODY_MAX), url: notice.url };
+}
+
+// The test-notice button picks the kind by the caller's role (push-notifications S5): the panel's
+// staff gets the staff test, anyone else the student one. Same roles as profiles/domain/role.
+export function testNoticeKind(role: string | null | undefined): "staff.test" | "student.test" {
+  return role === "coach" || role === "admin" ? "staff.test" : "student.test";
 }

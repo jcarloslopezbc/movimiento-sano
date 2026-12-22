@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { ADMIN_NAV, isCurrent } from "./admin-nav-paths";
+import { adminNav, isCurrent, ADMIN_NAV, noticesBadgeFor } from "./admin-nav-paths";
 
 describe("admin navigation", () => {
   it("links every existing admin section", () => {
     expect(ADMIN_NAV.map((item) => item.href)).toEqual(
-      expect.arrayContaining(["/admin", "/admin/biblioteca", "/admin/ejercicios", "/admin/inscripciones", "/admin/pagos", "/admin/programas", "/admin/alertas", "/admin/asistente", "/admin/soporte", "/admin/diario", "/admin/habitos"]),
+      expect.arrayContaining(["/admin", "/admin/biblioteca", "/admin/ejercicios", "/admin/inscripciones", "/admin/pagos", "/admin/programas", "/admin/alertas", "/admin/asistente", "/admin/soporte", "/admin/diario", "/admin/habitos", "/admin/avisos"]),
     );
+  });
+
+  it("words the notices entry and points it to the staff inbox", () => {
+    const item = ADMIN_NAV.find((entry) => entry.href === "/admin/avisos");
+    expect(item).toEqual({ href: "/admin/avisos", label: "Avisos" });
+  });
+
+  it("keeps the notices entry between the payments and the alert thresholds", () => {
+    const hrefs = ADMIN_NAV.map((item) => item.href);
+    expect(hrefs.indexOf("/admin/avisos")).toBe(hrefs.indexOf("/admin/pagos") + 1);
+    expect(hrefs.indexOf("/admin/alertas")).toBe(hrefs.indexOf("/admin/avisos") + 1);
   });
 
   it("links the memberships section after the programs, and keeps the previous entries in order", () => {
@@ -15,7 +26,7 @@ describe("admin navigation", () => {
     expect(hrefs.indexOf("/admin/membresias")).toBe(hrefs.indexOf("/admin/programas") + 1);
     expect(hrefs.filter((href) => href !== "/admin/membresias")).toEqual([
       "/admin", "/admin/programas", "/admin/ejercicios", "/admin/biblioteca", "/admin/inscripciones", "/admin/diario",
-      "/admin/habitos", "/admin/revisiones", "/admin/pagos", "/admin/alertas", "/admin/asistente", "/admin/soporte",
+      "/admin/habitos", "/admin/revisiones", "/admin/pagos", "/admin/avisos", "/admin/alertas", "/admin/asistente", "/admin/soporte",
     ]);
     expect(isCurrent("/admin/membresias", "/admin/membresias/abc")).toBe(true);
   });
@@ -30,6 +41,21 @@ describe("admin navigation", () => {
     expect(isCurrent("/admin/programas", "/admin/programas/abc/bloques/1")).toBe(true);
     expect(isCurrent("/admin/pagos", "/admin/pagos-extra")).toBe(false);
     expect(isCurrent("/admin/alertas", "/admin/biblioteca")).toBe(false);
+    expect(isCurrent("/admin/avisos", "/admin/avisos")).toBe(true);
+  });
+
+  it("puts the unread-notice badge on the notices entry only", () => {
+    const items = adminNav(true).map((item) => ({ ...item, badge: noticesBadgeFor(item.href, 7, 3) }));
+    expect(items.find((item) => item.href === "/admin/avisos")?.badge).toBe(7);
+    expect(items.find((item) => item.href === "/admin")?.badge).toBe(3);
+    expect(items.filter((item) => item.badge !== undefined).map((item) => item.href)).toEqual(["/admin", "/admin/avisos"]);
+  });
+
+  it("never draws a badge when the count is zero or unreadable", () => {
+    expect(noticesBadgeFor("/admin/avisos", 0, 0)).toBeUndefined();
+    expect(noticesBadgeFor("/admin/avisos", null, 0)).toBeUndefined();
+    expect(noticesBadgeFor("/admin", 0, 0)).toBeUndefined();
+    expect(noticesBadgeFor("/admin/pagos", 4, 2)).toBeUndefined();
   });
 });
 

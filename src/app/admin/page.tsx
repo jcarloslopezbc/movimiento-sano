@@ -7,6 +7,8 @@ import { loadDashboard } from "@/features/coach-admin/ui/alert-data";
 import { AlertInbox } from "@/features/coach-admin/ui/alert-inbox";
 import { KpiCards, RecentStudents } from "@/features/coach-admin/ui/dashboard-view";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
+import { loadUnreadCount } from "@/features/notifications/infrastructure/student-inbox";
+import Link from "next/link";
 
 // Static metadata reaches every visitor, students included (before the redirect), so the
 // title names the area, not the staff panel.
@@ -22,7 +24,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
   // Per-request content: the role is read from the database on every visit.
   await connection();
   const filter = parseAlertFilter(await searchParams);
-  const { email, role, today, dashboard } = await loadDashboard();
+  const [{ email, role, today, dashboard }, unreadNotices] = await Promise.all([loadDashboard(), loadUnreadCount()]);
   const day = DAY.format(new Date(`${today}T00:00:00Z`));
   return (
     <>
@@ -32,6 +34,15 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
         <p className="text-muted-foreground">
           Entraste como <strong className="text-foreground">{email}</strong> ({role}).
         </p>
+        {unreadNotices && unreadNotices > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Tienes {unreadNotices} {unreadNotices === 1 ? "aviso" : "avisos"} sin leer en{" "}
+            <Link href="/admin/avisos" className="font-bold underline-offset-4 hover:underline">
+              Avisos
+            </Link>
+            .
+          </p>
+        ) : null}
       </header>
       <KpiCards kpis={dashboard.kpis} />
       <Card id="alertas">

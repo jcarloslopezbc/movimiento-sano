@@ -160,6 +160,14 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
 
 export async function signOutAction() {
   const supabase = await createServerSupabase();
+  // The global sign-out ends her sessions on every device, so her subscriptions go too and a
+  // shared phone stops receiving her notices (push-notifications S5). Run with her session client
+  // before the session ends, and never let it block the sign-out itself.
+  try {
+    await supabase.rpc("delete_my_push_subscriptions");
+  } catch (error) {
+    console.error("Could not delete her push subscriptions", error);
+  }
   // Global sign-out ends the student's sessions on every device. If the Auth API call
   // fails, still clear this device's cookies so the button always signs out here.
   const { error } = await supabase.auth.signOut();

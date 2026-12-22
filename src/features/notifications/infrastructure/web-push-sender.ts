@@ -1,6 +1,6 @@
 import "server-only";
 
-import webpush from "web-push";
+import { sendNotification as webPushSendNotification } from "web-push";
 
 import type { PushMessage, PushResult, PushSender, PushTarget } from "../application/ports";
 
@@ -22,11 +22,11 @@ export function readWebPushEnv(
 type SendPush = (
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
   payload: string,
-  options: Parameters<typeof webpush.sendNotification>[2],
+  options: Parameters<typeof webPushSendNotification>[2],
 ) => Promise<unknown>;
 
 const defaultSend: SendPush = (subscription, payload, options) =>
-  webpush.sendNotification(subscription, payload, options);
+  webPushSendNotification(subscription, payload, options);
 
 export function createWebPushSender(env: WebPushEnv, send: SendPush = defaultSend): PushSender {
   return {

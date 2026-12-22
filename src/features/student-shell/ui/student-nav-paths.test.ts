@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 import { currentTab, needsConnection, showsStudentNav, STUDENT_NAV } from "./student-nav-paths";
 
 describe("student bottom nav", () => {
-  it("has the five tabs in order", () => {
+  it("has the six tabs in order", () => {
     expect(STUDENT_NAV.map((tab) => [tab.label, tab.href])).toEqual([
       ["Hoy", "/app"],
       ["Programas", "/app/programas"],
       ["Progreso", "/app/progreso"],
       ["Biblioteca", "/app/biblioteca"],
+      ["Avisos", "/app/avisos"],
       ["Cuenta", "/app/cuenta"],
     ]);
   });
@@ -19,6 +20,7 @@ describe("student bottom nav", () => {
     expect(currentTab("/app/programas")).toBe("/app/programas");
     expect(currentTab("/app/progreso")).toBe("/app/progreso");
     expect(currentTab("/app/biblioteca")).toBe("/app/biblioteca");
+    expect(currentTab("/app/avisos")).toBe("/app/avisos");
     expect(currentTab("/app/cuenta")).toBe("/app/cuenta");
     expect(currentTab("/app/compra")).toBeNull();
   });
@@ -26,6 +28,7 @@ describe("student bottom nav", () => {
   it("is hidden during onboarding and the purchase flow", () => {
     expect(showsStudentNav("/app")).toBe(true);
     expect(showsStudentNav("/app/check-in")).toBe(true);
+    expect(showsStudentNav("/app/avisos")).toBe(true);
     expect(showsStudentNav("/app/cuenta")).toBe(true);
     // The Programas tab is a normal screen of the app, not a focused flow.
     expect(showsStudentNav("/app/programas")).toBe(true);
@@ -41,7 +44,7 @@ describe("needsConnection", () => {
   const origin = "https://app.example";
 
   it("holds back the other screens of the app", () => {
-    for (const path of ["/app/progreso", "/app/biblioteca", "/app/cuenta", "/app/programas", "/app/check-in", "/app/bienvenida", "/app/revisiones"]) {
+    for (const path of ["/app/progreso", "/app/biblioteca", "/app/avisos", "/app/cuenta", "/app/programas", "/app/check-in", "/app/bienvenida", "/app/revisiones"]) {
       expect(needsConnection(new URL(path, origin), origin)).toBe(true);
     }
   });

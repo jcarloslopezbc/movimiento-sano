@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { EnableNotifications } from "@/features/notifications/ui/enable-notifications";
 import { signOutAction } from "@/features/auth/ui/actions";
 import { requireOnboarded } from "@/features/onboarding/ui/require-onboarded";
 import { loadSupportContact } from "@/features/support/ui/support-data";
@@ -17,6 +18,7 @@ import { ProfileCard } from "./profile-card";
 import { ProgramsCard } from "./programs-card";
 import { SecurityCard } from "./security-card";
 import { SupportCard } from "./support-card";
+import { readWebPushEnv } from "@/features/notifications/infrastructure/web-push-sender";
 
 // Per-request content: never prerendered, so no CDN or cache serves it without the proxy's session
 // check. A student who owes the onboarding is sent there first (staff are not).
@@ -39,6 +41,9 @@ export async function AccountScreen() {
       <PaymentsCard payments={account.payments} />
       {actions ? <SupportCard actions={actions} /> : null}
       <PrivacyCard />
+      {/* The activation of notices on this phone (push-notifications S5): the VAPID public key is
+          read here, per request, and stays null while the server has no keys. */}
+      <EnableNotifications publicKey={readWebPushEnv()?.publicKey ?? null} />
       {/* Who is signed in (for shared phones) and the sign-out, which first sends the sets left on
           this phone (odd/tasks/e5-workout-session.md S5). */}
       <div className="flex flex-col gap-3">

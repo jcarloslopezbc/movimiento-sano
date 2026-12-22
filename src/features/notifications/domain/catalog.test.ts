@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BODY_MAX, NOTICES, TITLE_MAX, buildNotice, fit, type NoticeData, type NoticeKind } from "./catalog";
+import { BODY_MAX, NOTICES, TITLE_MAX, buildNotice, fit, testNoticeKind, type NoticeData, type NoticeKind } from "./catalog";
 
 const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "staff.sale": { program: "Sistema de Fuerza Progresiva", amount: "$1,200", email: "ana@example.com" },
@@ -10,7 +10,9 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "staff.review_submitted": { student: "Ana López", exercise: "Sentadilla búlgara" },
   "staff.review_due": { student: "Ana López", exercise: "Sentadilla búlgara" },
   "staff.pain_reported": { student: "Ana López", zones: "lumbar, rodilla" },
+  "staff.test": {},
   "student.test": {},
+  "student.enrollment_granted": { program: "Sistema de Fuerza Progresiva" },
   "student.payment_confirmed": { program: "Sistema de Fuerza Progresiva" },
   "student.payment_rejected": { reference: "MS-AB12CD34" },
 };
@@ -50,6 +52,15 @@ describe("notice catalogue", () => {
     expect(odd.url).toBe("/app/compra/transferencia/..%2F..%2Fadmin");
   });
 
+  it("words the staff test notice for the panel and points it to the staff inbox", () => {
+    const notice = buildNotice("staff.test", {});
+    expect(notice.title).toBe("Avisos activados");
+    expect(notice.body).toBe("Este dispositivo ya recibe avisos del panel.");
+    expect(notice.url).toBe("/admin/avisos");
+    expect(NOTICES["staff.test"].priority).toBe("urgent");
+    expect(NOTICES["staff.test"].audience).toBe("staff");
+  });
+
   it("cuts a long body on a word boundary with an ellipsis instead of mid-word", () => {
     const long = "x".repeat(30) + " " + "palabra ".repeat(40);
     const cut = fit(long, BODY_MAX);
@@ -62,5 +73,23 @@ describe("notice catalogue", () => {
     expect(buildNotice("staff.sale", { program: "  Fuerza   progresiva ", amount: "$1", email: "a@b.mx" }).body).toBe(
       "Fuerza progresiva · $1 · a@b.mx",
     );
+  });
+});
+
+describe("test notice kind by caller role", () => {
+  it("gives staff the staff test and anyone else the student test", () => {
+    expect(testNoticeKind("coach")).toBe("staff.test");
+    expect(testNoticeKind("admin")).toBe("staff.test");
+    expect(testNoticeKind("student")).toBe("student.test");
+    expect(testNoticeKind(null)).toBe("student.test");
+    expect(testNoticeKind(undefined)).toBe("student.test");
+  });
+
+  it("keeps the chosen kind inside its own audience", () => {
+    for (const role of ["student", "coach", "admin", null, undefined] as const) {
+      const kind = testNoticeKind(role);
+      const expectedAudience = kind === "staff.test" ? "staff" : "student";
+      expect(NOTICES[kind].audience, String(role)).toBe(expectedAudience);
+    }
   });
 });
