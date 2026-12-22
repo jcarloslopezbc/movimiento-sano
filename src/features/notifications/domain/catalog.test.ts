@@ -61,6 +61,14 @@ describe("notice catalogue", () => {
     expect(NOTICES["staff.test"].audience).toBe("staff");
   });
 
+  it("never shows reported pain zones on the lock screen", () => {
+    const notice = buildNotice("staff.pain_reported", { student: "Ana López", zones: "lumbar, rodilla" });
+    expect(notice.title).toBe("Dolor reportado");
+    expect(notice.body).toBe("Ana López · revisa la alerta en el panel.");
+    expect(notice.body).not.toContain("lumbar");
+    expect(notice.body).not.toContain("rodilla");
+  });
+
   it("cuts a long body on a word boundary with an ellipsis instead of mid-word", () => {
     const long = "x".repeat(30) + " " + "palabra ".repeat(40);
     const cut = fit(long, BODY_MAX);

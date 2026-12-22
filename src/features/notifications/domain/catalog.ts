@@ -125,10 +125,12 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
   "staff.pain_reported": {
     audience: "staff",
     priority: "urgent",
-    build: ({ student: name, zones }) =>
+    // The body is what the phone shows on the lock screen: the reported zones are health data and
+    // stay behind the panel, never in the visible text (S1).
+    build: ({ student: name }) =>
       staff({
         title: "Dolor reportado",
-        body: fit([name, zones].filter((part) => part.trim()).join(" · "), BODY_MAX),
+        body: fit(`${name} · revisa la alerta en el panel.`, BODY_MAX),
         url: "/admin/alertas",
       }),
   },

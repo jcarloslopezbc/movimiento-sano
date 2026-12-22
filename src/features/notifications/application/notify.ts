@@ -43,10 +43,20 @@ export async function notify<K extends NoticeKind>(
     createdBy: request.createdBy ?? null,
   }));
 
+  // Counted before inserting: the row this call is about to record has not been pushed yet, so it
+  // must not consume its own daily quota.
+  const now = (deps.now ?? (() => new Date()))();
+  const dayStart = cdmxDayStart(now);
+  const pushesToday = new Map<string, number>();
+  if (spec.audience === "student" && spec.priority === "normal") {
+    for (const userId of recipients) {
+      pushesToday.set(userId, await deps.store.countRegularStudentPushes(userId, dayStart));
+    }
+  }
+
   const inserted = await deps.store.insertNotifications(drafts);
   if (inserted.length === 0) return { notifications: 0, deliveries: 0 };
 
-  const now = (deps.now ?? (() => new Date()))();
   const subscriptions = await deps.store.activeSubscriptions(inserted.map((row) => row.userId));
   const byUser = new Map<string, string[]>();
   for (const subscription of subscriptions) {
@@ -56,18 +66,13 @@ export async function notify<K extends NoticeKind>(
   }
 
   // The daily cap only limits regular pushes to students; the inbox row always stays.
-  const dayStart = cdmxDayStart(now);
-  const pushesToday = new Map<string, number>();
   const deliveries: { notificationId: string; subscriptionId: string; nextAttemptAt: Date }[] = [];
 
   for (const row of inserted) {
     const regular = row.audience === "student" && row.priority === "normal";
     let plan = pushPlan(row.audience, row.priority, 0, now);
     if (regular) {
-      let count = pushesToday.get(row.userId);
-      if (count === undefined) {
-        count = await deps.store.countRegularStudentPushes(row.userId, dayStart);
-      }
+      const count = pushesToday.get(row.userId) ?? 0;
       plan = pushPlan(row.audience, row.priority, count, now);
       if (plan.push) pushesToday.set(row.userId, count + 1);
     }

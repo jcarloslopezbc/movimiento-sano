@@ -36,16 +36,20 @@ export function EnableNotifications({ publicKey }: { publicKey: string | null })
         iosStandalone: (navigator as Navigator & { standalone?: boolean }).standalone === true,
       });
       // A device that already subscribed re-registers quietly: a shared phone's last sign-in owns
-      // the endpoint, the same rule the registration RPC applies.
+      // the endpoint, the same rule the registration RPC applies. It only counts as active when
+      // the server confirms this account's registration (R3-001): a browser subscription alone can
+      // still belong to the previous sign-in, and then nobody could press "Activar" again.
       let subscribed = false;
       if (supported) {
         try {
           const registration = await navigator.serviceWorker.getRegistration();
           const existing = (await registration?.pushManager.getSubscription()) ?? null;
-          subscribed = existing !== null;
           if (existing && !cancelled) {
             const keys = subscriptionRegistration(existing);
-            if (keys) void registerPushSubscriptionAction(keys, navigator.userAgent).catch(() => undefined);
+            const registered = keys
+              ? await registerPushSubscriptionAction(keys, navigator.userAgent)
+              : null;
+            subscribed = registered?.status === "registered";
           }
         } catch {
           // Without a subscription state she can still press the button.
