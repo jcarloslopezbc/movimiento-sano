@@ -147,3 +147,42 @@ test("Android with the install prompt ready shows the install card at login", as
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Instalar app" })).toBeVisible();
 });
+
+// The staff panel is its own installable app (decision 2026-12-22): installing from /admin must
+// open /admin, not the student /app. A distinct id and start_url make it a separate home screen app.
+test("the staff panel has its own installable web app manifest", async ({ request }) => {
+  const response = await request.get("/admin.webmanifest");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toMatch(/manifest\+json/);
+
+  const manifest = await response.json();
+  expect(manifest).toMatchObject({
+    id: "/admin",
+    name: "Movimiento Sano · Panel",
+    short_name: "Panel",
+    lang: "es-MX",
+    start_url: "/admin",
+    scope: "/admin",
+    display: "standalone",
+    background_color: "#fff8f5",
+    theme_color: "#fff8f5",
+  });
+
+  const icons: ManifestIcon[] = manifest.icons;
+  expect(icons.map((icon) => `${icon.sizes} ${icon.purpose ?? "any"}`)).toEqual(
+    expect.arrayContaining(["192x192 any", "512x512 any", "512x512 maskable"]),
+  );
+  for (const icon of icons) {
+    const iconResponse = await request.get(icon.src);
+    expect(iconResponse.status(), icon.src).toBe(200);
+  }
+});
+
+test("the student app manifest offers a shortcut to the staff panel", async ({ request }) => {
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifest.shortcuts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ url: "/admin", name: expect.stringContaining("Panel") }),
+    ]),
+  );
+});

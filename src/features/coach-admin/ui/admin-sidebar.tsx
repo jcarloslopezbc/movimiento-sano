@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { requireStaff } from "@/features/profiles/ui/require-staff";
+import { InstallGuide } from "@/features/install/ui/install-guide";
 import { membershipsEnabled } from "@/shared/infrastructure/memberships-enabled";
 
 import { AdminNav } from "./admin-nav";
@@ -30,6 +31,8 @@ export async function AdminSidebar() {
         <Link href="/app" className="inline-flex min-h-11 items-center font-bold underline-offset-4 hover:underline">
           Ir a la app
         </Link>
+        {/* Installs the panel's own manifest (/admin.webmanifest), not the student app. */}
+        <InstallGuide variant="auth" />
       </div>
     </aside>
   );
