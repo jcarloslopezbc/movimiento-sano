@@ -6,19 +6,24 @@ import { Download } from "lucide-react";
 import { Button } from "@/shared/ui/primitives/button";
 
 import {
-  detectPlatform,
+  detectInstallContext,
   detectStandalone,
   dismissInstallGuide,
-  installGuideMode,
+  installGuidePresentation,
   installSteps,
   isInstallGuideDismissed,
+  type InstallBrowser,
   type InstallPlatform,
+  type InstallVariant,
 } from "../domain/install";
 import { promptInstall, readInstallPromptSnapshot, subscribeInstallPrompt } from "./install-prompt-store";
 
 // The guide lives in the page flow at the top of the student app, never over the content or the
 // bottom tabs: a fixed overlay intercepted clicks on mobile (e2e mobile-chrome failures).
 const GUIDE_PLACEMENT = "mx-auto my-3 w-[calc(100%-2rem)] max-w-2xl";
+// Inside the login/sign-up card the guide sits below the form, compact, so it never pushes the
+// main action out of the first screen.
+const AUTH_CARD = "rounded-lg border bg-muted/40 p-4";
 
 function readDismissed(): boolean {
   try {
@@ -36,7 +41,13 @@ function writeDismissed(): void {
   }
 }
 
-type GuideEnvironment = { platform: InstallPlatform; installed: boolean; dismissed: boolean };
+type GuideEnvironment = {
+  platform: InstallPlatform;
+  browser: InstallBrowser;
+  inApp: boolean;
+  installed: boolean;
+  dismissed: boolean;
+};
 
 // Browser-only signals (user agent, matchMedia, localStorage) live in an external store instead of
 // component state: the server HTML stays stable and the localStorage flag cannot leak into another
@@ -59,12 +70,14 @@ function dismissEnvironment() {
   notifyEnvironment();
 }
 
-function readEnvironment(): { platform: InstallPlatform; installed: boolean } {
+function readEnvironment(): Omit<GuideEnvironment, "dismissed"> {
+  const userAgent = navigator.userAgent;
+  const context = detectInstallContext({
+    userAgent,
+    maxTouchPoints: navigator.maxTouchPoints ?? 0,
+  });
   return {
-    platform: detectPlatform({
-      userAgent: navigator.userAgent,
-      maxTouchPoints: navigator.maxTouchPoints ?? 0,
-    }),
+    ...context,
     installed: detectStandalone({
       standaloneMedia: window.matchMedia?.("(display-mode: standalone)").matches ?? false,
       iosStandalone: (navigator as Navigator & { standalone?: boolean }).standalone === true,
@@ -72,11 +85,12 @@ function readEnvironment(): { platform: InstallPlatform; installed: boolean } {
   };
 }
 
-// Guided install on first entry to the signed-in app (odd/tasks/app-launch-sale.md T4, S4):
-// Android/Chromium runs the browser's own install dialog when available, iOS gets the
-// Compartir → Agregar a pantalla de inicio steps. It never blocks training: she can dismiss it
-// (remembered in localStorage) and a small floating button brings it back.
-export function InstallGuide() {
+// Guided install (odd/tasks/app-launch-sale.md T4, S4): Android/Chromium runs the browser's own
+// install dialog when available; iOS (and Android without the prompt event) gets the steps of her
+// browser, or "open in Safari/Chrome" when she is inside an in-app browser. In the app shell it
+// opens on its own (dismissible, remembered in localStorage); at login/sign-up it starts as a
+// small button except on Android when the native dialog is ready.
+export function InstallGuide({ variant = "app" }: { variant?: InstallVariant }) {
   const promptSnapshot = useSyncExternalStore(
     subscribeInstallPrompt,
     readInstallPromptSnapshot,
@@ -111,34 +125,42 @@ export function InstallGuide() {
   }, [dismiss]);
 
   const installed = Boolean(currentEnvironment?.installed) || promptSnapshot.installed;
-  const mode = currentEnvironment
-    ? installGuideMode({
+  const presentation = currentEnvironment
+    ? installGuidePresentation({
+        variant,
         platform: currentEnvironment.platform,
         installed,
-        // The floating button reopens the guide even though she dismissed it before.
-        dismissed: currentEnvironment.dismissed && !revealed,
+        dismissed: currentEnvironment.dismissed,
         canPrompt: promptSnapshot.canPrompt,
+        revealed,
       })
     : "hidden";
+  const showingCard = presentation === "prompt" || presentation === "steps";
 
   useEffect(() => {
-    if (mode === "hidden") return;
+    // In the app shell the banner announces itself: move focus into it. At login/sign-up it sits
+    // below the form and must not steal focus from the fields.
+    if (variant !== "app" || !showingCard) return;
     bannerRef.current?.focus({ preventScroll: true });
-  }, [mode]);
+  }, [variant, showingCard]);
 
   useEffect(() => {
-    if (mode === "hidden") return;
+    if (!showingCard) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") dismiss();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode, dismiss]);
+  }, [showingCard, dismiss]);
 
-  if (!currentEnvironment || installed || currentEnvironment.platform === "other") return null;
+  if (!currentEnvironment || installed || presentation === "hidden") return null;
 
-  if (mode !== "hidden") {
-    const steps = installSteps(currentEnvironment.platform);
+  const steps = installSteps(currentEnvironment.platform, {
+    browser: currentEnvironment.browser,
+    inApp: currentEnvironment.inApp,
+  });
+
+  if (showingCard) {
     return (
       <div
         ref={bannerRef}
@@ -146,12 +168,16 @@ export function InstallGuide() {
         role="dialog"
         aria-modal={false}
         aria-labelledby="install-guide-title"
-        className={`${GUIDE_PLACEMENT} rounded-xl border bg-card p-4 shadow-raised outline-none`}
+        className={
+          variant === "auth"
+            ? AUTH_CARD
+            : `${GUIDE_PLACEMENT} rounded-xl border bg-card p-4 shadow-raised outline-none`
+        }
       >
         <h2 id="install-guide-title" className="font-display text-base font-bold">
-          {mode === "prompt" ? "Instala Movimiento Sano en tu teléfono" : steps.title}
+          {presentation === "prompt" ? "Instala Movimiento Sano en tu teléfono" : steps.title}
         </h2>
-        {mode === "prompt" ? (
+        {presentation === "prompt" ? (
           <p className="mt-1 text-sm text-muted-foreground">Se abrirá como cualquier otra app de tu celular.</p>
         ) : (
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
@@ -164,7 +190,7 @@ export function InstallGuide() {
           <Button type="button" variant="ghost" size="sm" onClick={dismiss}>
             Ahora no
           </Button>
-          {mode === "prompt" && (
+          {presentation === "prompt" && (
             <Button type="button" size="sm" onClick={install}>
               <Download aria-hidden={true} data-icon="inline-start" />
               Instalar app
@@ -175,7 +201,19 @@ export function InstallGuide() {
     );
   }
 
-  // She dismissed the guide: a small in-flow way back in, without asking her every visit.
+  // Compact entry: at login/sign-up she taps it to open the guide; in the app shell it is the way
+  // back in after she dismissed the guide, without asking her again on every visit.
+  if (variant === "auth") {
+    return (
+      <div className="flex justify-center">
+        <Button type="button" variant="outline" size="touch" onClick={() => setRevealed(true)}>
+          <Download aria-hidden={true} data-icon="inline-start" />
+          Instalar app
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className={GUIDE_PLACEMENT}>
       <Button type="button" variant="secondary" size="sm" onClick={() => setRevealed(true)}>

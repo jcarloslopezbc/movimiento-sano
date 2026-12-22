@@ -4,6 +4,7 @@ import { EyeIcon, EyeOffIcon, KeyRoundIcon, MailIcon } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
+import { InstallGuide } from "@/features/install/ui/install-guide";
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import { Label } from "@/shared/ui/primitives/label";
@@ -91,6 +92,9 @@ export function LoginForm({
   const [humanReady, setHumanReady] = useState(false);
   const waitingForHuman = turnstileSiteKey !== null && !humanReady;
   const human = turnstileSiteKey ? <TurnstileField siteKey={turnstileSiteKey} onReadyChange={setHumanReady} /> : null;
+  // Install entry at the end of the form (below its main action), never on the code step where she
+  // is typing the emailed code.
+  const installGuide = <InstallGuide variant="auth" />;
 
   if (state.step === "signup") {
     return (
@@ -138,6 +142,7 @@ export function LoginForm({
             Ya tengo cuenta
           </Link>
         </div>
+        {installGuide}
       </form>
     );
   }
@@ -182,6 +187,7 @@ export function LoginForm({
             ¿Primera vez? Crear cuenta
           </Link>
         </div>
+        {installGuide}
       </form>
     );
   }
@@ -226,6 +232,7 @@ export function LoginForm({
             Entrar con un código
           </Button>
         </div>
+        {installGuide}
       </form>
     );
   }

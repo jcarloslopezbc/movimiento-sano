@@ -94,3 +94,56 @@ test("offline fallback page explains the missing connection", async ({ page }) =
     page.getByRole("heading", { level: 1, name: "Sin conexión" }),
   ).toBeVisible();
 });
+
+// Login and sign-up offer the install option below the form (decision 2026-12-21): on Android with
+// the browser's install prompt ready it shows the card; otherwise a small button opens the steps of
+// that browser. The code step stays quiet (covered by the domain rules + the form's step guard).
+test("login and sign-up offer the install option below the form on a phone", async ({ page }) => {
+  // Headless Chromium does not fire beforeinstallprompt; silence it anyway so the steps path is
+  // deterministic.
+  await page.addInitScript(() => {
+    window.addEventListener("beforeinstallprompt", (event) => event.stopImmediatePropagation(), true);
+  });
+
+  await page.goto("/login");
+  const submit = page.getByRole("button", { name: "Enviar código" });
+  const install = page.getByRole("button", { name: "Instalar app" });
+  await expect(submit).toBeVisible();
+  await expect(install).toBeVisible();
+  // The option sits below the form's main action, never above it.
+  const submitBox = (await submit.boundingBox())!;
+  const installBox = (await install.boundingBox())!;
+  expect(installBox.y).toBeGreaterThan(submitBox.y);
+
+  await install.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Instala Movimiento Sano en tu teléfono");
+  await expect(dialog).toContainText("Instalar aplicación");
+  await dialog.getByRole("button", { name: "Ahora no" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Instalar app" })).toBeVisible();
+
+  await page.goto("/registro");
+  await expect(page.getByRole("button", { name: "Crear cuenta" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Instalar app" })).toBeVisible();
+});
+
+test("Android with the install prompt ready shows the install card at login", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt") as Event & {
+      prompt: () => Promise<void>;
+      userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+    };
+    event.prompt = async () => {};
+    Object.defineProperty(event, "userChoice", { value: Promise.resolve({ outcome: "dismissed" }) });
+    window.dispatchEvent(event);
+  });
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Instala Movimiento Sano en tu teléfono");
+  await expect(dialog).toContainText("Se abrirá como cualquier otra app de tu celular.");
+  await dialog.getByRole("button", { name: "Instalar app" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Instalar app" })).toBeVisible();
+});
