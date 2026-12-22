@@ -69,6 +69,15 @@ begin
         failure_count = 0,
         updated_at = clock_timestamp();
 
+  -- A device that changed hands never delivers the previous owner's queued notices.
+  delete from public.notification_deliveries d
+  using public.notifications n, public.push_subscriptions s
+  where d.notification_id = n.id
+    and d.subscription_id = s.id
+    and s.endpoint = p_endpoint
+    and n.user_id <> v_user
+    and d.status = 'pending';
+
   delete from public.push_subscriptions
   where user_id = v_user
     and id not in (
@@ -228,10 +237,16 @@ as $$
   with claimed as (
     select d.id
     from public.notification_deliveries d
-    where d.status = 'pending' and d.next_attempt_at <= now()
+    join public.notifications n on n.id = d.notification_id
+    join public.push_subscriptions s on s.id = d.subscription_id
+    where d.status = 'pending'
+      and d.next_attempt_at <= now()
+      -- The device must still belong to the notice's recipient and still be live (R3-001, R3-003).
+      and s.user_id = n.user_id
+      and s.disabled_at is null
     order by d.next_attempt_at, d.created_at
     limit least(greatest(coalesce(p_limit, 25), 1), 200)
-    for update skip locked
+    for update of d skip locked
   ),
   leased as (
     update public.notification_deliveries d

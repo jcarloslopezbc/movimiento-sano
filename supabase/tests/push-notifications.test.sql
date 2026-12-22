@@ -3,7 +3,7 @@
 -- is readable and markable only by its recipient, and delivery rows are service-role only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(51);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000f01', 'push-a@test.local', '{}'),
@@ -195,6 +195,24 @@ select is((select count(*)::int from public.claim_notification_deliveries(10)), 
 select is((select endpoint from public.claim_notification_deliveries(10)), null::text,
   'the lease also hides the endpoint from the second claim');
 
+-- A device that changed hands never delivers the previous owner's queued notice (R3-001).
+insert into public.notification_deliveries (notification_id, subscription_id)
+  select '00000000-0000-0000-0000-000000000fa1', id
+  from public.push_subscriptions where endpoint = 'https://push.example/a-2'
+  on conflict (notification_id, subscription_id) do update set status = 'pending', next_attempt_at = now();
+update public.notification_deliveries set next_attempt_at = now() - interval '1 hour';
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000f02", "role": "authenticated"}';
+select lives_ok(
+  $$select public.register_push_subscription('https://push.example/a-2',
+    'BP5s1o1Fr6xkz9pQmvq1oMOq4Vd0o2Yb8jJ7xKcKkq0o1n2b3c4d5e6f7g8h9i0j1k2l3m4n5o6p7q8r9s0t',
+    'auth-b-9-0123456789')$$,
+  'a student registers the device that belonged to another account');
+reset role;
+select is((select count(*)::int from public.claim_notification_deliveries(10)), 0,
+  'the previous owner''s notice is not claimed for the new owner''s device');
+select is((select count(*)::int from public.notification_deliveries where status = 'pending'), 0,
+  'and it is dropped from the queue instead of waiting for that device');
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000f01", "role": "authenticated"}';
 select throws_ok($$select * from public.notification_deliveries$$, '42501', null,
