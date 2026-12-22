@@ -1,0 +1,187 @@
+import { describe, expect, it, vi } from "vitest";
+
+// The sale notices are wired in the route (the webhook use cases stay untouched), so this test
+// drives the repository the route hands to the handler and asserts what was notified afterwards.
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
+
+const mocks = vi.hoisted(() => ({
+  sendNotification: vi.fn(async () => {}),
+  sendStaffNotification: vi.fn(async () => {}),
+  repository: {
+    recordCheckout: vi.fn(async () => {}),
+    recordGuestCheckout: vi.fn(async () => {}),
+    recordMembershipCheckout: vi.fn(async () => {}),
+    recordSubscriptionInvoice: vi.fn(async () => {}),
+  },
+  reviews: { recordReviewPayment: vi.fn(async () => {}) },
+  // Scripted read-backs: one payments row and one membership_payments row per test.
+  paymentRow: null as unknown,
+  membershipRow: null as unknown,
+  authUsers: new Map<string, string | null>(),
+  handlerDeps: null as unknown,
+}));
+
+vi.mock("@/shared/infrastructure/supabase/service", () => ({
+  createServiceSupabase: vi.fn(() => ({
+    from: (table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const method of ["select", "eq"]) chain[method] = () => chain;
+      chain.maybeSingle = async () => ({ data: table === "payments" ? mocks.paymentRow : table === "membership_payments" ? mocks.membershipRow : null, error: null });
+      return chain;
+    },
+    auth: {
+      admin: {
+        getUserById: async (id: string) => ({ data: { user: mocks.authUsers.has(id) ? { email: mocks.authUsers.get(id) } : null } }),
+      },
+    },
+  })),
+}));
+
+vi.mock("@/features/notifications/infrastructure/server-notifications", () => ({
+  sendNotification: mocks.sendNotification,
+  sendStaffNotification: mocks.sendStaffNotification,
+}));
+
+vi.mock("@/features/enrollment/infrastructure/stripe-payment-gateway", () => ({
+  readStripeEnv: vi.fn(() => ({ secretKey: "sk_test_x", webhookSecret: "whsec_x", appUrl: "https://app.example", landingUrl: "https://www.lauravizcaya.com" })),
+  createStripePaymentGateway: vi.fn(() => ({})),
+  DEFAULT_LANDING_URL: "https://www.lauravizcaya.com",
+}));
+vi.mock("@/features/enrollment/infrastructure/resend-transfer-mailer", () => ({ readResendEnv: vi.fn(() => null) }));
+vi.mock("@/features/enrollment/infrastructure/resend-guest-purchase-mailer", () => ({ createResendGuestPurchaseMailer: vi.fn(() => null) }));
+vi.mock("@/features/enrollment/infrastructure/supabase-enrollment-repository", () => ({
+  createSupabaseEnrollmentRepository: vi.fn(() => mocks.repository),
+}));
+vi.mock("@/features/technique-review/infrastructure/supabase-review-payments", () => ({
+  createReviewPaymentRecorder: vi.fn(() => mocks.reviews),
+}));
+vi.mock("@/features/enrollment/ui/stripe-webhook", () => ({
+  handleStripeWebhook: vi.fn(async (_request: Request, deps: unknown) => {
+    mocks.handlerDeps = deps;
+    return Response.json({ received: true });
+  }),
+}));
+
+const { POST } = await import("./route");
+
+type PaymentRow = {
+  id: string;
+  status: string;
+  user_id: string | null;
+  email: string | null;
+  amount_mxn: number | string;
+  programs: { title: string } | null;
+};
+
+function paidProgramRow(overrides: Partial<PaymentRow> = {}): PaymentRow {
+  return { id: "pay-1", status: "paid", user_id: "user-1", email: null, amount_mxn: "899.00", programs: { title: "Sistema Fuerza Progresiva" }, ...overrides };
+}
+
+async function postWebhook() {
+  return POST(new Request("https://app.example/api/stripe/webhook", { method: "POST", body: "{}" }));
+}
+
+describe("POST /api/stripe/webhook — sale and payment notices", () => {
+  it("notifies staff of a paid program checkout and the buyer her confirmed payment", async () => {
+    mocks.paymentRow = paidProgramRow();
+    mocks.authUsers.set("user-1", "ana@correo.com");
+    await postWebhook();
+    const deps = mocks.handlerDeps as { repository: { recordCheckout: (checkout: unknown) => Promise<void> } };
+    await deps.repository.recordCheckout({ sessionId: "cs_1", userId: "user-1", offerId: "offer-1", amountMxn: 899, paid: true });
+
+    expect(mocks.sendStaffNotification).toHaveBeenCalledTimes(1);
+    expect(mocks.sendStaffNotification).toHaveBeenCalledWith({
+      kind: "staff.sale",
+      data: { program: "Sistema Fuerza Progresiva", amount: "$899.00", email: "ana@correo.com" },
+      dedupKey: "sale:pay-1",
+    });
+    expect(mocks.sendNotification).toHaveBeenCalledTimes(1);
+    expect(mocks.sendNotification).toHaveBeenCalledWith({
+      kind: "student.payment_confirmed",
+      data: { program: "Sistema Fuerza Progresiva" },
+      recipients: ["user-1"],
+      dedupKey: "payment-confirmed:pay-1",
+    });
+  });
+
+  it("labels a guest checkout like the payments screen does, without a student notice", async () => {
+    mocks.paymentRow = paidProgramRow({ user_id: null, email: "ana@correo.com" });
+    await postWebhook();
+    const deps = mocks.handlerDeps as { repository: { recordGuestCheckout: (checkout: unknown) => Promise<void> } };
+    await deps.repository.recordGuestCheckout({ sessionId: "cs_1", email: "ana@correo.com", offerId: "offer-1", amountMxn: 899, paid: true });
+
+    expect(mocks.sendStaffNotification).toHaveBeenCalledWith({
+      kind: "staff.sale",
+      data: { program: "Sistema Fuerza Progresiva", amount: "$899.00", email: "ana@correo.com (Invitada sin cuenta)" },
+      dedupKey: "sale:pay-1",
+    });
+    expect(mocks.sendNotification).not.toHaveBeenCalled();
+  });
+
+  it("notifies a paid membership checkout by its plan title", async () => {
+    mocks.membershipRow = { id: "mpay-1", status: "paid", user_id: "user-1", amount_mxn: "499.00", membership_plans: { title: "Membresía mensual" } };
+    mocks.authUsers.set("user-1", "ana@correo.com");
+    await postWebhook();
+    const deps = mocks.handlerDeps as { repository: { recordMembershipCheckout: (checkout: unknown) => Promise<void> } };
+    await deps.repository.recordMembershipCheckout({ sessionId: "cs_2", userId: "user-1", priceId: "price-1", amountMxn: 499, paid: true });
+
+    expect(mocks.sendStaffNotification).toHaveBeenCalledWith({
+      kind: "staff.sale",
+      data: { program: "Membresía mensual", amount: "$499.00", email: "ana@correo.com" },
+      dedupKey: "sale:mpay-1",
+    });
+    expect(mocks.sendNotification).toHaveBeenCalledWith({
+      kind: "student.payment_confirmed",
+      data: { program: "Membresía mensual" },
+      recipients: ["user-1"],
+      dedupKey: "payment-confirmed:mpay-1",
+    });
+  });
+
+  it("notifies a paid subscription invoice the same way, keyed by the payment row the invoice id names", async () => {
+    mocks.membershipRow = { id: "mpay-2", status: "paid", user_id: "user-1", amount_mxn: "499.00", membership_plans: { title: "Membresía mensual" } };
+    mocks.authUsers.set("user-1", "ana@correo.com");
+    await postWebhook();
+    const deps = mocks.handlerDeps as { repository: { recordSubscriptionInvoice: (invoice: unknown) => Promise<void> } };
+    await deps.repository.recordSubscriptionInvoice({ invoiceId: "in_1", subscriptionId: "sub_1", customerId: "cus_1", userId: "user-1", priceId: "price-1", amountMxn: 499, periodEnd: "2027-01-01" });
+
+    expect(mocks.sendStaffNotification).toHaveBeenCalledWith({
+      kind: "staff.sale",
+      data: { program: "Membresía mensual", amount: "$499.00", email: "ana@correo.com" },
+      dedupKey: "sale:mpay-2",
+    });
+    expect(mocks.sendNotification).toHaveBeenCalledWith({
+      kind: "student.payment_confirmed",
+      data: { program: "Membresía mensual" },
+      recipients: ["user-1"],
+      dedupKey: "payment-confirmed:mpay-2",
+    });
+  });
+
+  it("reuses the same dedup key when Stripe replays the event", async () => {
+    mocks.paymentRow = paidProgramRow();
+    mocks.authUsers.set("user-1", "ana@correo.com");
+    await postWebhook();
+    const deps = mocks.handlerDeps as { repository: { recordCheckout: (checkout: unknown) => Promise<void> } };
+    const checkout = { sessionId: "cs_1", userId: "user-1", offerId: "offer-1", amountMxn: 899, paid: true };
+    await deps.repository.recordCheckout(checkout);
+    await deps.repository.recordCheckout(checkout);
+
+    expect(mocks.sendStaffNotification).toHaveBeenCalledTimes(2);
+    expect(mocks.sendStaffNotification.mock.calls.every((call) => (call as unknown as [{ dedupKey: string }])[0].dedupKey === "sale:pay-1")).toBe(true);
+  });
+
+  it("stays silent for a payment the database did not pay or cannot be read back", async () => {
+    mocks.paymentRow = paidProgramRow({ status: "failed" });
+    await postWebhook();
+    const deps = mocks.handlerDeps as { repository: { recordCheckout: (checkout: unknown) => Promise<void> } };
+    await deps.repository.recordCheckout({ sessionId: "cs_1", userId: "user-1", offerId: "offer-1", amountMxn: 899, paid: true });
+    expect(mocks.sendStaffNotification).not.toHaveBeenCalled();
+    expect(mocks.sendNotification).not.toHaveBeenCalled();
+
+    // A read-back failure must never fail the webhook (Stripe would retry a recorded payment).
+    mocks.paymentRow = null;
+    await deps.repository.recordCheckout({ sessionId: "cs_1", userId: "user-1", offerId: "offer-1", amountMxn: 899, paid: true });
+    expect(mocks.sendStaffNotification).not.toHaveBeenCalled();
+  });
+});

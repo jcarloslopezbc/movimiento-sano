@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireStaff } from "@/features/profiles/ui/require-staff";
+import { sendNotification, sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
 import { createServerSupabase } from "@/shared/infrastructure/supabase/server";
 
 import { parseEnrollmentEdit, parseManualGrant, parsePosition } from "./enrollment-validation";
@@ -50,16 +51,20 @@ export async function grantEnrollmentAction(_previous: FormState, formData: Form
     return { status: "error", message, fieldErrors: { email: message }, values };
   }
 
-  const { error } = await supabase.from("enrollments").insert({
-    user_id: user.user_id,
-    program_id: parsed.value.programId,
-    status: "active",
-    source: "manual",
-    starts_on: parsed.value.startsOn,
-    ends_on: parsed.value.endsOn,
-    block_from: parsed.value.blockFrom,
-    block_to: parsed.value.blockTo,
-  });
+  const { data, error } = await supabase
+    .from("enrollments")
+    .insert({
+      user_id: user.user_id,
+      program_id: parsed.value.programId,
+      status: "active",
+      source: "manual",
+      starts_on: parsed.value.startsOn,
+      ends_on: parsed.value.endsOn,
+      block_from: parsed.value.blockFrom,
+      block_to: parsed.value.blockTo,
+    })
+    .select("id")
+    .single();
   if (error) {
     if (error.code === "23503") {
       const message = "Ese programa ya no existe. Recarga la página.";
@@ -68,7 +73,27 @@ export async function grantEnrollmentAction(_previous: FormState, formData: Form
     return { ...GENERIC, values };
   }
   revalidatePath(ENROLLMENTS_PATH);
+  await noticeManualGrant(supabase, { enrollmentId: (data as { id: string }).id, userId: user.user_id, email: parsed.value.email, programId: parsed.value.programId });
   return { status: "saved", message: "Inscripción creada." };
+}
+
+// The notices of a manual grant (push-notifications T4), sent after the enrollment already exists,
+// and never able to fail the action: every failure here is logged and swallowed. The staff notice
+// is the enrollment itself; the student gets the confirmed-payment kind (the catalogue has no
+// manual-grant kind) with the enrollment id as its dedup key.
+async function noticeManualGrant(
+  supabase: Awaited<ReturnType<typeof createServerSupabase>>,
+  grant: { enrollmentId: string; userId: string; email: string; programId: string },
+): Promise<void> {
+  try {
+    const { data: program, error } = await supabase.from("programs").select("title").eq("id", grant.programId).maybeSingle();
+    if (error) throw new Error(`Could not read the program of the manual grant: ${error.message}`, { cause: error });
+    const title = (program as { title: string } | null)?.title ?? "Programa";
+    await sendStaffNotification({ kind: "staff.enrollment", data: { student: grant.email, program: title }, dedupKey: `enrollment:${grant.enrollmentId}` });
+    await sendNotification({ kind: "student.enrollment_granted", data: { program: title }, recipients: [grant.userId], dedupKey: `enrollment-grant:${grant.enrollmentId}` });
+  } catch (error) {
+    console.error("Could not record the manual-grant notice", error);
+  }
 }
 
 export async function updateEnrollmentAction(enrollmentId: string, startsOn: string, _previous: FormState, formData: FormData): Promise<FormState> {

@@ -4,6 +4,31 @@ import { fakeEnrollmentRepository, OFFER } from "./fake-gateway.test-support";
 import { type TransferMailer, TransferRefusedError } from "./ports";
 import { requestTransfer } from "./request-transfer";
 
+// The staff notice reads the payment row's id by the reference the database issued.
+const mocks = vi.hoisted(() => ({
+  sendStaffNotification: vi.fn(async () => {}),
+  paymentIdRow: null as unknown,
+  readbackFails: false,
+}));
+
+vi.mock("@/shared/infrastructure/supabase/server", () => ({
+  createServerSupabase: vi.fn(async () => ({
+    from: (table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const method of ["select", "eq"]) chain[method] = () => chain;
+      chain.maybeSingle = async () => {
+        if (mocks.readbackFails) throw new Error("storage down");
+        return { data: table === "payments" ? mocks.paymentIdRow : null, error: null };
+      };
+      return chain;
+    },
+  })),
+}));
+vi.mock("@/features/notifications/infrastructure/server-notifications", () => ({
+  sendNotification: vi.fn(async () => {}),
+  sendStaffNotification: mocks.sendStaffNotification,
+}));
+
 describe("requestTransfer", () => {
   it("refuses a caller who is not signed in without touching storage", async () => {
     const repository = fakeEnrollmentRepository();
@@ -34,6 +59,54 @@ describe("requestTransfer", () => {
       }),
     });
     expect(await requestTransfer({ repository }, { userId: "u1", offerId: OFFER.id })).toEqual({ status: "unavailable" });
+  });
+
+  describe("the staff notice of the pending transfer", () => {
+    it("notifies staff once the pending payment is recorded, keyed by its payment id", async () => {
+      mocks.paymentIdRow = { id: "pay-9" };
+      mocks.readbackFails = false;
+      mocks.sendStaffNotification.mockClear();
+      const repository = fakeEnrollmentRepository();
+      expect(await requestTransfer({ repository }, { userId: "u1", email: "alumna@example.com", offerId: OFFER.id })).toEqual({
+        status: "requested",
+        reference: "MS-ABCD1234",
+      });
+      expect(mocks.sendStaffNotification).toHaveBeenCalledTimes(1);
+      expect(mocks.sendStaffNotification).toHaveBeenCalledWith({
+        kind: "staff.transfer_pending",
+        data: { reference: "MS-ABCD1234", amount: "$1,999.90", email: "alumna@example.com" },
+        dedupKey: "transfer-pending:pay-9",
+      });
+    });
+
+    it("sends nothing when the request was refused or the payment row cannot be found", async () => {
+      mocks.paymentIdRow = { id: "pay-9" };
+      mocks.readbackFails = false;
+      mocks.sendStaffNotification.mockClear();
+      const repository = fakeEnrollmentRepository({
+        requestTransfer: vi.fn(async () => {
+          throw new TransferRefusedError("disabled");
+        }),
+      });
+      await requestTransfer({ repository }, { userId: "u1", offerId: OFFER.id });
+      expect(mocks.sendStaffNotification).not.toHaveBeenCalled();
+
+      mocks.paymentIdRow = null;
+      await requestTransfer({ repository: fakeEnrollmentRepository() }, { userId: "u1", offerId: OFFER.id });
+      expect(mocks.sendStaffNotification).not.toHaveBeenCalled();
+    });
+
+    it("still returns the reference when the notice could not be recorded", async () => {
+      mocks.paymentIdRow = { id: "pay-9" };
+      mocks.readbackFails = true;
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const repository = fakeEnrollmentRepository();
+      expect(await requestTransfer({ repository }, { userId: "u1", email: "alumna@example.com", offerId: OFFER.id })).toEqual({
+        status: "requested",
+        reference: "MS-ABCD1234",
+      });
+      expect(mocks.sendStaffNotification).not.toHaveBeenCalled();
+    });
   });
 
   describe("the email with the transfer details", () => {
