@@ -22,6 +22,7 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "student.transfer_pending": { reference: "MS-AB12CD34", amount: "$1,200" },
   "student.week_done": { week: 3, next: true, checkinDone: false },
   "student.block_finished": { program: "Sistema de Fuerza Progresiva" },
+  "student.week_published": { week: 3 },
   "student.review_upload_reminder": { exercise: "Sentadilla búlgara" },
   "student.review_answered": { exercise: "Sentadilla búlgara" },
 };
@@ -100,6 +101,13 @@ describe("notice catalogue", () => {
     expect(checkin.url).toBe("/app/check-in");
   });
 
+  it("words the week-published notice for the week she is on (T7b2: S1)", () => {
+    const notice = buildNotice("student.week_published", { week: 3 });
+    expect(notice.title).toBe("La semana 3 ya está publicada");
+    expect(notice.body).toBe("Ya puedes entrenarla en tu programa.");
+    expect(notice.url).toBe("/app");
+  });
+
   it("words the block-finished notice and points to the store", () => {
     const notice = buildNotice("student.block_finished", { program: "Sistema de Fuerza Progresiva" });
     expect(notice.title).toBe("Terminaste tu bloque");
@@ -137,6 +145,7 @@ describe("notice catalogue", () => {
       "student.membership_ended",
       "student.transfer_pending",
       "student.week_done",
+      "student.week_published",
       "student.block_finished",
       "student.review_upload_reminder",
       "student.review_answered",

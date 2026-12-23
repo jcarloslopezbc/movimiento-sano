@@ -33,6 +33,7 @@ export type NoticeData = {
   "student.transfer_pending": { reference: string; amount: string };
   "student.week_done": { week: number; next: boolean; checkinDone: boolean };
   "student.block_finished": { program: string };
+  "student.week_published": { week: number };
   "student.review_upload_reminder": { exercise: string | null };
   "student.review_answered": { exercise: string | null };
 };
@@ -284,6 +285,19 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         title: "Terminaste tu bloque",
         body: fit(`${program}: compra el siguiente bloque para seguir entrenando.`, BODY_MAX),
         url: "/app/compra",
+      }),
+  },
+  // Week published (T7b2: S1): the week she is currently on in her program just became published —
+  // her cue that she can train it now. Regular notice: quiet hours and the daily cap; one per week
+  // and student, ever, through the dedup key `week-published:<week_id>:<user_id>`.
+  "student.week_published": {
+    audience: "student",
+    priority: "normal",
+    build: ({ week }) =>
+      student({
+        title: `La semana ${week} ya está publicada`,
+        body: "Ya puedes entrenarla en tu programa.",
+        url: "/app",
       }),
   },
   // Review rules (T7c: S1): her paid review card still waiting for the video, and Laura's answer

@@ -29,6 +29,9 @@ export const REVIEW_UPLOAD_AFTER_MS = 2 * DAY_MS;
 // Only answers within the last week fire, so answers from before the rule never arrive in a burst
 // (T7c: S1).
 export const REVIEW_ANSWER_WINDOW_MS = 7 * DAY_MS;
+// Only weeks that became published within the last 24 h fire (T7b2: S1), so adding the rule never
+// announces every week ever published.
+export const WEEK_PUBLISHED_WINDOW_MS = DAY_MS;
 const REMINDER_MIN_HOUR = 8;
 const DISPATCH_LIMIT = 50;
 
@@ -47,6 +50,8 @@ export type SweepSummary = {
   // Student week and block notices created this run (T7b: S1).
   studentWeeks: number;
   studentBlocks: number;
+  // Student week-published notices created this run (T7b2: S1).
+  studentWeeksPublished: number;
   // Student review notices created this run (T7c: S1).
   studentReviewUploads: number;
   studentReviewAnswers: number;
@@ -132,6 +137,12 @@ export function reviewAnsweredSince(now: Date): Date {
   return new Date(now.getTime() - REVIEW_ANSWER_WINDOW_MS);
 }
 
+// The oldest stamp the week-published section reads (T7b2: S1): the start of the 24 h window.
+// Infrastructure reuses it so the SQL bound cannot drift from the filter in the sweep.
+export function weekPublishedCutoff(now: Date): Date {
+  return new Date(now.getTime() - WEEK_PUBLISHED_WINDOW_MS);
+}
+
 // "Lumbar, Cadera y Rodilla" — the same wording the alert inbox shows for several zones.
 function listZones(zones: string[]): string {
   if (zones.length <= 1) return zones.join("");
@@ -153,6 +164,7 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     studentTransfers: 0,
     studentWeeks: 0,
     studentBlocks: 0,
+    studentWeeksPublished: 0,
     studentReviewUploads: 0,
     studentReviewAnswers: 0,
     skipped: [],
@@ -411,6 +423,30 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     }
   } catch (error) {
     summary.errors.push(`studentReviewAnswers: ${message(error)}`);
+  }
+
+  // (m) Week published (T7b2: S1): the week she is currently on in her program just became
+  // published — her cue that she can train it now. Only stamps inside the last 24 h fire, only for
+  // weeks that are actually readable (the source carries the `program_week_published` gate), and
+  // one notice per week and student, ever, thanks to the dedup key; the sweep re-checks the window
+  // so the rule stays unit-tested here.
+  try {
+    const cutoff = weekPublishedCutoff(now);
+    const rows = (await deps.source.weekPublishedCandidates(now)).filter(
+      (row) => row.publishedAt >= cutoff && row.readable,
+    );
+    for (const row of rows) {
+      const notice: StudentNotice = {
+        userId: row.userId,
+        kind: "student.week_published",
+        data: { week: row.week },
+        dedupKey: `week-published:${row.weekId}:${row.userId}`,
+      };
+      await deps.studentSender.send(notice);
+      summary.studentWeeksPublished += 1;
+    }
+  } catch (error) {
+    summary.errors.push(`studentWeeksPublished: ${message(error)}`);
   }
 
   return summary;
