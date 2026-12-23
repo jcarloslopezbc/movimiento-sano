@@ -2,12 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The sale notices are wired in the route (the webhook use cases stay untouched), so this test
 // drives the repository the route hands to the handler and asserts what was notified afterwards.
-vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
+vi.mock("next/server", () => ({
+  connection: vi.fn(async () => {}),
+  // after() runs its callback after the response; in the test it runs right away.
+  after: vi.fn((action: () => Promise<void>) => {
+    void action();
+  }),
+}));
 
 const mocks = vi.hoisted(() => {
   const mocks = {
-    sendNotification: vi.fn(async () => {}),
-    sendStaffNotification: vi.fn(async () => {}),
+    sendNotification: vi.fn(async (..._args: unknown[]) => {}),
+    sendStaffNotification: vi.fn(async (..._args: unknown[]) => {}),
+    notify: vi.fn(async (_deps: unknown, request: { kind: string; data: unknown; recipients: string[]; dedupKey: string }) => {
+      await mocks.sendNotification({ kind: request.kind, data: request.data, recipients: request.recipients, dedupKey: request.dedupKey });
+      return { notifications: 1, deliveries: 0 };
+    }),
     repository: {
       recordCheckout: vi.fn(async () => {}),
       recordGuestCheckout: vi.fn(async () => {}),
@@ -55,6 +65,17 @@ vi.mock("@/shared/infrastructure/supabase/service", () => ({
 vi.mock("@/features/notifications/infrastructure/server-notifications", () => ({
   sendNotification: mocks.sendNotification,
   sendStaffNotification: mocks.sendStaffNotification,
+  createPushSender: vi.fn(() => null),
+}));
+
+vi.mock("@/features/notifications/application/notify", () => ({ notify: mocks.notify }));
+
+vi.mock("@/features/notifications/application/dispatch", () => ({
+  dispatchDue: vi.fn(async () => ({ sent: 0, retried: 0, failed: 0, dropped: 0 })),
+}));
+
+vi.mock("@/features/notifications/infrastructure/supabase-notification-store", () => ({
+  createSupabaseNotificationStore: vi.fn(() => ({})),
 }));
 
 vi.mock("@/features/enrollment/infrastructure/stripe-payment-gateway", () => ({
@@ -244,6 +265,15 @@ describe("POST /api/stripe/webhook — failed membership charge (T8: S1)", () =>
     expect(mocks.sendNotification).toHaveBeenCalledTimes(2);
     const keys = mocks.sendNotification.mock.calls.map((call) => (call as unknown as [{ dedupKey: string }])[0].dedupKey);
     expect(keys).toEqual(["membership-invoice-failed:in_fail_1", "membership-invoice-failed:in_fail_1"]);
+  });
+
+  it("answers 500 when the notice could not be recorded so Stripe retries", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.repository.getMembershipBySubscription.mockResolvedValue({ userId: "user-1", planTitle: "Membresía mensual" });
+    mocks.notify.mockRejectedValueOnce(new Error("store down"));
+    const response = await postWebhook(true);
+    expect(response.status).toBe(500);
+    spy.mockRestore();
   });
 
   it("stays silent when no membership matches the subscription", async () => {

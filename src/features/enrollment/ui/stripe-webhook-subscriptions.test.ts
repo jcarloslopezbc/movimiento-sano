@@ -189,13 +189,12 @@ describe("invoice.payment_failed (T8: S1)", () => {
     expect(notices.membershipPaymentFailed).not.toHaveBeenCalled();
   });
 
-  it("answers 200 even when the notice could not be recorded", async () => {
+  it("answers 500 when the notice could not be recorded so Stripe retries", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const repository = fakeEnrollmentRepository({ getMembershipBySubscription: vi.fn(async () => ({ userId: "user-1", planTitle: "Membresía Completa" })) });
     const notices: MembershipPaymentFailedNotifier = { membershipPaymentFailed: vi.fn(async () => { throw new Error("store down"); }) };
     const response = await post("invoice.payment_failed", invoice({ amount_paid: 0 }), repository, fakeReviews(), notices);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+    expect(response.status).toBe(500);
   });
 
   it("answers 500 when reading the membership fails so Stripe retries", async () => {

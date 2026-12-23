@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 
 import { formatPrice } from "@/features/enrollment/domain/storefront";
 import { createStripePaymentGateway, readStripeEnv } from "@/features/enrollment/infrastructure/stripe-payment-gateway";
@@ -7,7 +7,10 @@ import { readResendEnv } from "@/features/enrollment/infrastructure/resend-trans
 import type { EnrollmentRepository, MembershipPaymentFailedNotifier } from "@/features/enrollment/application/ports";
 import { createSupabaseEnrollmentRepository } from "@/features/enrollment/infrastructure/supabase-enrollment-repository";
 import { handleStripeWebhook } from "@/features/enrollment/ui/stripe-webhook";
-import { sendNotification, sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
+import { dispatchDue } from "@/features/notifications/application/dispatch";
+import { notify } from "@/features/notifications/application/notify";
+import { createPushSender, sendNotification, sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
+import { createSupabaseNotificationStore } from "@/features/notifications/infrastructure/supabase-notification-store";
 import { createReviewPaymentRecorder } from "@/features/technique-review/infrastructure/supabase-review-payments";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -42,19 +45,32 @@ export async function POST(request: Request) {
 
 // The failed charge of a card-recurring membership (T8: S1): the student has to act on her card, so
 // the notice is urgent and deduped per invoice — Stripe retries the delivery and repeats the failed
-// attempt while the card keeps failing, and the dedup key records one notice for all of them. The
-// notice is sent with the same never-fails path as the sale notices (push-notifications S5).
+// attempt while the card keeps failing, and the dedup key records one notice for all of them. Here
+// a persistence failure must REACH the webhook (500 -> Stripe retries; the dedup key makes the
+// retry harmless), so the record goes through notify() with the throwing store instead of the
+// never-fails sale-notice path; only the push dispatch after the response is best effort.
 function membershipPaymentFailedNotifier(): MembershipPaymentFailedNotifier {
   return {
-    membershipPaymentFailed: ({ invoiceId, userId, plan }) =>
-      noticeAfter(async () => {
-        await sendNotification({
+    async membershipPaymentFailed({ invoiceId, userId, plan }) {
+      const store = createSupabaseNotificationStore();
+      await notify(
+        { store },
+        {
           kind: "student.membership_payment_failed",
           data: { plan },
           recipients: [userId],
           dedupKey: `membership-invoice-failed:${invoiceId}`,
-        });
-      }),
+        },
+      );
+      after(async () => {
+        try {
+          const sender = createPushSender();
+          if (sender) await dispatchDue({ store, sender });
+        } catch (error) {
+          console.error("[notifications] immediate dispatch failed", error);
+        }
+      });
+    },
   };
 }
 

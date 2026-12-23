@@ -182,8 +182,9 @@ async function receiveMembershipCheckout(repository: EnrollmentRepository, check
 // A charge Stripe could not collect (push-notifications T8: S1): the student has to update her
 // card, so the owner of the membership the subscription belongs to gets the urgent notice. The
 // owner is found by `memberships.stripe_subscription_id`; a subscription of another integration
-// matches no membership and is dropped. The notice call can never fail the webhook: Stripe would
-// retry an already delivered warning, and the dedup key per invoice makes the retry harmless.
+// matches no membership and is dropped. A persistence failure is NOT swallowed: it throws so the
+// webhook answers 500 and Stripe retries, and the per-invoice dedup key makes the retry harmless
+// (one notice for every attempt of that invoice).
 async function receiveSubscriptionInvoiceFailed(
   deps: { repository: EnrollmentRepository; notices?: MembershipPaymentFailedNotifier },
   invoice: FailedSubscriptionInvoice,
@@ -195,11 +196,7 @@ async function receiveSubscriptionInvoiceFailed(
     console.error(`No notifier wired: the failed-charge notice of invoice ${invoice.invoiceId} was not sent`);
     return "ignored";
   }
-  try {
-    await notices.membershipPaymentFailed({ invoiceId: invoice.invoiceId, userId: membership.userId, plan: membership.planTitle ?? "Tu membresía" });
-  } catch (error) {
-    console.error(`Could not record the failed-charge notice of invoice ${invoice.invoiceId}`, error);
-  }
+  await notices.membershipPaymentFailed({ invoiceId: invoice.invoiceId, userId: membership.userId, plan: membership.planTitle ?? "Tu membresía" });
   return "recorded";
 }
 
