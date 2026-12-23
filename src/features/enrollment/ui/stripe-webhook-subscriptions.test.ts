@@ -2,7 +2,12 @@ import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeEnrollmentRepository, MEMBERSHIP_PRICE, OFFER } from "../application/fake-gateway.test-support";
-import { CheckoutRejectedError, type EnrollmentRepository, type ReviewPaymentRecorder } from "../application/ports";
+import {
+  CheckoutRejectedError,
+  type EnrollmentRepository,
+  type MembershipPaymentFailedNotifier,
+  type ReviewPaymentRecorder,
+} from "../application/ports";
 import { createStripePaymentGateway } from "../infrastructure/stripe-payment-gateway";
 
 vi.mock("server-only", () => ({}));
@@ -47,8 +52,17 @@ function fakeReviews(): ReviewPaymentRecorder {
   return { recordReviewPayment: vi.fn(async () => {}) };
 }
 
-const post = (type: string, object: Record<string, unknown>, repository: EnrollmentRepository = fakeEnrollmentRepository(), reviews = fakeReviews()) =>
-  handleStripeWebhook(signed(event(type, object)), { repository, gateway, reviews });
+function fakeNotices(): MembershipPaymentFailedNotifier {
+  return { membershipPaymentFailed: vi.fn(async () => {}) };
+}
+
+const post = (
+  type: string,
+  object: Record<string, unknown>,
+  repository: EnrollmentRepository = fakeEnrollmentRepository(),
+  reviews = fakeReviews(),
+  notices: MembershipPaymentFailedNotifier = fakeNotices(),
+) => handleStripeWebhook(signed(event(type, object)), { repository, gateway, reviews, notices });
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -134,13 +148,83 @@ describe("invoice.paid", () => {
     expect(vi.mocked(repository.recordSubscriptionInvoice).mock.calls.map(([call]) => call.invoiceId)).toEqual(["in_1", "in_1"]);
   });
 
-  it("grants nothing for a failed renewal: invoice.payment_failed is ignored", async () => {
-    const repository = fakeEnrollmentRepository();
-    const response = await post("invoice.payment_failed", invoice({ amount_paid: 0 }), repository);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ received: true, outcome: "ignored" });
+  it("grants nothing for a failed renewal: invoice.payment_failed never records an invoice (T8: S1)", async () => {
+    const repository = fakeEnrollmentRepository({ getMembershipBySubscription: vi.fn(async () => ({ userId: "user-1", planTitle: "Membresía Completa" })) });
+    await post("invoice.payment_failed", invoice({ amount_paid: 0 }), repository);
     expect(repository.recordSubscriptionInvoice).not.toHaveBeenCalled();
     expect(repository.setSubscriptionAutoRenew).not.toHaveBeenCalled();
+  });
+});
+
+describe("invoice.payment_failed (T8: S1)", () => {
+  it("warns the owner of the membership the failed subscription belongs to, without recording anything", async () => {
+    const repository = fakeEnrollmentRepository({
+      getMembershipBySubscription: vi.fn(async () => ({ userId: "user-1", planTitle: "Membresía Completa" })),
+    });
+    const notices = fakeNotices();
+    const response = await post("invoice.payment_failed", invoice({ amount_paid: 0 }), repository, fakeReviews(), notices);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: true, outcome: "recorded" });
+    expect(repository.getMembershipBySubscription).toHaveBeenCalledWith("sub_1");
+    expect(notices.membershipPaymentFailed).toHaveBeenCalledTimes(1);
+    expect(notices.membershipPaymentFailed).toHaveBeenCalledWith({ invoiceId: "in_1", userId: "user-1", plan: "Membresía Completa" });
+    expect(repository.recordSubscriptionInvoice).not.toHaveBeenCalled();
+    expect(repository.setSubscriptionAutoRenew).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a generic plan name when the plan title cannot be read", async () => {
+    const repository = fakeEnrollmentRepository({ getMembershipBySubscription: vi.fn(async () => ({ userId: "user-1", planTitle: null })) });
+    const notices = fakeNotices();
+    await post("invoice.payment_failed", invoice({ amount_paid: 0 }), repository, fakeReviews(), notices);
+    expect(notices.membershipPaymentFailed).toHaveBeenCalledWith({ invoiceId: "in_1", userId: "user-1", plan: "Tu membresía" });
+  });
+
+  it("does nothing when no membership matches the subscription, and still answers 200", async () => {
+    const repository = fakeEnrollmentRepository({ getMembershipBySubscription: vi.fn(async () => null) });
+    const notices = fakeNotices();
+    const response = await post("invoice.payment_failed", invoice({ amount_paid: 0 }), repository, fakeReviews(), notices);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: true, outcome: "ignored" });
+    expect(repository.getMembershipBySubscription).toHaveBeenCalledWith("sub_1");
+    expect(notices.membershipPaymentFailed).not.toHaveBeenCalled();
+  });
+
+  it("answers 500 when the notice could not be recorded so Stripe retries", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository({ getMembershipBySubscription: vi.fn(async () => ({ userId: "user-1", planTitle: "Membresía Completa" })) });
+    const notices: MembershipPaymentFailedNotifier = { membershipPaymentFailed: vi.fn(async () => { throw new Error("store down"); }) };
+    const response = await post("invoice.payment_failed", invoice({ amount_paid: 0 }), repository, fakeReviews(), notices);
+    expect(response.status).toBe(500);
+  });
+
+  it("answers 500 when reading the membership fails so Stripe retries", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = fakeEnrollmentRepository({ getMembershipBySubscription: vi.fn(async () => { throw new Error("db down"); }) });
+    expect((await post("invoice.payment_failed", invoice({ amount_paid: 0 }), failing)).status).toBe(500);
+  });
+
+  it("ignores a failed-charge invoice without a subscription it can read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repository = fakeEnrollmentRepository();
+    const notices = fakeNotices();
+    for (const object of [invoice({ amount_paid: 0, parent: null }), invoice({ amount_paid: 0, parent: { type: "subscription_details", subscription_details: { subscription: null, metadata: OURS } } })]) {
+      const response = await post("invoice.payment_failed", object, repository, fakeReviews(), notices);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ received: true, outcome: "ignored" });
+    }
+    expect(repository.getMembershipBySubscription).not.toHaveBeenCalled();
+    expect(notices.membershipPaymentFailed).not.toHaveBeenCalled();
+  });
+
+  it("is safe to replay: the same event twice carries the same invoice id both times (the dedup key is per invoice)", async () => {
+    const repository = fakeEnrollmentRepository({ getMembershipBySubscription: vi.fn(async () => ({ userId: "user-1", planTitle: "Membresía Completa" })) });
+    const notices = fakeNotices();
+    const body = event("invoice.payment_failed", invoice({ amount_paid: 0 }));
+    const deps = { repository, gateway, reviews: fakeReviews(), notices };
+    expect((await handleStripeWebhook(signed(body), deps)).status).toBe(200);
+    expect((await handleStripeWebhook(signed(body), deps)).status).toBe(200);
+    expect(vi.mocked(repository.getMembershipBySubscription).mock.calls.map(([call]) => call)).toEqual(["sub_1", "sub_1"]);
+    expect(vi.mocked(notices.membershipPaymentFailed).mock.calls.map(([call]) => (call as { invoiceId: string }).invoiceId)).toEqual(["in_1", "in_1"]);
   });
 });
 

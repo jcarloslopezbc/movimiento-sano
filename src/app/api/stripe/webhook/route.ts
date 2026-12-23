@@ -1,21 +1,25 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 
 import { formatPrice } from "@/features/enrollment/domain/storefront";
 import { createStripePaymentGateway, readStripeEnv } from "@/features/enrollment/infrastructure/stripe-payment-gateway";
 import { createResendGuestPurchaseMailer } from "@/features/enrollment/infrastructure/resend-guest-purchase-mailer";
 import { readResendEnv } from "@/features/enrollment/infrastructure/resend-transfer-mailer";
-import type { EnrollmentRepository } from "@/features/enrollment/application/ports";
+import type { EnrollmentRepository, MembershipPaymentFailedNotifier } from "@/features/enrollment/application/ports";
 import { createSupabaseEnrollmentRepository } from "@/features/enrollment/infrastructure/supabase-enrollment-repository";
 import { handleStripeWebhook } from "@/features/enrollment/ui/stripe-webhook";
-import { sendNotification, sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
+import { dispatchDue } from "@/features/notifications/application/dispatch";
+import { notify } from "@/features/notifications/application/notify";
+import { createPushSender, sendNotification, sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
+import { createSupabaseNotificationStore } from "@/features/notifications/infrastructure/supabase-notification-store";
 import { createReviewPaymentRecorder } from "@/features/technique-review/infrastructure/supabase-review-payments";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Stripe calls this with each event (spec §5.1 step 2). Configure the endpoint in the Stripe
 // dashboard (or `stripe listen --forward-to localhost:3000/api/stripe/webhook`) for
-// `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` and
-// `customer.subscription.deleted` (membership subscriptions, odd/tasks/e18-membership.md S4), and set
+// `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`,
+// `customer.subscription.updated` and `customer.subscription.deleted` (membership subscriptions,
+// odd/tasks/e18-membership.md S4; the failed-charge event is what reaches the student, T8), and set
 // STRIPE_WEBHOOK_SECRET to its signing secret. Guest card purchases from the landing
 // (odd/tasks/app-launch-sale.md T2) arrive on the same endpoint and record a payment without a user.
 export async function POST(request: Request) {
@@ -35,7 +39,39 @@ export async function POST(request: Request) {
     repository: withSaleNotices(createSupabaseEnrollmentRepository(service), service),
     reviews: createReviewPaymentRecorder(service),
     guests,
+    notices: membershipPaymentFailedNotifier(),
   });
+}
+
+// The failed charge of a card-recurring membership (T8: S1): the student has to act on her card, so
+// the notice is urgent and deduped per invoice — Stripe retries the delivery and repeats the failed
+// attempt while the card keeps failing, and the dedup key records one notice for all of them. Here
+// a persistence failure must REACH the webhook (500 -> Stripe retries; the dedup key makes the
+// retry harmless), so the record goes through notify() with the throwing store instead of the
+// never-fails sale-notice path; only the push dispatch after the response is best effort.
+function membershipPaymentFailedNotifier(): MembershipPaymentFailedNotifier {
+  return {
+    async membershipPaymentFailed({ invoiceId, userId, plan }) {
+      const store = createSupabaseNotificationStore();
+      await notify(
+        { store },
+        {
+          kind: "student.membership_payment_failed",
+          data: { plan },
+          recipients: [userId],
+          dedupKey: `membership-invoice-failed:${invoiceId}`,
+        },
+      );
+      after(async () => {
+        try {
+          const sender = createPushSender();
+          if (sender) await dispatchDue({ store, sender });
+        } catch (error) {
+          console.error("[notifications] immediate dispatch failed", error);
+        }
+      });
+    },
+  };
 }
 
 // The recorded payment row behind a session or invoice id, plus the pieces the notices need.

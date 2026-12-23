@@ -97,6 +97,29 @@ describe("membership RPCs", () => {
   });
 });
 
+describe("getMembershipBySubscription", () => {
+  it("reads the owner and the plan title of the membership a subscription belongs to (T8: S1)", async () => {
+    const found = fakeClient({ memberships: { user_id: "u1", membership_plans: { title: "Completa" } } });
+    expect(await createSupabaseEnrollmentRepository(found.supabase).getMembershipBySubscription("sub_1")).toEqual({ userId: "u1", planTitle: "Completa" });
+  });
+
+  it("is null when no membership uses the subscription", async () => {
+    expect(await createSupabaseEnrollmentRepository(fakeClient({}).supabase).getMembershipBySubscription("sub_other")).toBeNull();
+  });
+
+  it("throws when storage fails so the webhook answers 5xx and Stripe retries", async () => {
+    const client = {
+      from: () => {
+        const chain: Record<string, unknown> = {};
+        for (const method of ["select", "eq"]) chain[method] = () => chain;
+        chain.maybeSingle = async () => ({ data: null, error: { message: "connection lost" } });
+        return chain;
+      },
+    } as unknown as SupabaseClient;
+    await expect(createSupabaseEnrollmentRepository(client).getMembershipBySubscription("sub_1")).rejects.toThrow(/Could not read the membership/);
+  });
+});
+
 describe("subscription RPCs", () => {
   const invoice = { invoiceId: "in_1", subscriptionId: "sub_1", customerId: "cus_1", userId: "u1", priceId: "p1", amountMxn: 249, periodEnd: "2027-01-09" };
 

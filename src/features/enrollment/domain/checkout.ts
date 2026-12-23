@@ -85,9 +85,19 @@ export type PaidSubscriptionInvoice = {
   periodEnd: string;
 };
 
+export type FailedSubscriptionInvoice = {
+  invoiceId: string;
+  subscriptionId: string;
+  customerId: string | null;
+};
+
 export type PaymentEvent =
   | { type: "checkout_completed"; checkout: CompletedCheckout }
   | { type: "subscription_invoice_paid"; invoice: PaidSubscriptionInvoice }
+  // Stripe could not collect a renewal charge (T8: S1): no buyer, price or amount — the charge
+  // failed, so nothing is granted or recorded from it, only enough ids to find the membership and
+  // warn its owner.
+  | { type: "subscription_invoice_failed"; invoice: FailedSubscriptionInvoice }
   // The subscription renews (true) or stops renewing (false); access lasts until the paid period ends.
   | { type: "subscription_auto_renew"; subscriptionId: string; autoRenew: boolean }
   | { type: "membership_checkout_completed"; checkout: CompletedMembershipCheckout }

@@ -53,6 +53,9 @@ export interface EnrollmentRepository {
   }): Promise<void>;
   // Marks whether a subscription renews (service role); an unknown subscription is ignored.
   setSubscriptionAutoRenew(subscriptionId: string, autoRenew: boolean): Promise<void>;
+  // The membership a subscription belongs to, with its plan title (service role in the webhook);
+  // null when no membership of the app uses it (another integration's subscription).
+  getMembershipBySubscription(subscriptionId: string): Promise<{ userId: string; planTitle: string | null } | null>;
 }
 
 export class TransferRefusedError extends Error {
@@ -125,6 +128,13 @@ export class CheckoutRejectedError extends Error {
     super(`The checkout was refused: ${reason}`, options);
     this.name = "CheckoutRejectedError";
   }
+}
+
+// Sends the student the failed-charge notice of her membership (push-notifications T8: S1). The
+// webhook route wires it (the notice kind, the dedup key and the recipients are wiring, not
+// payment logic); a recording failure is logged there and never reaches the payment response.
+export interface MembershipPaymentFailedNotifier {
+  membershipPaymentFailed(notice: { invoiceId: string; userId: string; plan: string }): Promise<void>;
 }
 
 // Sends the student the details she needs to make her transfer (S4: "enviarle la informacion por

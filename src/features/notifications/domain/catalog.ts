@@ -26,6 +26,7 @@ export type NoticeData = {
   "student.enrollment_granted": { program: string };
   "student.payment_confirmed": { program: string };
   "student.payment_rejected": { reference: string };
+  "student.membership_payment_failed": { plan: string };
   "student.program_start": { program: string; when: "today" | "tomorrow" };
   "student.welcome_new": { program: string };
   "student.membership_expiring": { plan: string; date: string };
@@ -192,6 +193,19 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         title: "Tu transferencia no se pudo validar",
         body: "Revisa los datos y escríbenos por WhatsApp.",
         url: transferPath(reference),
+      }),
+  },
+  // Stripe could not collect her membership charge (T8: S1): she has to act on her card now, so it
+  // rings immediately, even inside the quiet hours — unlike the calendar and membership sweeps,
+  // which are regular notices that wait for the morning and respect the daily cap.
+  "student.membership_payment_failed": {
+    audience: "student",
+    priority: "urgent",
+    build: ({ plan }) =>
+      student({
+        title: "No pudimos cobrar tu membresía",
+        body: fit(`${plan}: actualiza tu tarjeta para no perder tu acceso.`, BODY_MAX),
+        url: "/app/cuenta",
       }),
   },
   // The student calendar and membership notices (T7a: S1) wait for the morning inside the quiet

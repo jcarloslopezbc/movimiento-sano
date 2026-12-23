@@ -1,13 +1,21 @@
 import "server-only";
 
 import { receivePaymentEvent } from "../application/receive-payment-event";
-import type { EnrollmentRepository, GuestPurchaseMailer, PaymentGateway, ReviewPaymentRecorder } from "../application/ports";
+import type { EnrollmentRepository, GuestPurchaseMailer, MembershipPaymentFailedNotifier, PaymentGateway, ReviewPaymentRecorder } from "../application/ports";
 
 // Stripe webhook endpoint (S3): 400 for a bad signature, 500 when something failed here so Stripe
 // retries, 200 otherwise (an event we deliberately do not act on must not be retried forever).
 export async function handleStripeWebhook(
   request: Request,
-  deps: { repository: EnrollmentRepository; gateway: PaymentGateway; reviews: ReviewPaymentRecorder; guests?: GuestPurchaseMailer },
+  deps: {
+    repository: EnrollmentRepository;
+    gateway: PaymentGateway;
+    reviews: ReviewPaymentRecorder;
+    guests?: GuestPurchaseMailer;
+    // The failed-charge notice of a membership subscription (T8: S1); absent when the route does
+    // not wire notifications, in which case the event is handled with a logged skip.
+    notices?: MembershipPaymentFailedNotifier;
+  },
 ): Promise<Response> {
   // The signature covers the exact bytes: read the raw text, never a parsed body.
   const rawBody = await request.text();
