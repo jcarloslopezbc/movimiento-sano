@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { enableNoticesState, promptOnToday, type EnableNoticesInput } from "./enable-state";
+import {
+  enableCopy,
+  enableNoticesState,
+  promptOnToday,
+  type EnableAudience,
+  type EnableNoticesInput,
+} from "./enable-state";
 
 // What the activation card shows (push-notifications S5): iOS pushes only in the installed PWA,
 // a denied permission explains how to re-enable, and an already subscribed device shows the
@@ -42,6 +48,43 @@ describe("enableNoticesState", () => {
   it("offers the activation button otherwise", () => {
     expect(enableNoticesState(input())).toBe("idle");
     expect(enableNoticesState(input({ permission: "granted", subscribed: false }))).toBe("idle");
+  });
+});
+
+// The wording per audience (push-notifications T11, T3 R3-005): students read "tu teléfono",
+// staff read device wording and what their notices actually carry. The student copy is asserted
+// byte for byte by the e2e (e2e/notifications.spec.ts), so it must never drift.
+describe("enableCopy", () => {
+  it("keeps the student copy byte-identical", () => {
+    expect(enableCopy("student")).toEqual({
+      heading: "Avisos en tu teléfono",
+      unavailableBody:
+        "Los avisos a tu teléfono todavía no están disponibles. Puedes revisar todo en la bandeja de Avisos.",
+      activateBody:
+        "Te avisamos cuando tengas algo pendiente en tu programa. Es tu decisión: aquí puedes activarlos o apagarlos cuando quieras.",
+      activeBody: "Avisos activados en este teléfono. Si dejas de llegar, actívalos de nuevo aquí.",
+      testButton: "Enviar aviso de prueba",
+    });
+  });
+
+  it("defaults to the student copy", () => {
+    expect(enableCopy()).toEqual(enableCopy("student"));
+  });
+
+  it("tones the card for the staff panel: this device, staff facts", () => {
+    expect(enableCopy("staff")).toEqual({
+      heading: "Avisos en este dispositivo",
+      unavailableBody:
+        "Los avisos en este dispositivo todavía no están disponibles. Puedes revisar todo en la bandeja de Avisos.",
+      activateBody: "Te avisamos de ventas, transferencias por validar y revisiones.",
+      activeBody: "Avisos activados en este dispositivo. Si dejan de llegar, actívalos de nuevo aquí.",
+      testButton: "Enviar aviso de prueba",
+    });
+  });
+
+  it("only knows the two audiences", () => {
+    const audiences: EnableAudience[] = ["student", "staff"];
+    for (const audience of audiences) expect(enableCopy(audience).heading).toBeTypeOf("string");
   });
 });
 

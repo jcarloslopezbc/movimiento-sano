@@ -23,8 +23,9 @@ async function StaffInbox() {
     <>
       <InboxScreen items={inbox.items} unreadCount={inbox.unreadCount} />
       {/* The activation of notices on this device (push-notifications S5): the VAPID public key is
-          read here, per request; without keys the card stays quiet and the inbox still works. */}
-      <EnableNotifications publicKey={readWebPushEnv()?.publicKey ?? null} />
+          read here, per request; without keys the card stays quiet and the inbox still works.
+          Staff wording: this device, the facts staff notices carry (T11 R3-005). */}
+      <EnableNotifications publicKey={readWebPushEnv()?.publicKey ?? null} audience="staff" />
     </>
   );
 }

@@ -6,7 +6,9 @@ could not collect her membership charge (an urgent notice: she has to update her
 get the
 operational notices (sale or enrollment, a bank transfer that needs validation, a technique review
 whose answer is due, a student who reported pain). The in-app inbox (`/app/avisos`, `/admin`) is the
-source of truth: a notice is recorded there first, and the push is only the bell that rings. Push
+source of truth: a notice is recorded there first, and the push is only the bell that rings. The
+inbox badge and the nav badge read the same exact unread count — never one capped at the latest 50
+rows — so "Marcar todas como leídas" never hides while the badge is non-zero. Push
 delivery never runs inside the payment path — the notice is recorded after the payment or action is
 already stored, and the cron sweep retries whatever a crashed request left. Spec:
 `odd/tasks/push-notifications.md` S1-S5.
@@ -50,6 +52,21 @@ already stored, and the cron sweep retries whatever a crashed request left. Spec
    sweeps it rings immediately — she has to act on her card — instead of waiting for 08:00 Mexico
    City. Dead
    subscriptions (the push service answering 404/410) are marked dropped and disabled.
+
+## How the dispatch and the daily cap behave
+
+- The claim: every `claim_notification_deliveries` run holds a 10-minute lease on the rows it claims
+  (`next_attempt_at` moves 10 minutes ahead and the row stays pending), so the inline send and the
+  every-minute cron never push the same notice twice while a batch of up to 50 sequential sends
+  (10 s timeout each) is still running.
+- Per-delivery isolation: one failing store write or one throwing sender never aborts the batch —
+  the remaining deliveries still go out, the failure is logged with the delivery id, and the totals
+  keep describing the pushes that really happened. A sender that throws (instead of answering
+  `{ ok: false }`) is treated as a temporary failure and goes through the same retry backoff
+  (1, 5, 30, 120, 480 minutes; five attempts, then the delivery is marked failed for good).
+- The 2-per-day student cap counts pushes that were actually queued: a regular notice recorded
+  while the student had no device — or one the cap already skipped — never consumes the quota, so
+  she keeps both regular pushes of that day while the inbox rows always land.
 
 ## Dashboard broadcasts (T9a)
 

@@ -146,15 +146,22 @@ export function createSupabaseNotificationStore(): NotificationStore {
     },
 
     async countRegularStudentPushes(userId, since) {
-      const { count, error } = await supabase
+      // The daily cap counts pushes that were actually queued (T2 R1-cap-count-semantics): a notice
+      // recorded while the student had no device — or one that was capped anyway — has no delivery
+      // row and must not eat the quota. The delivery counts are resolved in code over the embedded
+      // resource so a notice counts at most once.
+      const { data, error } = await supabase
         .from("notifications")
-        .select("id", { count: "exact", head: true })
+        .select("id, notification_deliveries(count)")
         .eq("user_id", userId)
         .eq("audience", "student")
         .eq("priority", "normal")
         .gte("created_at", since.toISOString());
       if (error) throw new Error(`push count failed: ${error.message}`);
-      return count ?? 0;
+      return (data ?? []).filter(
+        (row) =>
+          ((row.notification_deliveries as { count: number }[] | null)?.[0]?.count ?? 0) > 0,
+      ).length;
     },
 
     async staffUserIds() {

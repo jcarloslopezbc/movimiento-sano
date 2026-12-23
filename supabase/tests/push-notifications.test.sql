@@ -188,8 +188,8 @@ insert into public.notification_deliveries (notification_id, subscription_id)
 select is((select count(*)::int from public.claim_notification_deliveries(10)), 1,
   'the dispatcher claims the due delivery');
 select is((select attempts from public.notification_deliveries), 1, 'the claim counts one attempt');
-select is((select next_attempt_at > now() from public.notification_deliveries), true,
-  'the claim holds a lease so the inline send and the cron cannot both push');
+select is((select next_attempt_at > now() + interval '9 minutes' from public.notification_deliveries), true,
+  'the claim holds a 10 minute lease so a slow batch is not re-claimed and pushed twice');
 select is((select count(*)::int from public.claim_notification_deliveries(10)), 0,
   'a second claim right away gets nothing');
 select is((select endpoint from public.claim_notification_deliveries(10)), null::text,

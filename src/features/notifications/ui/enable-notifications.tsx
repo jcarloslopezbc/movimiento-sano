@@ -9,7 +9,13 @@ import { Button } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { base64UrlToBytes, subscriptionRegistration } from "../domain/subscription";
-import { enableNoticesState, promptOnToday, type EnableNoticesState } from "./enable-state";
+import {
+  enableCopy,
+  enableNoticesState,
+  promptOnToday,
+  type EnableAudience,
+  type EnableNoticesState,
+} from "./enable-state";
 import { registerPushSubscriptionAction, sendTestNoticeAction } from "./actions";
 
 // Turning notices on for this phone (push-notifications S5). The VAPID public key arrives as a
@@ -20,13 +26,18 @@ import { registerPushSubscriptionAction, sendTestNoticeAction } from "./actions"
 // a server without keys leave no empty block on her home; those states keep their card in Cuenta
 // ("account", the default). On Today the card disappears at once after a successful activation:
 // the state flips to "active" in this mount, no reload.
+// `audience` (push-notifications T11, T3 R3-005): the admin panel reads staff wording ("este
+// dispositivo", the facts staff notices carry); students keep "tu teléfono" copy.
 export function EnableNotifications({
   publicKey,
   placement = "account",
+  audience = "student",
 }: {
   publicKey: string | null;
   placement?: "today" | "account";
+  audience?: EnableAudience;
 }) {
+  const copy = enableCopy(audience);
   const [state, setState] = useState<EnableNoticesState | "checking">("checking");
   const [busy, setBusy] = useState(false);
   const [sentTest, setSentTest] = useState(false);
@@ -130,12 +141,9 @@ export function EnableNotifications({
         <CardContent className="flex flex-col gap-2">
           <h2 className="flex items-center gap-2 text-xl">
             <BellRingIcon aria-hidden="true" className="size-5" />
-            Avisos en tu teléfono
+            {copy.heading}
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Los avisos a tu teléfono todavía no están disponibles. Puedes revisar todo en la bandeja
-            de Avisos.
-          </p>
+          <p className="text-sm text-muted-foreground">{copy.unavailableBody}</p>
         </CardContent>
       </Card>
     );
@@ -150,7 +158,7 @@ export function EnableNotifications({
       <CardContent className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-xl">
           <BellRingIcon aria-hidden="true" className="size-5" />
-          Avisos en tu teléfono
+          {copy.heading}
         </h2>
 
         {state === "needs-install" ? (
@@ -180,10 +188,7 @@ export function EnableNotifications({
 
         {state === "idle" ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              Te avisamos cuando tengas algo pendiente en tu programa. Es tu decisión: aquí puedes
-              activarlos o apagarlos cuando quieras.
-            </p>
+            <p className="text-sm text-muted-foreground">{copy.activateBody}</p>
             <Button type="button" size="lg" onClick={activate} disabled={busy}>
               Activar avisos en este teléfono
             </Button>
@@ -192,11 +197,9 @@ export function EnableNotifications({
 
         {state === "active" ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              Avisos activados en este teléfono. Si dejas de llegar, actívalos de nuevo aquí.
-            </p>
+            <p className="text-sm text-muted-foreground">{copy.activeBody}</p>
             <Button type="button" variant="secondary" onClick={sendTest} disabled={busy}>
-              Enviar aviso de prueba
+              {copy.testButton}
             </Button>
           </>
         ) : null}
