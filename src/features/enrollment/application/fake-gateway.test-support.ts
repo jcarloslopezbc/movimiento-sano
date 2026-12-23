@@ -32,6 +32,7 @@ export function fakeEnrollmentRepository(overrides: Partial<EnrollmentRepository
     requestMembershipTransfer: vi.fn(async () => ({ reference: "MS-ABCD1234", amountMxn: MEMBERSHIP_PRICE.priceMxn, status: "pending" as const })),
     recordSubscriptionInvoice: vi.fn(async () => {}),
     setSubscriptionAutoRenew: vi.fn(async () => {}),
+    getMembershipBySubscription: vi.fn(async () => null as { userId: string; planTitle: string | null } | null),
     ...overrides,
   };
 }

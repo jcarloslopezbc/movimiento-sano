@@ -1,7 +1,9 @@
 # Push notifications (PWA)
 
 Students get a notice when something of theirs needs an action in the app or in their program
-(confirmed or rejected payment, new week published, review answered, membership), and staff get the
+(confirmed or rejected payment, new week published, review answered, membership), when Stripe
+could not collect her membership charge (an urgent notice: she has to update her card), and staff
+get the
 operational notices (sale or enrollment, a bank transfer that needs validation, a technique review
 whose answer is due, a student who reported pain). The in-app inbox (`/app/avisos`, `/admin`) is the
 source of truth: a notice is recorded there first, and the push is only the bell that rings. Push
@@ -32,7 +34,7 @@ already stored, and the cron sweep retries whatever a crashed request left. Spec
    `program-start-tomorrow:<enrollment_id>`, `welcome:<program_id>:<welcome_updated_at>`,
    `membership-expiring:<membership_id>:<ends_on>` / `membership-ended:<membership_id>:<ends_on>`,
    `transfer-pending-student:<payment_id>`, `week-done:<enrollment_id>:<block_position>:<week>`,
-   `block-finished:<enrollment_id>`, `week-published:<week_id>:<user_id>`, `review-upload:<review_id>` and `review-answered:<review_id>`) make the minute-by-minute scan safe: the store upserts
+   `block-finished:<enrollment_id>`, `week-published:<week_id>:<user_id>`, `review-upload:<review_id>`, `review-answered:<review_id>` and `membership-invoice-failed:<invoice_id>`) make the minute-by-minute scan safe: the store upserts
    with `ON CONFLICT (user_id, dedup_key) DO NOTHING`, so a repeated run records nothing new. A
    pending transfer unresolved for more than 24 h gets one staff reminder per day, created only
    from 08:00 Mexico City so it lands with the morning and not at midnight; the student's own
@@ -42,7 +44,11 @@ already stored, and the cron sweep retries whatever a crashed request left. Spec
    last 24 h, and only while the week is actually readable); the review upload reminder and the review answered notice are one per review, ever (the upload
    reminder fires once she is 48 h past `paid_at` — the column the payment webhook stamps — and
    the answered notice only for answers inside the last 7 days, so answers from before the rule
-   never fire in a burst). Dead
+   never fire in a burst). The failed-charge notice of a membership is one per Stripe invoice, ever:
+   Stripe retries the webhook delivery and repeats the attempt while the card keeps failing, and
+   all of those share the invoice's dedup key. It is urgent, so unlike the calendar and membership
+   sweeps it rings immediately — she has to act on her card — instead of waiting for 08:00 Mexico
+   City. Dead
    subscriptions (the push service answering 404/410) are marked dropped and disabled.
 
 The cron answers `200` with a JSON summary even when a section fails (the next minute retries it):
@@ -142,11 +148,19 @@ per fact).
   (rows published before the column stay null, so nothing fires retroactively), and the sweep
   notifies active students whose current position points at a week stamped in the last 24 h that
   is still readable (`program_week_published`, read in batch over the weeks row's `is_published`
-  instead of one rpc per student). Still pending: the membership payment failure notice (T8).
+  instead of one rpc per student); and her membership charge failing (T8): when Stripe reports
+  `invoice.payment_failed` on the webhook, the owner of the membership the failed subscription
+  belongs to (`memberships.stripe_subscription_id`) gets `student.membership_payment_failed` —
+  "No pudimos cobrar tu membresía", urgent, pointing at `/app/cuenta`.
 - The week-done sweep evaluates at most 100 active enrollments per run (oldest students first,
   ordered by `user_id`); the rest wait for the following runs, and the dedup key keeps any overlap
   harmless. The block-finished sweep reads at most 100 finished enrollments per run, and the
   week-published sweep the same 100 active enrollments per run.
 - F4 dashboard messages composer (audience, preview, schedule, history, caps) — pending.
-- Membership payment failure notice in the Stripe webhook (`invoice.payment_failed`) — pending,
-  waits for F3 and the Stripe event being enabled.
+- The failed-charge notice (T8) needs a user action in the Stripe dashboard: the webhook endpoint
+  must have the `invoice.payment_failed` event enabled (along with `checkout.session.completed`,
+  `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted`), or Stripe
+  never sends it and no student ever hears about a failed charge.
+- The failed-charge notice fires for `card_recurring` memberships only: transfer and prepaid
+  memberships have no Stripe subscription, so there is no `invoice.payment_failed` for them and
+  nothing to resolve in `memberships.stripe_subscription_id`.

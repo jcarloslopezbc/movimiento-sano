@@ -1,6 +1,6 @@
-import { type CompletedMembershipCheckout, type CompletedGuestCheckout, type PaidSubscriptionInvoice, paidTheQuotedPrice } from "../domain/checkout";
+import { type CompletedMembershipCheckout, type CompletedGuestCheckout, type FailedSubscriptionInvoice, type PaidSubscriptionInvoice, paidTheQuotedPrice } from "../domain/checkout";
 import { accessToday } from "@/features/workout-session/domain/today";
-import { CheckoutRejectedError, type EnrollmentRepository, type GuestPurchaseMailer, type PaymentGateway, type ReviewPaymentRecorder } from "./ports";
+import { CheckoutRejectedError, type EnrollmentRepository, type GuestPurchaseMailer, type MembershipPaymentFailedNotifier, type PaymentGateway, type ReviewPaymentRecorder } from "./ports";
 
 export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not_paid" | "unknown_offer" | "amount_mismatch" | "rejected" | "unclaimable";
 
@@ -8,7 +8,7 @@ export type ReceiveOutcome = "invalid_signature" | "recorded" | "ignored" | "not
 // amount is the price quoted when the session was created (R1-001). Storage failures throw so the caller answers 5xx and the
 // provider retries; replays are safe because the database is idempotent per session id.
 export async function receivePaymentEvent(
-  deps: { repository: EnrollmentRepository; gateway: PaymentGateway; reviews: ReviewPaymentRecorder; guests?: GuestPurchaseMailer },
+  deps: { repository: EnrollmentRepository; gateway: PaymentGateway; reviews: ReviewPaymentRecorder; guests?: GuestPurchaseMailer; notices?: MembershipPaymentFailedNotifier },
   rawBody: string,
   signature: string | null,
 ): Promise<ReceiveOutcome> {
@@ -27,6 +27,7 @@ export async function receivePaymentEvent(
     return "recorded";
   }
   if (parsed.event.type === "subscription_invoice_paid") return receiveSubscriptionInvoice(deps.repository, parsed.event.invoice);
+  if (parsed.event.type === "subscription_invoice_failed") return receiveSubscriptionInvoiceFailed(deps, parsed.event.invoice);
   if (parsed.event.type === "guest_checkout_completed") return receiveGuestCheckout(deps, parsed.event.checkout);
   if (parsed.event.type === "guest_checkout_unclaimable") {
     console.error(
@@ -174,6 +175,30 @@ async function receiveMembershipCheckout(repository: EnrollmentRepository, check
     if (!(error instanceof CheckoutRejectedError)) throw error;
     console.error(`Stripe session ${checkout.sessionId} was refused by the database; nothing granted, refund it`, error.message);
     return "rejected";
+  }
+  return "recorded";
+}
+
+// A charge Stripe could not collect (push-notifications T8: S1): the student has to update her
+// card, so the owner of the membership the subscription belongs to gets the urgent notice. The
+// owner is found by `memberships.stripe_subscription_id`; a subscription of another integration
+// matches no membership and is dropped. The notice call can never fail the webhook: Stripe would
+// retry an already delivered warning, and the dedup key per invoice makes the retry harmless.
+async function receiveSubscriptionInvoiceFailed(
+  deps: { repository: EnrollmentRepository; notices?: MembershipPaymentFailedNotifier },
+  invoice: FailedSubscriptionInvoice,
+): Promise<ReceiveOutcome> {
+  const membership = await deps.repository.getMembershipBySubscription(invoice.subscriptionId);
+  if (!membership) return "ignored";
+  const notices = deps.notices;
+  if (!notices) {
+    console.error(`No notifier wired: the failed-charge notice of invoice ${invoice.invoiceId} was not sent`);
+    return "ignored";
+  }
+  try {
+    await notices.membershipPaymentFailed({ invoiceId: invoice.invoiceId, userId: membership.userId, plan: membership.planTitle ?? "Tu membresía" });
+  } catch (error) {
+    console.error(`Could not record the failed-charge notice of invoice ${invoice.invoiceId}`, error);
   }
   return "recorded";
 }

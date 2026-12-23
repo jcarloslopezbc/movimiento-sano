@@ -4,7 +4,7 @@ import { formatPrice } from "@/features/enrollment/domain/storefront";
 import { createStripePaymentGateway, readStripeEnv } from "@/features/enrollment/infrastructure/stripe-payment-gateway";
 import { createResendGuestPurchaseMailer } from "@/features/enrollment/infrastructure/resend-guest-purchase-mailer";
 import { readResendEnv } from "@/features/enrollment/infrastructure/resend-transfer-mailer";
-import type { EnrollmentRepository } from "@/features/enrollment/application/ports";
+import type { EnrollmentRepository, MembershipPaymentFailedNotifier } from "@/features/enrollment/application/ports";
 import { createSupabaseEnrollmentRepository } from "@/features/enrollment/infrastructure/supabase-enrollment-repository";
 import { handleStripeWebhook } from "@/features/enrollment/ui/stripe-webhook";
 import { sendNotification, sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
@@ -14,8 +14,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Stripe calls this with each event (spec §5.1 step 2). Configure the endpoint in the Stripe
 // dashboard (or `stripe listen --forward-to localhost:3000/api/stripe/webhook`) for
-// `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` and
-// `customer.subscription.deleted` (membership subscriptions, odd/tasks/e18-membership.md S4), and set
+// `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`,
+// `customer.subscription.updated` and `customer.subscription.deleted` (membership subscriptions,
+// odd/tasks/e18-membership.md S4; the failed-charge event is what reaches the student, T8), and set
 // STRIPE_WEBHOOK_SECRET to its signing secret. Guest card purchases from the landing
 // (odd/tasks/app-launch-sale.md T2) arrive on the same endpoint and record a payment without a user.
 export async function POST(request: Request) {
@@ -35,7 +36,26 @@ export async function POST(request: Request) {
     repository: withSaleNotices(createSupabaseEnrollmentRepository(service), service),
     reviews: createReviewPaymentRecorder(service),
     guests,
+    notices: membershipPaymentFailedNotifier(),
   });
+}
+
+// The failed charge of a card-recurring membership (T8: S1): the student has to act on her card, so
+// the notice is urgent and deduped per invoice — Stripe retries the delivery and repeats the failed
+// attempt while the card keeps failing, and the dedup key records one notice for all of them. The
+// notice is sent with the same never-fails path as the sale notices (push-notifications S5).
+function membershipPaymentFailedNotifier(): MembershipPaymentFailedNotifier {
+  return {
+    membershipPaymentFailed: ({ invoiceId, userId, plan }) =>
+      noticeAfter(async () => {
+        await sendNotification({
+          kind: "student.membership_payment_failed",
+          data: { plan },
+          recipients: [userId],
+          dedupKey: `membership-invoice-failed:${invoiceId}`,
+        });
+      }),
+  };
 }
 
 // The recorded payment row behind a session or invoice id, plus the pieces the notices need.

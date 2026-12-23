@@ -4,7 +4,7 @@ import Stripe from "stripe";
 
 import { periodLabel, periodMonths } from "@/features/membership/domain/membership";
 
-import { CHECKOUT_CURRENCY, type CompletedCheckout, type PaymentEvent, REVIEW_PRODUCT_NAME, toCents } from "../domain/checkout";
+import { CHECKOUT_CURRENCY, type CompletedCheckout, type FailedSubscriptionInvoice, type PaymentEvent, REVIEW_PRODUCT_NAME, toCents } from "../domain/checkout";
 import type { PaymentGateway } from "../application/ports";
 
 // PaymentGateway over Stripe Checkout (https://docs.stripe.com/payments/checkout): one-time card
@@ -87,6 +87,22 @@ function toInvoiceEvent(invoice: Stripe.Invoice): PaymentEvent | null {
       periodEnd: lastAccessDay(periodEnd),
     },
   };
+}
+
+// A failed charge of a membership subscription (T8: S1): only the ids needed to find the
+// membership and warn its owner. Anything unreadable is ignored, never an error, and the
+// membership lookup (not our metadata, which Stripe may not expand here) is what keeps foreign
+// subscriptions out.
+function toInvoiceFailedEvent(invoice: Stripe.Invoice): PaymentEvent | null {
+  const details = invoice.parent?.subscription_details;
+  const subscriptionId = idOf(details?.subscription);
+  if (!subscriptionId) return null;
+  const failed: FailedSubscriptionInvoice = {
+    invoiceId: invoice.id,
+    subscriptionId,
+    customerId: idOf(invoice.customer),
+  };
+  return { type: "subscription_invoice_failed", invoice: failed };
 }
 
 // Stripe gave up on these: they never renew again whatever `cancel_at_period_end` says.
@@ -272,6 +288,7 @@ export function createStripePaymentGateway(env: Pick<StripeEnv, "secretKey" | "w
       }
 
       if (event.type === "invoice.paid") return { status: "event", event: toInvoiceEvent(event.data.object) ?? { type: "ignored" } };
+      if (event.type === "invoice.payment_failed") return { status: "event", event: toInvoiceFailedEvent(event.data.object) ?? { type: "ignored" } };
       if (event.type === "customer.subscription.updated") return { status: "event", event: toAutoRenewEvent(event.data.object, false) ?? { type: "ignored" } };
       if (event.type === "customer.subscription.deleted") return { status: "event", event: toAutoRenewEvent(event.data.object, true) ?? { type: "ignored" } };
       if (event.type !== "checkout.session.completed") return { status: "event", event: { type: "ignored" } };

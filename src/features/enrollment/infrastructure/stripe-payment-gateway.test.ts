@@ -244,6 +244,50 @@ describe("parseWebhook guest sessions", () => {
   });
 });
 
+describe("parseWebhook invoice.payment_failed", () => {
+  const gateway = createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" });
+
+  function failedInvoice(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "in_fail_1",
+      object: "invoice",
+      amount_paid: 0,
+      currency: "mxn",
+      customer: "cus_1",
+      parent: { type: "subscription_details", quote_details: null, subscription_details: { subscription: "sub_1", metadata: { source: "guia-anual", kind: "membership_subscription" } } },
+      lines: { object: "list", data: [{ id: "il_1", period: { start: 0, end: 1800000000 } }] },
+      ...overrides,
+    };
+  }
+
+  function parse(object: Record<string, unknown>) {
+    const body = JSON.stringify({ id: "evt_1", object: "event", type: "invoice.payment_failed", data: { object } });
+    const signature = Stripe.webhooks.generateTestHeaderString({ payload: body, secret: "whsec_x" });
+    return gateway.parseWebhook(body, signature);
+  }
+
+  it("maps a failed subscription charge to the ids the handler needs: invoice, subscription and customer", () => {
+    expect(parse(failedInvoice())).toEqual({
+      status: "event",
+      event: { type: "subscription_invoice_failed", invoice: { invoiceId: "in_fail_1", subscriptionId: "sub_1", customerId: "cus_1" } },
+    });
+  });
+
+  it("reads the subscription and customer from expanded objects too", () => {
+    const parent = { type: "subscription_details", subscription_details: { subscription: { id: "sub_9", object: "subscription" } } };
+    expect(parse(failedInvoice({ parent, customer: { id: "cus_9", object: "customer" } }))).toEqual({
+      status: "event",
+      event: { type: "subscription_invoice_failed", invoice: { invoiceId: "in_fail_1", subscriptionId: "sub_9", customerId: "cus_9" } },
+    });
+  });
+
+  it("ignores a failed-charge invoice without a subscription it can read, never an error", () => {
+    for (const object of [failedInvoice({ parent: null }), failedInvoice({ parent: { type: "subscription_details", subscription_details: null } })]) {
+      expect(parse(object)).toEqual({ status: "event", event: { type: "ignored" } });
+    }
+  });
+});
+
 describe("createMembershipSubscriptionSession", () => {
   const gatewayWith = (create: (...args: never[]) => unknown) =>
     createStripePaymentGateway({ secretKey: "sk_test_x", webhookSecret: "whsec_x" }, { checkout: { sessions: { create } } } as unknown as Stripe);

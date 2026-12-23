@@ -15,6 +15,7 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "student.enrollment_granted": { program: "Sistema de Fuerza Progresiva" },
   "student.payment_confirmed": { program: "Sistema de Fuerza Progresiva" },
   "student.payment_rejected": { reference: "MS-AB12CD34" },
+  "student.membership_payment_failed": { plan: "Membresía Completa" },
   "student.program_start": { program: "Sistema de Fuerza Progresiva", when: "today" },
   "student.welcome_new": { program: "Sistema de Fuerza Progresiva" },
   "student.membership_expiring": { plan: "Membresía mensual", date: "15 de enero" },
@@ -46,6 +47,8 @@ describe("notice catalogue", () => {
     expect(NOTICES["staff.transfer_reminder"].priority).toBe("normal");
     expect(NOTICES["student.payment_confirmed"].priority).toBe("urgent");
     expect(NOTICES["student.payment_rejected"].priority).toBe("urgent");
+    expect(NOTICES["student.membership_payment_failed"].priority).toBe("urgent");
+    expect(NOTICES["student.membership_payment_failed"].audience).toBe("student");
   });
 
   it("words the program start notice for today and for tomorrow, always pointing inside /app", () => {
@@ -75,6 +78,13 @@ describe("notice catalogue", () => {
     expect(ended.title).toBe("Tu membresía terminó");
     expect(ended.body).toBe("Membresía mensual ya no está activa. Renueva para seguir entrenando.");
     expect(ended.url).toBe("/app/cuenta");
+  });
+
+  it("words the failed membership charge notice with the plan and points to her account (T8: S1)", () => {
+    const notice = buildNotice("student.membership_payment_failed", { plan: "Membresía Completa" });
+    expect(notice.title).toBe("No pudimos cobrar tu membresía");
+    expect(notice.body).toBe("Membresía Completa: actualiza tu tarjeta para no perder tu acceso.");
+    expect(notice.url).toBe("/app/cuenta");
   });
 
   it("words the student pending-transfer notice and keeps the reference path safe", () => {

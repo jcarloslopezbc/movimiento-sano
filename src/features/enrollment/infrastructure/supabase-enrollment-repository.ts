@@ -279,6 +279,18 @@ export function createSupabaseEnrollmentRepository(supabase: SupabaseClient): En
       const { error } = await supabase.rpc("set_subscription_auto_renew", { subscription: subscriptionId, renew: autoRenew });
       if (error) throw new Error(`Could not set the subscription auto-renew: ${error.message}`, { cause: error });
     },
+
+    async getMembershipBySubscription(subscriptionId) {
+      const { data, error } = await supabase
+        .from("memberships")
+        .select("user_id, membership_plans(title)")
+        .eq("stripe_subscription_id", subscriptionId)
+        .maybeSingle();
+      if (error) throw new Error(`Could not read the membership of the subscription: ${error.message}`, { cause: error });
+      if (!data) return null;
+      const row = data as unknown as { user_id: string; membership_plans: { title: string } | null };
+      return { userId: row.user_id, planTitle: row.membership_plans?.title ?? null };
+    },
   };
 }
 
