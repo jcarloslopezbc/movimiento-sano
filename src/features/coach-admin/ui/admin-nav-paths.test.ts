@@ -14,9 +14,22 @@ describe("admin navigation", () => {
     expect(item).toEqual({ href: "/admin/avisos", label: "Avisos" });
   });
 
-  it("keeps the notices entry between the payments and the alert thresholds", () => {
+  // Push-notifications T9b: S3.
+  it("words the messages entry and points it to the composer", () => {
+    const item = ADMIN_NAV.find((entry) => entry.href === "/admin/mensajes");
+    expect(item).toEqual({ href: "/admin/mensajes", label: "Mensajes" });
+  });
+
+  it("keeps the messages entry next to the notices, after the payments", () => {
     const hrefs = ADMIN_NAV.map((item) => item.href);
-    expect(hrefs.indexOf("/admin/avisos")).toBe(hrefs.indexOf("/admin/pagos") + 1);
+    expect(hrefs.indexOf("/admin/mensajes")).toBe(hrefs.indexOf("/admin/pagos") + 1);
+    expect(hrefs.indexOf("/admin/avisos")).toBe(hrefs.indexOf("/admin/mensajes") + 1);
+    expect(isCurrent("/admin/mensajes", "/admin/mensajes")).toBe(true);
+  });
+
+  it("keeps the notices entry between the messages and the alert thresholds", () => {
+    const hrefs = ADMIN_NAV.map((item) => item.href);
+    expect(hrefs.indexOf("/admin/avisos")).toBe(hrefs.indexOf("/admin/mensajes") + 1);
     expect(hrefs.indexOf("/admin/alertas")).toBe(hrefs.indexOf("/admin/avisos") + 1);
   });
 
@@ -26,7 +39,7 @@ describe("admin navigation", () => {
     expect(hrefs.indexOf("/admin/membresias")).toBe(hrefs.indexOf("/admin/programas") + 1);
     expect(hrefs.filter((href) => href !== "/admin/membresias")).toEqual([
       "/admin", "/admin/programas", "/admin/ejercicios", "/admin/biblioteca", "/admin/inscripciones", "/admin/diario",
-      "/admin/habitos", "/admin/revisiones", "/admin/pagos", "/admin/avisos", "/admin/alertas", "/admin/asistente", "/admin/soporte",
+      "/admin/habitos", "/admin/revisiones", "/admin/pagos", "/admin/mensajes", "/admin/avisos", "/admin/alertas", "/admin/asistente", "/admin/soporte",
     ]);
     expect(isCurrent("/admin/membresias", "/admin/membresias/abc")).toBe(true);
   });
@@ -49,6 +62,11 @@ describe("admin navigation", () => {
     expect(items.find((item) => item.href === "/admin/avisos")?.badge).toBe(7);
     expect(items.find((item) => item.href === "/admin")?.badge).toBe(3);
     expect(items.filter((item) => item.badge !== undefined).map((item) => item.href)).toEqual(["/admin", "/admin/avisos"]);
+  });
+
+  it("never draws a badge on the messages entry, even with counts on the table", () => {
+    expect(noticesBadgeFor("/admin/mensajes", 7, 3)).toBeUndefined();
+    expect(noticesBadgeFor("/admin/mensajes", null, 0)).toBeUndefined();
   });
 
   it("never draws a badge when the count is zero or unreadable", () => {

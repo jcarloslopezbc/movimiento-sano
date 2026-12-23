@@ -101,6 +101,26 @@ all: `CRON_SECRET` not set (before that it is `500` for every request, never ope
 is `401`, or the collaborators could not be built. Watch the summary in the Coolify scheduled-task
 logs (`curl -fsS` fails the task on 401/500, not on a section error).
 
+## Dashboard messages (T9b)
+
+The composer for the messages of the previous section lives in `/admin/mensajes` (panel entry
+"Mensajes"). The staff writes the title (60) and the body (160 characters), an optional deep link
+that must be an `/app` path (default `/app/avisos`), and picks the audience from the same kinds the
+database resolves: everyone, one program, not started yet, finished, inactive N days (1–365),
+membership expiring or one student found by email. "Ver audiencia" counts the recipients through
+`broadcast_recipients` and shows a phone-like preview of the notice; the send stays disabled until
+that count was seen and the confirmation checkbox ("… y no se puede deshacer") is ticked.
+
+- Sending never delivers: the row is written `scheduled` and the every-minute cron delivers it when
+  `scheduled_at` is due — "Enviar ahora" reaches its audience within a minute, "Programar" takes a
+  date-time read as America/Mexico_City wall clock and must be in the future.
+- Delivery follows the T9a rules: one message per student per Mexico City day, inbox always, push
+  under the quiet-hours and 2-per-day caps, `recipients_count` records what the run reached.
+- The history under the composer shows the latest 50 with their status (Programado/Enviado/
+  Cancelado) and, once sent, how many students got it. "Cancelar" is only offered while scheduled
+  and flips the row to `cancelled` through `cancel_broadcast`; a sent or cancelled row can no longer
+  change.
+
 ## Environment (app service in Coolify)
 
 | Variable | Notes |
