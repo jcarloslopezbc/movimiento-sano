@@ -22,6 +22,7 @@ const SUMMARY = {
   studentBlocks: 0,
   studentReviewUploads: 1,
   studentReviewAnswers: 2,
+  broadcasts: 3,
   skipped: [],
   errors: [],
 };
@@ -40,6 +41,10 @@ function setup() {
     finishedBlocks: vi.fn(),
     awaitingUploadReviews: vi.fn(),
     answeredReviews: vi.fn(),
+    scheduledBroadcasts: vi.fn(),
+    broadcastAudience: vi.fn(),
+    broadcastedTodaySince: vi.fn(),
+    markBroadcastSent: vi.fn(),
   };
   const sender = { send: vi.fn() };
   const studentSender = { send: vi.fn() };

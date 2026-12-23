@@ -141,6 +141,18 @@ export type AnsweredReview = {
   answeredAt: Date;
 };
 
+// One broadcast the staff scheduled and that is due now (T9a: S3). The audience travels raw (the
+// jsonb the staff picked) because resolving it is the database's job (`broadcast_recipients`);
+// `createdBy` is who wrote it, recorded on every inbox row it produces.
+export type DueBroadcast = {
+  id: string;
+  title: string;
+  body: string;
+  url: string;
+  audience: Record<string, unknown>;
+  createdBy: string | null;
+};
+
 // What the sweep reads, already resolved to the labels the notices show.
 export type CronSource = {
   pendingTransfers(): Promise<PendingTransfer[]>;
@@ -155,6 +167,17 @@ export type CronSource = {
   finishedBlocks(now: Date): Promise<FinishedBlock[]>;
   awaitingUploadReviews(now: Date): Promise<AwaitingUploadReview[]>;
   answeredReviews(now: Date): Promise<AnsweredReview[]>;
+  // Due scheduled broadcasts, bounded to the batch (T9a: S3).
+  scheduledBroadcasts(now: Date): Promise<DueBroadcast[]>;
+  // The user ids of the audience jsonb, resolved by `broadcast_recipients` in the database.
+  broadcastAudience(audience: DueBroadcast["audience"]): Promise<string[]>;
+  // The users that already received any broadcast message since `since` (the start of the Mexico
+  // City day): the one-broadcast-per-student-per-day rule.
+  broadcastedTodaySince(since: Date): Promise<string[]>;
+  // Marks the broadcast sent with how many students the run reached. After this the sweep never
+  // sees the row again; if it fails, the row stays scheduled and the next minute retries it with
+  // the dedup keys keeping the already-notified students out.
+  markBroadcastSent(id: string, recipientsCount: number): Promise<void>;
 };
 
 // One staff notice to record and push. `dedupKey` is unique per fact, so a sweep that runs every
@@ -230,6 +253,15 @@ export type StudentNotice =
       kind: "student.review_answered";
       data: NoticeData["student.review_answered"];
       userId: string;
+      dedupKey: string;
+    }
+  | {
+      // The dashboard informational message (T9a: S3). The only cron notice that carries
+      // `createdBy`: the inbox row records who sent it, like the staff-created rows elsewhere.
+      kind: "student.message";
+      data: NoticeData["student.message"];
+      userId: string;
+      createdBy?: string | null;
       dedupKey: string;
     };
 

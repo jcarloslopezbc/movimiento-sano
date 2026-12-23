@@ -3,19 +3,27 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { createSupabaseNotificationCronSource } from "./supabase-notification-cron-source";
-import { blockFinishedWindow, membershipWindow, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, studentTransferCutoff, WEEK_DONE_BATCH, weekPublishedCutoff } from "../application/sweep";
+import { blockFinishedWindow, membershipWindow, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, studentTransferCutoff, WEEK_DONE_BATCH, BROADCASTS_BATCH, weekPublishedCutoff } from "../application/sweep";
+import { cdmxDayStart } from "@/features/notifications/domain/schedule";
 
 type Filter = [method: string, ...args: unknown[]];
 
 // Chainable stand-in for the service-role client: it records the columns each table read asks for
 // and every filter chained onto it, then answers with fixed rows — so a query naming a column the
-// schema does not have, or missing the filters the rule needs, fails here.
-function fakeSupabase(tables: Record<string, unknown[] | ((filters: Filter[]) => unknown[])>) {
-  const selects: { table: string; columns: string; filters: Filter[] }[] = [];
+// schema does not have, or missing the filters the rule needs, fails here. RPCs are answered from
+// a name-keyed map and recorded the same way.
+function fakeSupabase(tables: Record<string, unknown[] | ((filters: Filter[]) => unknown[])>, rpcResults: Record<string, unknown[]> = {}) {
+  const selects: { table: string; columns: string | null; filters: Filter[] }[] = [];
+  const rpcs: { name: string; params: unknown }[] = [];
   const from = (table: string) => {
-    let entry: { table: string; columns: string; filters: Filter[] } | null = null;
+    let entry: { table: string; columns: string | null; filters: Filter[] } | null = null;
     const record = (method: string, args: unknown[]) => {
-      entry?.filters.push([method, ...args]);
+      // A write chain (update) never selects first: the table is recorded on its first method.
+      if (!entry) {
+        entry = { table, columns: null, filters: [] };
+        selects.push(entry);
+      }
+      entry.filters.push([method, ...args]);
       return api;
     };
     const api = {
@@ -27,6 +35,7 @@ function fakeSupabase(tables: Record<string, unknown[] | ((filters: Filter[]) =>
       eq: (...args: unknown[]) => record("eq", args),
       in: (...args: unknown[]) => record("in", args),
       not: (...args: unknown[]) => record("not", args),
+      update: (...args: unknown[]) => record("update", args),
       order: () => api,
       gte: (...args: unknown[]) => record("gte", args),
       lte: (...args: unknown[]) => record("lte", args),
@@ -41,7 +50,11 @@ function fakeSupabase(tables: Record<string, unknown[] | ((filters: Filter[]) =>
     };
     return api;
   };
-  return { client: { from } as never, selects };
+  const rpc = (name: string, params: unknown) => {
+    rpcs.push({ name, params });
+    return { then: (resolve: (value: unknown) => unknown) => resolve({ data: rpcResults[name] ?? [], error: null }) };
+  };
+  return { client: { from, rpc } as never, selects, rpcs };
 }
 
 const NOW = new Date("2026-12-22T14:30:00.000Z");
@@ -432,7 +445,7 @@ describe("createSupabaseNotificationCronSource.answeredReviews", () => {
 
     const select = selects.find((s) => s.table === "technique_reviews")!;
     expect(select.columns).toBe("id, user_id, exercise, answered_at");
-    expect(/\banswer\b/.test(select.columns)).toBe(false);
+    expect(/\banswer\b/.test(select.columns ?? "")).toBe(false);
     expect(select.filters).toEqual([
       ["eq", "status", "answered"],
       ["not", "user_id", "is", null],
@@ -519,5 +532,83 @@ describe("createSupabaseNotificationCronSource.finishedBlocks", () => {
 
     expect(rows).toEqual([]);
     expect(selects).toHaveLength(1);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.scheduledBroadcasts", () => {
+  it("reads the scheduled broadcasts due now with their author, oldest first, bounded to the batch (T9a: S3)", async () => {
+    const row = { id: "nb-1", title: "Aviso", body: "Cuerpo", url: "/app/avisos", audience: { kind: "all" }, created_by: "bc-1" };
+    const { client, selects } = fakeSupabase({ notification_broadcasts: [row] });
+
+    const rows = await createSupabaseNotificationCronSource(client).scheduledBroadcasts(NOW);
+
+    const select = selects.find((s) => s.table === "notification_broadcasts")!;
+    expect(select.columns).toBe("id, title, body, url, audience, created_by");
+    expect(select.filters).toEqual([
+      ["eq", "status", "scheduled"],
+      ["lte", "scheduled_at", NOW.toISOString()],
+      ["limit", BROADCASTS_BATCH],
+    ]);
+    expect(rows).toEqual([
+      { id: "nb-1", title: "Aviso", body: "Cuerpo", url: "/app/avisos", audience: { kind: "all" }, createdBy: "bc-1" },
+    ]);
+  });
+
+  it("carries a missing author as null createdBy", async () => {
+    const { client } = fakeSupabase({
+      notification_broadcasts: [{ id: "nb-2", title: "Aviso", body: "Cuerpo", url: "/app", audience: {}, created_by: null }],
+    });
+
+    const rows = await createSupabaseNotificationCronSource(client).scheduledBroadcasts(NOW);
+
+    expect(rows[0]!.createdBy).toBeNull();
+  });
+});
+
+describe("createSupabaseNotificationCronSource.broadcastAudience", () => {
+  it("resolves the audience through the broadcast_recipients rpc", async () => {
+    const { client, rpcs } = fakeSupabase(
+      {},
+      { broadcast_recipients: [{ user_id: "u-1" }, { user_id: "u-2" }] },
+    );
+
+    const rows = await createSupabaseNotificationCronSource(client).broadcastAudience({ kind: "all" });
+
+    expect(rpcs).toEqual([{ name: "broadcast_recipients", params: { p_audience: { kind: "all" } } }]);
+    expect(rows).toEqual(["u-1", "u-2"]);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.broadcastedTodaySince", () => {
+  it("reads the distinct users of the student.message notices since the CDMX day start", async () => {
+    const since = cdmxDayStart(NOW);
+    const { client, selects } = fakeSupabase({
+      notifications: [{ user_id: "u-1" }, { user_id: "u-1" }, { user_id: "u-2" }],
+    });
+
+    const rows = await createSupabaseNotificationCronSource(client).broadcastedTodaySince(since);
+
+    const select = selects.find((s) => s.table === "notifications")!;
+    expect(select.columns).toBe("user_id");
+    expect(select.filters).toEqual([
+      ["eq", "kind", "student.message"],
+      ["gte", "created_at", since.toISOString()],
+    ]);
+    expect(rows).toEqual(["u-1", "u-2"]);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.markBroadcastSent", () => {
+  it("marks only the scheduled row sent with the count and the timestamp", async () => {
+    const { client, selects } = fakeSupabase({});
+
+    await createSupabaseNotificationCronSource(client).markBroadcastSent("nb-1", 12);
+
+    const update = selects.find((s) => s.table === "notification_broadcasts")!;
+    expect(update.filters).toEqual([
+      ["update", { status: "sent", sent_at: expect.any(String), recipients_count: 12 }],
+      ["eq", "id", "nb-1"],
+      ["eq", "status", "scheduled"],
+    ]);
   });
 });

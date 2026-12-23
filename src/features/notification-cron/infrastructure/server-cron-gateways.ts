@@ -20,11 +20,18 @@ export function createStaffNoticeSender(): StaffNoticeSender {
 
 // The student calendar and membership notices (T7a: S1): recorded for her user id through the same
 // `sendNotification` path the payment triggers use — inbox first, push queued by the regular
-// quiet-hours and daily-cap rules.
+// quiet-hours and daily-cap rules. The broadcast message (T9a: S3) is the one cron notice that
+// carries `createdBy`: the inbox row records who sent it.
 export function createStudentNoticeSender(): StudentNoticeSender {
   return {
     async send(notice: StudentNotice): Promise<void> {
-      await sendNotification({ kind: notice.kind, data: notice.data, recipients: [notice.userId], dedupKey: notice.dedupKey });
+      await sendNotification({
+        kind: notice.kind,
+        data: notice.data,
+        recipients: [notice.userId],
+        dedupKey: notice.dedupKey,
+        ...(notice.kind === "student.message" ? { createdBy: notice.createdBy ?? null } : {}),
+      });
     },
   };
 }

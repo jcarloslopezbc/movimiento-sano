@@ -37,6 +37,8 @@ export type NoticeData = {
   "student.week_published": { week: number };
   "student.review_upload_reminder": { exercise: string | null };
   "student.review_answered": { exercise: string | null };
+  // Dashboard informational message (T9a: S3): the staff composer writes the text and the link.
+  "student.message": { title: string; body: string; url: string };
 };
 
 export type NoticeKind = keyof NoticeData;
@@ -341,6 +343,15 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         body: fit(exercise ? `Laura respondió tu revisión de ${exercise}.` : "Laura respondió tu revisión.", BODY_MAX),
         url: "/app/revisiones",
       }),
+  },
+  // Dashboard informational message (T9a: S3): the staff composer owns the wording, so the build
+  // only trims and fits it to the push limits and keeps the link inside /app (the `student()`
+  // gate). Regular priority: quiet hours and the 2-per-day cap apply to the push while the inbox
+  // row always lands; one per student per Mexico City day is the sweep's rule, not the catalog's.
+  "student.message": {
+    audience: "student",
+    priority: "normal",
+    build: ({ title, body, url }) => student({ title, body, url }),
   },
 };
 

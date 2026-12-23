@@ -2,13 +2,14 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { membershipWindow, blockFinishedWindow, cdmxDateKey, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, reviewWindow, studentTransferCutoff, FINISHED_BLOCKS_BATCH, WEEK_DONE_BATCH, weekPublishedCutoff } from "../application/sweep";
+import { membershipWindow, blockFinishedWindow, cdmxDateKey, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, reviewWindow, studentTransferCutoff, FINISHED_BLOCKS_BATCH, WEEK_DONE_BATCH, BROADCASTS_BATCH, weekPublishedCutoff } from "../application/sweep";
 import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
 import { nextPosition, type Position } from "@/features/workout-session/domain/today";
 import type {
   CronSource,
   AnsweredReview,
   AwaitingUploadReview,
+  DueBroadcast,
   FinishedBlock,
   MembershipDeadline,
   PainAlert,
@@ -658,6 +659,69 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
         exercise: row.exercise,
         answeredAt: new Date(row.answered_at),
       }));
+    },
+
+    // The scheduled broadcasts that are due now (T9a: S3), oldest first, bounded to the batch: the
+    // sweep never sees sent or cancelled rows (the partial index's own gate is repeated in the
+    // filter so the read cannot drift) and a row scheduled for the future waits here too.
+    async scheduledBroadcasts(now: Date): Promise<DueBroadcast[]> {
+      const { data, error } = await supabase
+        .from("notification_broadcasts")
+        .select("id, title, body, url, audience, created_by")
+        .eq("status", "scheduled")
+        .lte("scheduled_at", now.toISOString())
+        .order("scheduled_at", { ascending: true })
+        .limit(BROADCASTS_BATCH);
+      if (error) throw new Error(`scheduled broadcasts read failed: ${error.message}`, { cause: error });
+      return ((data ?? []) as {
+        id: string;
+        title: string;
+        body: string;
+        url: string;
+        audience: unknown;
+        created_by: string | null;
+      }[]).map((row) => ({
+        id: row.id,
+        title: row.title,
+        body: row.body,
+        url: row.url,
+        audience: row.audience as DueBroadcast["audience"],
+        createdBy: row.created_by ?? null,
+      }));
+    },
+
+    // The audience the staff picked, resolved inside the database by `broadcast_recipients`
+    // (staff-or-service gate; the cron calls it with the service role, which carries no JWT).
+    async broadcastAudience(audience: DueBroadcast["audience"]): Promise<string[]> {
+      const { data, error } = await supabase.rpc("broadcast_recipients", { p_audience: audience });
+      if (error) throw new Error(`broadcast audience read failed: ${error.message}`, { cause: error });
+      return ((data ?? []) as { user_id: string }[]).map((row) => row.user_id);
+    },
+
+    // The users that already received a broadcast message since `since` (the start of the Mexico
+    // City day, the same window the store's daily-cap counts use): the one-broadcast-per-student-
+    // per-day rule. Distinct user ids; kind is the whole filter because only broadcasts share it.
+    async broadcastedTodaySince(since: Date): Promise<string[]> {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("user_id")
+        .eq("kind", "student.message")
+        .gte("created_at", since.toISOString());
+      if (error) throw new Error(`broadcast day read failed: ${error.message}`, { cause: error });
+      return [...new Set(((data ?? []) as { user_id: string }[]).map((row) => row.user_id))];
+    },
+
+    // Marks the broadcast sent with how many students this run reached. The read is filtered to
+    // `status = 'scheduled'` so a broadcast the composer cancelled in the race is never marked
+    // sent; if the row was cancelled the update is a no-op. The service role writes directly:
+    // RLS is bypassed and the set_updated_at trigger stamps the row.
+    async markBroadcastSent(id: string, recipientsCount: number): Promise<void> {
+      const { error } = await supabase
+        .from("notification_broadcasts")
+        .update({ status: "sent", sent_at: new Date().toISOString(), recipients_count: recipientsCount })
+        .eq("id", id)
+        .eq("status", "scheduled");
+      if (error) throw new Error(`broadcast sent update failed: ${error.message}`, { cause: error });
     },
   };
 }
