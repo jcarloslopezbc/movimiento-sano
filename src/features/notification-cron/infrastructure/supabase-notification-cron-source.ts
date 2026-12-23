@@ -698,19 +698,6 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
       return ((data ?? []) as { user_id: string }[]).map((row) => row.user_id);
     },
 
-    // The users that already received a broadcast message since `since` (the start of the Mexico
-    // City day, the same window the store's daily-cap counts use): the one-broadcast-per-student-
-    // per-day rule. Distinct user ids; kind is the whole filter because only broadcasts share it.
-    async broadcastedTodaySince(since: Date): Promise<string[]> {
-      const { data, error } = await supabase
-        .from("notifications")
-        .select("user_id")
-        .eq("kind", "student.message")
-        .gte("created_at", since.toISOString());
-      if (error) throw new Error(`broadcast day read failed: ${error.message}`, { cause: error });
-      return [...new Set(((data ?? []) as { user_id: string }[]).map((row) => row.user_id))];
-    },
-
     // Marks the broadcast sent with how many students this run reached. The read is filtered to
     // `status = 'scheduled'` so a broadcast the composer cancelled in the race is never marked
     // sent; if the row was cancelled the update is a no-op. The service role writes directly:

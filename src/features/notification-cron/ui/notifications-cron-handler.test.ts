@@ -43,7 +43,6 @@ function setup() {
     answeredReviews: vi.fn(),
     scheduledBroadcasts: vi.fn(),
     broadcastAudience: vi.fn(),
-    broadcastedTodaySince: vi.fn(),
     markBroadcastSent: vi.fn(),
   };
   const sender = { send: vi.fn() };
