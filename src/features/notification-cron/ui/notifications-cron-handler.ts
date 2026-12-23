@@ -3,12 +3,17 @@ import "server-only";
 import { cronSecretMatches } from "@/shared/infrastructure/cron-secret";
 
 import { runNotificationSweep, type SweepSummary } from "../application/sweep";
-import type { CronSource, PushDispatcher, StaffNoticeSender } from "../application/ports";
+import type { CronSource, PushDispatcher, StaffNoticeSender, StudentNoticeSender } from "../application/ports";
 
 // `resolve` builds the collaborators only after the request is authenticated; it throws when the
 // database environment is missing (answered as 500).
 type Deps = {
-  resolve: () => { source: CronSource; sender: StaffNoticeSender; dispatcher: PushDispatcher };
+  resolve: () => {
+    source: CronSource;
+    sender: StaffNoticeSender;
+    studentSender: StudentNoticeSender;
+    dispatcher: PushDispatcher;
+  };
   cronSecret: string | undefined;
 };
 

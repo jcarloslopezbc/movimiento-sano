@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { formatPrice } from "@/features/enrollment/domain/storefront";
 
-import type { CronSource, PainAlert, PendingTransfer, StaffNotice, SubmittedReview } from "./ports";
+import type { CronSource, MembershipDeadline, PainAlert, PendingTransfer, ProgramStart, StaffNotice, StudentNotice, StudentPendingTransfer, SubmittedReview, WelcomeUpdate } from "./ports";
 
 const { runNotificationSweep, ALERT_NOTICE_CAP } = await import("./sweep");
 
@@ -35,6 +35,40 @@ const review = (overrides: Partial<SubmittedReview> = {}): SubmittedReview => ({
   ...overrides,
 });
 
+const programStart = (overrides: Partial<ProgramStart> = {}): ProgramStart => ({
+  userId: "u1",
+  enrollmentId: "e1",
+  programTitle: "Sistema de Fuerza Progresiva",
+  startsOn: "2026-12-22",
+  ...overrides,
+});
+
+const welcomeUpdate = (overrides: Partial<WelcomeUpdate> = {}): WelcomeUpdate => ({
+  userId: "u1",
+  programId: "p1",
+  programTitle: "Sistema de Fuerza Progresiva",
+  welcomeUpdatedAt: "2026-12-21T10:00:00.123456+00:00",
+  ...overrides,
+});
+
+const membership = (overrides: Partial<MembershipDeadline> = {}): MembershipDeadline => ({
+  userId: "u1",
+  membershipId: "m1",
+  planTitle: "Membresía mensual",
+  endsOn: "2026-12-29",
+  autoRenew: false,
+  ...overrides,
+});
+
+const studentTransfer = (overrides: Partial<StudentPendingTransfer> = {}): StudentPendingTransfer => ({
+  id: "s1",
+  userId: "u1",
+  reference: "MS-AB12CD34",
+  amountMxn: 1200,
+  createdAt: new Date("2026-12-20T13:30:00.000Z"),
+  ...overrides,
+});
+
 // Records the notices the way the store does: a repeated dedup key is dropped, so the tests can
 // observe "exactly one per day" through the same contract the database enforces.
 function fakeSender() {
@@ -43,6 +77,19 @@ function fakeSender() {
   return {
     sent,
     send: async (notice: StaffNotice) => {
+      if (seen.has(notice.dedupKey)) return;
+      seen.add(notice.dedupKey);
+      sent.push(notice);
+    },
+  };
+}
+
+function fakeStudentSender() {
+  const sent: StudentNotice[] = [];
+  const seen = new Set<string>();
+  return {
+    sent,
+    send: async (notice: StudentNotice) => {
       if (seen.has(notice.dedupKey)) return;
       seen.add(notice.dedupKey);
       sent.push(notice);
@@ -61,7 +108,28 @@ function fakeSource(overrides: Partial<CronSource> = {}): CronSource {
     pendingTransfers: async () => [],
     painAlerts: async () => [],
     submittedReviews: async () => [],
+    programStarts: async () => [],
+    welcomeUpdates: async () => [],
+    membershipsEnding: async () => [],
+    pendingStudentTransfers: async () => [],
     ...overrides,
+  };
+}
+
+// A sweep call with every fake collaborator; the sender and the clock can be swapped per test.
+function fakeDeps(overrides: {
+  source?: Partial<CronSource>;
+  sender?: ReturnType<typeof fakeSender>;
+  studentSender?: ReturnType<typeof fakeStudentSender>;
+  dispatcher?: ReturnType<typeof fakeDispatcher>;
+  now?: Date;
+} = {}) {
+  return {
+    source: fakeSource(overrides.source),
+    sender: overrides.sender ?? fakeSender(),
+    studentSender: overrides.studentSender ?? fakeStudentSender(),
+    dispatcher: overrides.dispatcher ?? fakeDispatcher(null),
+    ...(overrides.now === undefined ? {} : { now: overrides.now }),
   };
 }
 
@@ -71,6 +139,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource(),
       sender: fakeSender(),
       dispatcher: fakeDispatcher({ sent: 3, retried: 1, failed: 0, dropped: 2 }),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.dispatched).toBe(3);
@@ -84,6 +153,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource(),
       sender: fakeSender(),
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.dispatched).toBe(0);
@@ -96,6 +166,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource({ pendingTransfers: async () => [transfer({ createdAt: new Date("2026-12-22T10:00:00.000Z") })] }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(sender.sent).toEqual([]);
@@ -107,6 +178,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource({ pendingTransfers: async () => [transfer()] }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.reminders).toBe(1);
@@ -125,6 +197,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource({ pendingTransfers: async () => [transfer()] }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: EARLY,
     });
     expect(summary.reminders).toBe(0);
@@ -138,6 +211,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource({ pendingTransfers: async () => [transfer()] }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
     };
     await runNotificationSweep({ ...deps, now: MORNING });
     await runNotificationSweep({ ...deps, now: new Date("2026-12-22T16:00:00.000Z") });
@@ -152,6 +226,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource({ painAlerts: async () => [alert()] }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.alerts).toBe(1);
@@ -166,6 +241,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource({ painAlerts: async () => [alert({ createdAt: new Date("2026-12-20T10:00:00.000Z") })] }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.alerts).toBe(0);
@@ -179,6 +255,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource({ painAlerts: async () => many }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.alerts).toBe(ALERT_NOTICE_CAP);
@@ -191,6 +268,7 @@ describe("runNotificationSweep", () => {
       source: fakeSource({ submittedReviews: async () => [review()] }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.reviewsDue).toBe(1);
@@ -212,6 +290,7 @@ describe("runNotificationSweep", () => {
       }),
       sender,
       dispatcher: fakeDispatcher(null),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.reviewsDue).toBe(1);
@@ -230,6 +309,7 @@ describe("runNotificationSweep", () => {
       }),
       sender,
       dispatcher: fakeDispatcher(),
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.dispatched).toBe(3);
@@ -249,10 +329,223 @@ describe("runNotificationSweep", () => {
           throw new Error("deliveries claim failed");
         },
       },
+      studentSender: fakeStudentSender(),
       now: MORNING,
     });
     expect(summary.dispatched).toBe(0);
     expect(summary.errors).toEqual(["dispatch: deliveries claim failed"]);
     expect(summary.alerts).toBe(1);
+  });
+
+  it("notices a program starting today and one starting tomorrow, and nothing outside the two days", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          programStarts: async () => [
+            programStart(),
+            programStart({ userId: "u2", enrollmentId: "e2", programTitle: "Movilidad", startsOn: "2026-12-23" }),
+            programStart({ userId: "u3", enrollmentId: "e3", startsOn: "2026-12-24" }),
+            programStart({ userId: "u4", enrollmentId: "e4", startsOn: "2026-12-21" }),
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentStarts).toBe(2);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.program_start",
+        data: { program: "Sistema de Fuerza Progresiva", when: "today" },
+        dedupKey: "program-start:e1",
+      },
+      {
+        userId: "u2",
+        kind: "student.program_start",
+        data: { program: "Movilidad", when: "tomorrow" },
+        dedupKey: "program-start-tomorrow:e2",
+      },
+    ]);
+  });
+
+  it("creates only the tomorrow notice when only tomorrow's date starts", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: { programStarts: async () => [programStart({ enrollmentId: "e9", startsOn: "2026-12-23" })] },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentStarts).toBe(1);
+    expect(studentSender.sent).toEqual([
+      expect.objectContaining({ dedupKey: "program-start-tomorrow:e9", data: { program: "Sistema de Fuerza Progresiva", when: "tomorrow" } }),
+    ]);
+  });
+
+  it("reuses the same program-start dedup key on a second run the same day", async () => {
+    const studentSender = fakeStudentSender();
+    const deps = {
+      ...fakeDeps({ source: { programStarts: async () => [programStart()] }, studentSender }),
+    };
+    await runNotificationSweep({ ...deps, now: MORNING });
+    await runNotificationSweep({ ...deps, now: new Date("2026-12-22T16:00:00.000Z") });
+    expect(studentSender.sent).toHaveLength(1);
+  });
+
+  it("notices one welcome update with the timestamp in its dedup key", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { welcomeUpdates: async () => [welcomeUpdate()] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentWelcome).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.welcome_new",
+        data: { program: "Sistema de Fuerza Progresiva" },
+        dedupKey: "welcome:p1:2026-12-21T10:00:00.123456+00:00",
+      },
+    ]);
+  });
+
+  it("keys a later welcome edit as a new notice instead of swallowing it", async () => {
+    const studentSender = fakeStudentSender();
+    const deps = {
+      ...fakeDeps({
+        source: {
+          welcomeUpdates: async () => [
+            welcomeUpdate({ welcomeUpdatedAt: "2026-12-21T10:00:00.123456+00:00" }),
+            welcomeUpdate({ userId: "u2", programId: "p1", welcomeUpdatedAt: "2026-12-22T09:00:00.654321+00:00" }),
+          ],
+        },
+        studentSender,
+      }),
+    };
+    await runNotificationSweep({ ...deps, now: MORNING });
+    expect(studentSender.sent.map((notice) => notice.dedupKey)).toHaveLength(2);
+  });
+
+  it("notices a membership ending exactly 7 days out, but not 8", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          membershipsEnding: async () => [
+            membership(),
+            membership({ userId: "u2", membershipId: "m2", endsOn: "2026-12-30" }),
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentMemberships).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.membership_expiring",
+        data: { plan: "Membresía mensual", date: "29 de diciembre" },
+        dedupKey: "membership-expiring:m1:2026-12-29",
+      },
+    ]);
+  });
+
+  it("skips the expiring notice for a self-renewing subscription, but still notices when it ended yesterday", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          membershipsEnding: async () => [
+            membership({ autoRenew: true }),
+            membership({ userId: "u2", membershipId: "m2", autoRenew: true, endsOn: "2026-12-21" }),
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentMemberships).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u2",
+        kind: "student.membership_ended",
+        data: { plan: "Membresía mensual" },
+        dedupKey: "membership-ended:m2:2026-12-21",
+      },
+    ]);
+  });
+
+  it("keeps an ended-today membership as expiring and notices ended yesterday only", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          membershipsEnding: async () => [
+            membership({ userId: "u2", membershipId: "m2", endsOn: "2026-12-22" }),
+            membership({ userId: "u3", membershipId: "m3", endsOn: "2026-12-21" }),
+            membership({ userId: "u4", membershipId: "m4", endsOn: "2026-12-20" }),
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentMemberships).toBe(2);
+    expect(studentSender.sent.map((notice) => notice.kind)).toEqual([
+      "student.membership_expiring",
+      "student.membership_ended",
+    ]);
+  });
+
+  it("gives the student her pending-transfer notice after 48 h, not before", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          pendingStudentTransfers: async () => [
+            studentTransfer({ createdAt: new Date("2026-12-20T15:30:00.000Z") }), // 47 h
+            studentTransfer({ id: "s2", userId: "u2", createdAt: new Date("2026-12-20T13:30:00.000Z") }), // 49 h
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentTransfers).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u2",
+        kind: "student.transfer_pending",
+        data: { reference: "MS-AB12CD34", amount: formatPrice(1200) },
+        dedupKey: "transfer-pending-student:s2",
+      },
+    ]);
+  });
+
+  it("keeps every student section going when another one fails, and reports the failure", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          programStarts: async () => {
+            throw new Error("program starts read failed");
+          },
+          welcomeUpdates: async () => [welcomeUpdate()],
+          membershipsEnding: async () => [membership({ userId: "u3", membershipId: "m3", endsOn: "2026-12-21" })],
+          pendingStudentTransfers: async () => [studentTransfer()],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentWelcome).toBe(1);
+    expect(summary.studentMemberships).toBe(1);
+    expect(summary.studentTransfers).toBe(1);
+    expect(summary.studentStarts).toBe(0);
+    expect(summary.errors).toEqual(["studentStarts: program starts read failed"]);
   });
 });

@@ -2,6 +2,7 @@
 // depends only on these; Supabase and the server-notifications glue live in infrastructure.
 
 import type { DispatchTotals } from "@/features/notifications/application/dispatch";
+import type { NoticeData } from "@/features/notifications/domain/catalog";
 
 // One pending transfer payment (program or membership) waiting for staff validation.
 // `buyer` is the label the admin screens show the coach: the guest email, else the profile display
@@ -32,11 +33,58 @@ export type SubmittedReview = {
   dueAt: Date | null;
 };
 
+// One active enrollment whose program starts today or tomorrow in Mexico City (T7a: S1). The
+// sweep decides which of the two days it is and words the notice accordingly.
+export type ProgramStart = {
+  userId: string;
+  enrollmentId: string;
+  programTitle: string;
+  // YYYY-MM-DD, Mexico City.
+  startsOn: string;
+};
+
+// One active enrollment whose program's welcome changed after she last opened it (`seen_at`
+// earlier than `welcome_updated_at`, the same rule the app's `welcomeStatus` applies). The
+// timestamp is kept raw because it is part of the dedup key: a new edit means a new notice.
+export type WelcomeUpdate = {
+  userId: string;
+  programId: string;
+  programTitle: string;
+  // Raw Postgres timestamp of `programs.welcome_updated_at`.
+  welcomeUpdatedAt: string;
+};
+
+// One active membership that ended yesterday or runs out within the next 7 days. The sweep decides
+// expiring or ended from the day (application concern, unit-tested there), like the pending
+// transfers above; `autoRenew` only mutes the expiring notice (a subscription renews itself).
+export type MembershipDeadline = {
+  userId: string;
+  membershipId: string;
+  planTitle: string;
+  // YYYY-MM-DD, Mexico City.
+  endsOn: string;
+  autoRenew: boolean;
+};
+
+// One transfer payment of a signed-in student still pending after the notice window; the sweep
+// decides which ones are old enough (application concern, unit-tested there).
+export type StudentPendingTransfer = {
+  id: string;
+  userId: string;
+  reference: string;
+  amountMxn: number;
+  createdAt: Date;
+};
+
 // What the sweep reads, already resolved to the labels the notices show.
 export type CronSource = {
   pendingTransfers(): Promise<PendingTransfer[]>;
   painAlerts(): Promise<PainAlert[]>;
   submittedReviews(): Promise<SubmittedReview[]>;
+  programStarts(now: Date): Promise<ProgramStart[]>;
+  welcomeUpdates(): Promise<WelcomeUpdate[]>;
+  membershipsEnding(now: Date): Promise<MembershipDeadline[]>;
+  pendingStudentTransfers(now: Date): Promise<StudentPendingTransfer[]>;
 };
 
 // One staff notice to record and push. `dedupKey` is unique per fact, so a sweep that runs every
@@ -52,6 +100,41 @@ export type StaffNotice =
 
 export type StaffNoticeSender = {
   send(notice: StaffNotice): Promise<void>;
+};
+
+// One student notice to record and push, addressed to her user id. The kinds here are the calendar
+// and membership rules the cron sweep creates (T7a: S1); the payment path creates its own outside
+// the cron. `dedupKey` is unique per fact, so a sweep that runs every minute never records the
+// same notice twice.
+export type StudentNotice =
+  | {
+      kind: "student.program_start";
+      data: NoticeData["student.program_start"];
+      userId: string;
+      dedupKey: string;
+    }
+  | { kind: "student.welcome_new"; data: NoticeData["student.welcome_new"]; userId: string; dedupKey: string }
+  | {
+      kind: "student.membership_expiring";
+      data: NoticeData["student.membership_expiring"];
+      userId: string;
+      dedupKey: string;
+    }
+  | {
+      kind: "student.membership_ended";
+      data: NoticeData["student.membership_ended"];
+      userId: string;
+      dedupKey: string;
+    }
+  | {
+      kind: "student.transfer_pending";
+      data: NoticeData["student.transfer_pending"];
+      userId: string;
+      dedupKey: string;
+    };
+
+export type StudentNoticeSender = {
+  send(notice: StudentNotice): Promise<void>;
 };
 
 // The delivery sweep (`dispatchPending`): retries, morning queue and anything a crashed request

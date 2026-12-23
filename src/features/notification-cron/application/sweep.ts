@@ -1,13 +1,14 @@
-// The cron sweep (odd/tasks/push-notifications.md T5: S2, S5): dispatch due push deliveries and
-// record the staff notices that are due, safe to run every minute because every notice carries a
-// dedup key the store upserts with ON CONFLICT DO NOTHING. Sections fail independently: a failing
-// one is reported in the summary and never stops the others.
+// The cron sweep (odd/tasks/push-notifications.md T5: S2, S5; T7a: S1): dispatch due push
+// deliveries, record the staff notices that are due and the student calendar/membership notices,
+// safe to run every minute because every notice carries a dedup key the store upserts with
+// ON CONFLICT DO NOTHING. Sections fail independently: a failing one is reported in the summary
+// and never stops the others.
 
 import { formatPrice } from "@/features/enrollment/domain/storefront";
 import type { DispatchTotals } from "@/features/notifications/application/dispatch";
 import { cdmxDayStart, cdmxInstant, cdmxLocal } from "@/features/notifications/domain/schedule";
 
-import type { CronSource, PushDispatcher, StaffNotice, StaffNoticeSender } from "./ports";
+import type { CronSource, PushDispatcher, StaffNotice, StaffNoticeSender, StudentNotice, StudentNoticeSender } from "./ports";
 
 // A slow minute must not flood the staff: at most this many pain notices per run (oldest first).
 export const ALERT_NOTICE_CAP = 20;
@@ -15,6 +16,8 @@ export const ALERT_NOTICE_CAP = 20;
 const DAY_MS = 86_400_000;
 const REMINDER_AFTER_MS = DAY_MS;
 const ALERT_WINDOW_MS = 2 * DAY_MS;
+// A pending transfer of a signed-in student gets its one-time notice after this (T7a: S1).
+export const STUDENT_TRANSFER_AFTER_MS = 2 * DAY_MS;
 const REMINDER_MIN_HOUR = 8;
 const DISPATCH_LIMIT = 50;
 
@@ -25,6 +28,11 @@ export type SweepSummary = {
   reminders: number;
   alerts: number;
   reviewsDue: number;
+  // Student calendar and membership notices created this run (T7a: S1).
+  studentStarts: number;
+  studentWelcome: number;
+  studentMemberships: number;
+  studentTransfers: number;
   // Why a section did nothing on purpose (VAPID keys missing, still before 08:00).
   skipped: string[];
   // Why a section failed; the run answers 200 so the next minute retries it.
@@ -34,6 +42,7 @@ export type SweepSummary = {
 export type SweepDeps = {
   source: CronSource;
   sender: StaffNoticeSender;
+  studentSender: StudentNoticeSender;
   dispatcher: PushDispatcher;
   now?: Date;
 };
@@ -50,6 +59,41 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+// "15 de enero" — the wording the membership notice shows for the end date (T7a: S1). Formatted in
+// UTC because the day is already a Mexico City calendar day (YYYY-MM-DD).
+const EXPIRY_DAY = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", timeZone: "UTC" });
+
+function formatEndDay(isoDay: string): string {
+  return EXPIRY_DAY.format(new Date(`${isoDay}T00:00:00Z`));
+}
+
+// The enrollment days the program-start section reads: today and tomorrow in Mexico City.
+// Infrastructure reuses it so the SQL bounds cannot drift from the filter in the sweep.
+export function programStartWindow(now: Date): { today: string; tomorrow: string } {
+  const local = cdmxLocal(now);
+  return {
+    today: cdmxDateKey(now),
+    tomorrow: cdmxDateKey(cdmxInstant(local.year, local.month, local.day + 1, 12)),
+  };
+}
+
+// The membership days the section reads: yesterday (the ended notice) through today + 7 (the
+// expiring window, inclusive). Infrastructure reuses it so the SQL bounds cannot drift.
+export function membershipWindow(now: Date): { yesterday: string; firstDay: string; lastDay: string } {
+  const local = cdmxLocal(now);
+  return {
+    yesterday: cdmxDateKey(cdmxInstant(local.year, local.month, local.day - 1, 12)),
+    firstDay: cdmxDateKey(now),
+    lastDay: cdmxDateKey(cdmxInstant(local.year, local.month, local.day + 7, 12)),
+  };
+}
+
+// The instant a pending transfer must be older than to reach the student notice. Infrastructure
+// reuses it so the SQL bound cannot drift from the filter in the sweep.
+export function studentTransferCutoff(now: Date): Date {
+  return new Date(now.getTime() - STUDENT_TRANSFER_AFTER_MS);
+}
+
 // "Lumbar, Cadera y Rodilla" — the same wording the alert inbox shows for several zones.
 function listZones(zones: string[]): string {
   if (zones.length <= 1) return zones.join("");
@@ -58,7 +102,20 @@ function listZones(zones: string[]): string {
 
 export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummary> {
   const now = deps.now ?? new Date();
-  const summary: SweepSummary = { dispatched: 0, retried: 0, dropped: 0, reminders: 0, alerts: 0, reviewsDue: 0, skipped: [], errors: [] };
+  const summary: SweepSummary = {
+    dispatched: 0,
+    retried: 0,
+    dropped: 0,
+    reminders: 0,
+    alerts: 0,
+    reviewsDue: 0,
+    studentStarts: 0,
+    studentWelcome: 0,
+    studentMemberships: 0,
+    studentTransfers: 0,
+    skipped: [],
+    errors: [],
+  };
 
   // (a) Deliveries that are due: retries, notices queued for the morning and anything a crashed
   // request left. Null means the VAPID keys are missing — nothing is claimed as delivered then.
@@ -140,6 +197,95 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     }
   } catch (error) {
     summary.errors.push(`reviewsDue: ${message(error)}`);
+  }
+
+  // (e) Program starts (T7a: S1): "ya está abierto" on the day itself, "se abre mañana" the day
+  // before; one notice per enrollment, ever, thanks to the dedup key.
+  try {
+    const { today, tomorrow } = programStartWindow(now);
+    const starts = await deps.source.programStarts(now);
+    for (const row of starts) {
+      const when = row.startsOn === today ? "today" : row.startsOn === tomorrow ? "tomorrow" : null;
+      if (!when) continue;
+      const notice: StudentNotice = {
+        userId: row.userId,
+        kind: "student.program_start",
+        data: { program: row.programTitle, when },
+        dedupKey: when === "today" ? `program-start:${row.enrollmentId}` : `program-start-tomorrow:${row.enrollmentId}`,
+      };
+      await deps.studentSender.send(notice);
+      summary.studentStarts += 1;
+    }
+  } catch (error) {
+    summary.errors.push(`studentStarts: ${message(error)}`);
+  }
+
+  // (f) Welcome updates (T7a: S1): the program's welcome changed after her last visit, so there is
+  // something new to read before she trains. The timestamp in the key makes a later edit a new
+  // notice instead of swallowing it.
+  try {
+    const updates = await deps.source.welcomeUpdates();
+    for (const row of updates) {
+      const notice: StudentNotice = {
+        userId: row.userId,
+        kind: "student.welcome_new",
+        data: { program: row.programTitle },
+        dedupKey: `welcome:${row.programId}:${row.welcomeUpdatedAt}`,
+      };
+      await deps.studentSender.send(notice);
+      summary.studentWelcome += 1;
+    }
+  } catch (error) {
+    summary.errors.push(`studentWelcome: ${message(error)}`);
+  }
+
+  // (g) Membership deadlines (T7a: S1): running out within 7 days (skipped while a subscription
+  // renews itself) and ended yesterday — the last day of access still counts as expiring, not ended.
+  try {
+    const { yesterday, firstDay, lastDay } = membershipWindow(now);
+    const memberships = await deps.source.membershipsEnding(now);
+    for (const row of memberships) {
+      if (row.endsOn === yesterday) {
+        const notice: StudentNotice = {
+          userId: row.userId,
+          kind: "student.membership_ended",
+          data: { plan: row.planTitle },
+          dedupKey: `membership-ended:${row.membershipId}:${row.endsOn}`,
+        };
+        await deps.studentSender.send(notice);
+        summary.studentMemberships += 1;
+      } else if (!row.autoRenew && row.endsOn >= firstDay && row.endsOn <= lastDay) {
+        const notice: StudentNotice = {
+          userId: row.userId,
+          kind: "student.membership_expiring",
+          data: { plan: row.planTitle, date: formatEndDay(row.endsOn) },
+          dedupKey: `membership-expiring:${row.membershipId}:${row.endsOn}`,
+        };
+        await deps.studentSender.send(notice);
+        summary.studentMemberships += 1;
+      }
+    }
+  } catch (error) {
+    summary.errors.push(`studentMemberships: ${message(error)}`);
+  }
+
+  // (h) Pending transfers of signed-in students (T7a: S1): one notice per payment, ever, at 48 h —
+  // the guest path already told staff; this is the student's "sigue pendiente".
+  try {
+    const cutoff = studentTransferCutoff(now);
+    const transfers = (await deps.source.pendingStudentTransfers(now)).filter((row) => row.createdAt < cutoff);
+    for (const row of transfers) {
+      const notice: StudentNotice = {
+        userId: row.userId,
+        kind: "student.transfer_pending",
+        data: { reference: row.reference, amount: formatPrice(row.amountMxn) },
+        dedupKey: `transfer-pending-student:${row.id}`,
+      };
+      await deps.studentSender.send(notice);
+      summary.studentTransfers += 1;
+    }
+  } catch (error) {
+    summary.errors.push(`studentTransfers: ${message(error)}`);
   }
 
   return summary;

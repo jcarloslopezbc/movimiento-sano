@@ -6,15 +6,37 @@ vi.mock("../application/sweep", () => ({ runNotificationSweep }));
 
 const { handleNotificationsCron } = await import("./notifications-cron-handler");
 
-const SUMMARY = { dispatched: 1, retried: 0, dropped: 0, reminders: 2, alerts: 1, reviewsDue: 0, skipped: [], errors: [] };
+const SUMMARY = {
+  dispatched: 1,
+  retried: 0,
+  dropped: 0,
+  reminders: 2,
+  alerts: 1,
+  reviewsDue: 0,
+  studentStarts: 0,
+  studentWelcome: 0,
+  studentMemberships: 1,
+  studentTransfers: 0,
+  skipped: [],
+  errors: [],
+};
 
 function setup() {
-  const source = { pendingTransfers: vi.fn(), painAlerts: vi.fn(), submittedReviews: vi.fn() };
+  const source = {
+    pendingTransfers: vi.fn(),
+    painAlerts: vi.fn(),
+    submittedReviews: vi.fn(),
+    programStarts: vi.fn(),
+    welcomeUpdates: vi.fn(),
+    membershipsEnding: vi.fn(),
+    pendingStudentTransfers: vi.fn(),
+  };
   const sender = { send: vi.fn() };
+  const studentSender = { send: vi.fn() };
   const dispatcher = { dispatch: vi.fn() };
   return {
     deps: {
-      resolve: vi.fn(() => ({ source, sender, dispatcher })),
+      resolve: vi.fn(() => ({ source, sender, studentSender, dispatcher })),
       cronSecret: "secret" as string | undefined,
     },
   };

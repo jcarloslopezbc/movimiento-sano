@@ -16,23 +16,32 @@ already stored, and the cron sweep retries whatever a crashed request left. Spec
 2. The server sends the push right after the response (`after()`), and a Coolify scheduled task
    calls `GET /api/cron/notifications` every minute as the safety net: it dispatches due deliveries
    (retries with backoff, notices queued for the morning, anything a crashed request left), and it
-   creates the due staff notices: transfer reminders, reported pain, reviews to answer.
+   creates the due notices — for staff: transfer reminders, reported pain, reviews to answer; for
+   the student: her program start (today or the day before), a welcome updated after her last
+   visit, her membership ending within 7 days or ended yesterday, and her bank transfer still
+   pending after 48 h.
 3. Dedup keys (`transfer-reminder:<payment_id>:<YYYY-MM-DD>`, `alert:<alert_id>`,
-   `review-due:<review_id>`) make the minute-by-minute scan safe: the store upserts with
-   `ON CONFLICT (user_id, dedup_key) DO NOTHING`, so a repeated run records nothing new. A
-   pending transfer unresolved for more than 24 h gets one reminder per day, created only from
-   08:00 Mexico City so it lands with the morning and not at midnight. Dead subscriptions (the
-   push service answering 404/410) are marked dropped and disabled.
+   `review-due:<review_id>`, and for the student `program-start:<enrollment_id>` /
+   `program-start-tomorrow:<enrollment_id>`, `welcome:<program_id>:<welcome_updated_at>`,
+   `membership-expiring:<membership_id>:<ends_on>` / `membership-ended:<membership_id>:<ends_on>`,
+   `transfer-pending-student:<payment_id>`) make the minute-by-minute scan safe: the store upserts
+   with `ON CONFLICT (user_id, dedup_key) DO NOTHING`, so a repeated run records nothing new. A
+   pending transfer unresolved for more than 24 h gets one staff reminder per day, created only
+   from 08:00 Mexico City so it lands with the morning and not at midnight; the student's own
+   transfer notice is one per payment, ever, at 48 h. Dead subscriptions (the push service
+   answering 404/410) are marked dropped and disabled.
 
 The cron answers `200` with a JSON summary even when a section fails (the next minute retries it):
 
 ```json
-{ "dispatched": 3, "retried": 1, "dropped": 2, "reminders": 2, "alerts": 1, "reviewsDue": 0, "skipped": [], "errors": [] }
+{ "dispatched": 3, "retried": 1, "dropped": 2, "reminders": 2, "alerts": 1, "reviewsDue": 0, "studentStarts": 1, "studentWelcome": 0, "studentMemberships": 1, "studentTransfers": 1, "skipped": [], "errors": [] }
 ```
 
 `dispatched`/`retried`/`dropped` are the delivery sweep's totals; `reminders`, `alerts` and
-`reviewsDue` are the staff notices the run sent for (the dedup key is what keeps a repeated run
-from recording the same notice twice). `skipped` reports sections that did nothing on purpose —
+`reviewsDue` are the staff notices the run sent for, and `studentStarts`, `studentWelcome`,
+`studentMemberships` and `studentTransfers` the student notices it created (the dedup key is what
+keeps a repeated run from recording the same notice twice). `skipped` reports sections that did
+nothing on purpose —
 missing VAPID keys, or the transfer reminders waiting for 08:00 Mexico City — and `errors` the
 sections that failed, with the status still 200. The route answers `500` only when it cannot run at
 all: `CRON_SECRET` not set (before that it is `500` for every request, never open), a wrong secret
@@ -101,8 +110,10 @@ per fact).
 
 ## Known gaps (not in this phase)
 
-- F3 student calendar rules (check-in, advance week, published week, program start, new welcome,
-  finished block, review upload/answer, membership) — pending user approval.
+- F3 student calendar rules delivered so far (T7a): program start today/tomorrow, welcome updated
+  after her last visit, membership expiring within 7 days (skipped while `auto_renew`) or ended
+  yesterday, and her pending transfer after 48 h. Still pending: week done / block finished (T7b)
+  and review upload reminder / review answered (T7c).
 - F4 dashboard messages composer (audience, preview, schedule, history, caps) — pending.
 - Membership payment failure notice in the Stripe webhook (`invoice.payment_failed`) — pending,
   waits for F3 and the Stripe event being enabled.
