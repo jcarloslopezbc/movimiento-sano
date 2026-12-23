@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { createPushDispatcher, createStaffNoticeSender } from "@/features/notification-cron/infrastructure/server-cron-gateways";
+import { createPushDispatcher, createStaffNoticeSender, createStudentNoticeSender } from "@/features/notification-cron/infrastructure/server-cron-gateways";
 import { createSupabaseNotificationCronSource } from "@/features/notification-cron/infrastructure/supabase-notification-cron-source";
 import { handleNotificationsCron } from "@/features/notification-cron/ui/notifications-cron-handler";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
@@ -15,6 +15,7 @@ export async function GET(request: Request) {
       return {
         source: createSupabaseNotificationCronSource(createServiceSupabase()),
         sender: createStaffNoticeSender(),
+        studentSender: createStudentNoticeSender(),
         dispatcher: createPushDispatcher(),
       };
     },

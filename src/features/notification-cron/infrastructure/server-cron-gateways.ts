@@ -1,8 +1,12 @@
 import "server-only";
 
-import { dispatchPending, sendStaffNotification } from "@/features/notifications/infrastructure/server-notifications";
+import {
+  dispatchPending,
+  sendNotification,
+  sendStaffNotification,
+} from "@/features/notifications/infrastructure/server-notifications";
 
-import type { PushDispatcher, StaffNotice, StaffNoticeSender } from "../application/ports";
+import type { PushDispatcher, StaffNotice, StaffNoticeSender, StudentNotice, StudentNoticeSender } from "../application/ports";
 
 // Records the notice through the notifications glue (inbox first, push right after the response) —
 // the same path the payment triggers use, so the cron adds no second way to write a notice.
@@ -10,6 +14,17 @@ export function createStaffNoticeSender(): StaffNoticeSender {
   return {
     async send(notice: StaffNotice): Promise<void> {
       await sendStaffNotification({ kind: notice.kind, data: notice.data, dedupKey: notice.dedupKey });
+    },
+  };
+}
+
+// The student calendar and membership notices (T7a: S1): recorded for her user id through the same
+// `sendNotification` path the payment triggers use — inbox first, push queued by the regular
+// quiet-hours and daily-cap rules.
+export function createStudentNoticeSender(): StudentNoticeSender {
+  return {
+    async send(notice: StudentNotice): Promise<void> {
+      await sendNotification({ kind: notice.kind, data: notice.data, recipients: [notice.userId], dedupKey: notice.dedupKey });
     },
   };
 }

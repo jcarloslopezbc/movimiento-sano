@@ -26,6 +26,11 @@ export type NoticeData = {
   "student.enrollment_granted": { program: string };
   "student.payment_confirmed": { program: string };
   "student.payment_rejected": { reference: string };
+  "student.program_start": { program: string; when: "today" | "tomorrow" };
+  "student.welcome_new": { program: string };
+  "student.membership_expiring": { plan: string; date: string };
+  "student.membership_ended": { plan: string };
+  "student.transfer_pending": { reference: string; amount: string };
 };
 
 export type NoticeKind = keyof NoticeData;
@@ -181,6 +186,67 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
       student({
         title: "Tu transferencia no se pudo validar",
         body: "Revisa los datos y escríbenos por WhatsApp.",
+        url: transferPath(reference),
+      }),
+  },
+  // The student calendar and membership notices (T7a: S1) wait for the morning inside the quiet
+  // hours and respect the daily cap: regular pushes, never urgent.
+  "student.program_start": {
+    audience: "student",
+    priority: "normal",
+    build: ({ program, when }) =>
+      student(
+        when === "today"
+          ? {
+              title: "Tu programa empieza hoy",
+              body: fit(`${program} ya está abierto. Empieza por tu día 1.`, BODY_MAX),
+              url: "/app",
+            }
+          : {
+              title: "Tu programa empieza mañana",
+              body: fit(`${program} se abre mañana.`, BODY_MAX),
+              url: "/app",
+            },
+      ),
+  },
+  "student.welcome_new": {
+    audience: "student",
+    priority: "normal",
+    build: ({ program }) =>
+      student({
+        title: "Hay algo nuevo en la bienvenida",
+        body: fit(`${program}: revisa el mensaje de Laura antes de entrenar.`, BODY_MAX),
+        url: "/app/bienvenida",
+      }),
+  },
+  "student.membership_expiring": {
+    audience: "student",
+    priority: "normal",
+    // `date` arrives already formatted in es-MX ("15 de enero") from the cron sweep.
+    build: ({ plan, date }) =>
+      student({
+        title: "Tu membresía vence pronto",
+        body: fit(`${plan} termina el ${date}. Renueva cuando quieras.`, BODY_MAX),
+        url: "/app/cuenta",
+      }),
+  },
+  "student.membership_ended": {
+    audience: "student",
+    priority: "normal",
+    build: ({ plan }) =>
+      student({
+        title: "Tu membresía terminó",
+        body: fit(`${plan} ya no está activa. Renueva para seguir entrenando.`, BODY_MAX),
+        url: "/app/cuenta",
+      }),
+  },
+  "student.transfer_pending": {
+    audience: "student",
+    priority: "normal",
+    build: ({ reference, amount }) =>
+      student({
+        title: "Tu transferencia sigue pendiente",
+        body: fit(`Pago ${reference} por ${amount}. Te avisamos cuando lo confirmemos.`, BODY_MAX),
         url: transferPath(reference),
       }),
   },

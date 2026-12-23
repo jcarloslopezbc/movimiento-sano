@@ -15,6 +15,11 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "student.enrollment_granted": { program: "Sistema de Fuerza Progresiva" },
   "student.payment_confirmed": { program: "Sistema de Fuerza Progresiva" },
   "student.payment_rejected": { reference: "MS-AB12CD34" },
+  "student.program_start": { program: "Sistema de Fuerza Progresiva", when: "today" },
+  "student.welcome_new": { program: "Sistema de Fuerza Progresiva" },
+  "student.membership_expiring": { plan: "Membresía mensual", date: "15 de enero" },
+  "student.membership_ended": { plan: "Membresía mensual" },
+  "student.transfer_pending": { reference: "MS-AB12CD34", amount: "$1,200" },
 };
 
 describe("notice catalogue", () => {
@@ -36,6 +41,57 @@ describe("notice catalogue", () => {
     expect(NOTICES["staff.transfer_reminder"].priority).toBe("normal");
     expect(NOTICES["student.payment_confirmed"].priority).toBe("urgent");
     expect(NOTICES["student.payment_rejected"].priority).toBe("urgent");
+  });
+
+  it("words the program start notice for today and for tomorrow, always pointing inside /app", () => {
+    const today = buildNotice("student.program_start", { program: "Sistema de Fuerza Progresiva", when: "today" });
+    expect(today.title).toBe("Tu programa empieza hoy");
+    expect(today.body).toBe("Sistema de Fuerza Progresiva ya está abierto. Empieza por tu día 1.");
+    expect(today.url).toBe("/app");
+    const tomorrow = buildNotice("student.program_start", { program: "Sistema de Fuerza Progresiva", when: "tomorrow" });
+    expect(tomorrow.title).toBe("Tu programa empieza mañana");
+    expect(tomorrow.body).toBe("Sistema de Fuerza Progresiva se abre mañana.");
+    expect(tomorrow.url).toBe("/app");
+  });
+
+  it("words the new-welcome notice and points to the welcome screen", () => {
+    const notice = buildNotice("student.welcome_new", { program: "Sistema de Fuerza Progresiva" });
+    expect(notice.title).toBe("Hay algo nuevo en la bienvenida");
+    expect(notice.body).toBe("Sistema de Fuerza Progresiva: revisa el mensaje de Laura antes de entrenar.");
+    expect(notice.url).toBe("/app/bienvenida");
+  });
+
+  it("words the membership notices with the plan and the already formatted end date", () => {
+    const expiring = buildNotice("student.membership_expiring", { plan: "Membresía mensual", date: "15 de enero" });
+    expect(expiring.title).toBe("Tu membresía vence pronto");
+    expect(expiring.body).toBe("Membresía mensual termina el 15 de enero. Renueva cuando quieras.");
+    expect(expiring.url).toBe("/app/cuenta");
+    const ended = buildNotice("student.membership_ended", { plan: "Membresía mensual" });
+    expect(ended.title).toBe("Tu membresía terminó");
+    expect(ended.body).toBe("Membresía mensual ya no está activa. Renueva para seguir entrenando.");
+    expect(ended.url).toBe("/app/cuenta");
+  });
+
+  it("words the student pending-transfer notice and keeps the reference path safe", () => {
+    const notice = buildNotice("student.transfer_pending", { reference: "MS-AB12CD34", amount: "$1,200" });
+    expect(notice.title).toBe("Tu transferencia sigue pendiente");
+    expect(notice.body).toBe("Pago MS-AB12CD34 por $1,200. Te avisamos cuando lo confirmemos.");
+    expect(notice.url).toBe("/app/compra/transferencia/MS-AB12CD34");
+    const odd = buildNotice("student.transfer_pending", { reference: "../../admin", amount: "$1" });
+    expect(odd.url).toBe("/app/compra/transferencia/..%2F..%2Fadmin");
+  });
+
+  it("keeps the calendar and membership student notices regular: morning queue and daily cap", () => {
+    for (const kind of [
+      "student.program_start",
+      "student.welcome_new",
+      "student.membership_expiring",
+      "student.membership_ended",
+      "student.transfer_pending",
+    ] as const) {
+      expect(NOTICES[kind].audience, kind).toBe("student");
+      expect(NOTICES[kind].priority, kind).toBe("normal");
+    }
   });
 
   it("words a pending transfer with the reference, the amount and the buyer email", () => {
