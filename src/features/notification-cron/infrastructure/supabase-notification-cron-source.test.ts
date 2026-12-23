@@ -3,14 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { createSupabaseNotificationCronSource } from "./supabase-notification-cron-source";
-import { membershipWindow, programStartWindow, studentTransferCutoff } from "../application/sweep";
+import { blockFinishedWindow, membershipWindow, programStartWindow, studentTransferCutoff, WEEK_DONE_BATCH } from "../application/sweep";
 
 type Filter = [method: string, ...args: unknown[]];
 
 // Chainable stand-in for the service-role client: it records the columns each table read asks for
 // and every filter chained onto it, then answers with fixed rows — so a query naming a column the
 // schema does not have, or missing the filters the rule needs, fails here.
-function fakeSupabase(tables: Record<string, unknown[]>) {
+function fakeSupabase(tables: Record<string, unknown[] | ((filters: Filter[]) => unknown[])>) {
   const selects: { table: string; columns: string; filters: Filter[] }[] = [];
   const from = (table: string) => {
     let entry: { table: string; columns: string; filters: Filter[] } | null = null;
@@ -31,7 +31,13 @@ function fakeSupabase(tables: Record<string, unknown[]>) {
       gte: (...args: unknown[]) => record("gte", args),
       lte: (...args: unknown[]) => record("lte", args),
       lt: (...args: unknown[]) => record("lt", args),
-      then: (resolve: (value: unknown) => unknown) => resolve({ data: tables[table] ?? [], error: null }),
+      or: (...args: unknown[]) => record("or", args),
+      limit: (...args: unknown[]) => record("limit", args),
+      then: (resolve: (value: unknown) => unknown) => {
+        const source = tables[table];
+        const data = typeof source === "function" ? source(entry?.filters ?? []) : (source ?? []);
+        resolve({ data, error: null });
+      },
     };
     return api;
   };
@@ -170,5 +176,212 @@ describe("createSupabaseNotificationCronSource.pendingStudentTransfers", () => {
     expect(rows).toEqual([
       { id: "p-9", userId: "u-1", reference: "MS-CCCC3333", amountMxn: 1500, createdAt: new Date(created) },
     ]);
+  });
+});
+
+// The week-done batch (T7b: S1). NOW is 14:30Z = 08:30 Mexico City on 2026-12-22, so `today` is
+// 2026-12-22. Four students, one story each: u-1 mid-block with the next week published, u-2 on a
+// week staff have not published, u-3 at the last week of a block she can step out of, u-4 with the
+// next block's week still closed and her check-in answered.
+const WEEK_DONE_TABLES = () => ({
+  enrollments: [
+    { id: "e-1", user_id: "u-1", program_id: "p-1", block_from: null, block_to: null, selected_at: "2026-12-01T10:00:00+00:00", starts_on: "2026-12-01", finished_on: null, program: { title: "Fuerza", weeks_per_block: 4, access_mode: "progress" } },
+    { id: "e-2", user_id: "u-2", program_id: "p-2", block_from: null, block_to: null, selected_at: "2026-12-01T10:00:00+00:00", starts_on: "2026-12-01", finished_on: null, program: { title: "Movilidad", weeks_per_block: 4, access_mode: "months" } },
+    { id: "e-3", user_id: "u-3", program_id: "p-3", block_from: 1, block_to: 2, selected_at: "2026-12-01T10:00:00+00:00", starts_on: "2026-12-01", finished_on: null, program: { title: "Progresiva", weeks_per_block: 4, access_mode: "progress" } },
+    { id: "e-4", user_id: "u-4", program_id: "p-4", block_from: null, block_to: null, selected_at: "2026-12-01T10:00:00+00:00", starts_on: "2026-12-01", finished_on: null, program: { title: "Larga", weeks_per_block: 4, access_mode: "progress" } },
+  ],
+  program_positions: [
+    { user_id: "u-1", program_id: "p-1", block_position: 1, week: 3 },
+    { user_id: "u-2", program_id: "p-2", block_position: 1, week: 2 },
+    { user_id: "u-3", program_id: "p-3", block_position: 1, week: 4 },
+    { user_id: "u-4", program_id: "p-4", block_position: 1, week: 4 },
+  ],
+  onboarding_answers: [
+    { user_id: "u-1", environment: "home", level: "basic" },
+    { user_id: "u-2", environment: "gym", level: "basic" },
+    { user_id: "u-3", environment: "home", level: "advanced" },
+    { user_id: "u-4", environment: "home", level: "basic" },
+  ],
+  blocks: [
+    { id: "b-1", program_id: "p-1", position: 1, title: "Bloque 1" },
+    { id: "b-21", program_id: "p-2", position: 1, title: "Bloque 1" },
+    { id: "b-31", program_id: "p-3", position: 1, title: "Bloque 1" },
+    { id: "b-32", program_id: "p-3", position: 2, title: "Bloque 2" },
+    { id: "b-41", program_id: "p-4", position: 1, title: "Bloque 1" },
+    { id: "b-42", program_id: "p-4", position: 2, title: "Bloque 2" },
+  ],
+  weeks: [
+    { block_id: "b-1", position: 3, is_published: true },
+    { block_id: "b-1", position: 4, is_published: true },
+    { block_id: "b-21", position: 2, is_published: false },
+    { block_id: "b-31", position: 4, is_published: true },
+    { block_id: "b-32", position: 1, is_published: true },
+    { block_id: "b-41", position: 4, is_published: true },
+    { block_id: "b-42", position: 1, is_published: false },
+  ],
+  block_templates: [
+    { block_id: "b-1", week_offset: 0, template: { id: "t-1", environment: "home", level: "basic", is_published: true } },
+    // An unpublished version and a version of another level never reach her days (the student
+    // client cannot read them either).
+    { block_id: "b-1", week_offset: 0, template: { id: "t-1-unpublished", environment: "gym", level: "basic", is_published: false } },
+    { block_id: "b-1", week_offset: 0, template: { id: "t-1-advanced", environment: "home", level: "advanced", is_published: true } },
+    { block_id: "b-21", week_offset: 0, template: { id: "t-21", environment: "gym", level: "basic", is_published: true } },
+    { block_id: "b-31", week_offset: 0, template: { id: "t-31", environment: "home", level: "advanced", is_published: true } },
+    { block_id: "b-41", week_offset: 0, template: { id: "t-41", environment: "home", level: "basic", is_published: true } },
+  ],
+  workout_days: [
+    { workout_template_id: "t-1", day_index: 1, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-1", day_index: 2, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-1", day_index: 3, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-21", day_index: 1, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-21", day_index: 2, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-21", day_index: 3, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-31", day_index: 1, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-31", day_index: 2, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-31", day_index: 3, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-31", day_index: 4, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-31", day_index: 5, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-41", day_index: 1, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-41", day_index: 2, week_from: 1, week_to: 12 },
+    { workout_template_id: "t-41", day_index: 3, week_from: 1, week_to: 12 },
+  ],
+  workout_sessions: [
+    { enrollment_id: "e-1", block_position: 1, week: 3, day_index: 1 },
+    { enrollment_id: "e-1", block_position: 1, week: 3, day_index: 2 },
+    { enrollment_id: "e-1", block_position: 1, week: 3, day_index: 3 },
+    { enrollment_id: "e-2", block_position: 1, week: 2, day_index: 1 },
+    { enrollment_id: "e-3", block_position: 1, week: 4, day_index: 1 },
+    { enrollment_id: "e-3", block_position: 1, week: 4, day_index: 2 },
+    { enrollment_id: "e-3", block_position: 1, week: 4, day_index: 3 },
+    { enrollment_id: "e-3", block_position: 1, week: 4, day_index: 4 },
+    { enrollment_id: "e-3", block_position: 1, week: 4, day_index: 5 },
+    { enrollment_id: "e-4", block_position: 1, week: 4, day_index: 1 },
+    { enrollment_id: "e-4", block_position: 1, week: 4, day_index: 2 },
+    { enrollment_id: "e-4", block_position: 1, week: 4, day_index: 3 },
+  ],
+  check_ins: [{ enrollment_id: "e-4", block_position: 1, week: 4 }],
+});
+
+describe("createSupabaseNotificationCronSource.weekDoneCandidates", () => {
+  it("reads the batch with the active-enrollment bounds and mirrors the app's week rules", async () => {
+    const { client, selects } = fakeSupabase(WEEK_DONE_TABLES());
+
+    const rows = await createSupabaseNotificationCronSource(client).weekDoneCandidates(NOW);
+
+    const batch = selects.find((s) => s.table === "enrollments")!;
+    expect(batch.columns).toBe(
+      "id, user_id, program_id, block_from, block_to, selected_at, starts_on, finished_on, program:programs!inner(title, weeks_per_block, access_mode)",
+    );
+    expect(batch.filters).toEqual([
+      ["eq", "status", "active"],
+      ["eq", "program.is_published", true],
+      ["lte", "starts_on", "2026-12-22"],
+      ["or", "ends_on.is.null,ends_on.gte.2026-12-22"],
+      ["limit", WEEK_DONE_BATCH],
+    ]);
+    expect(selects.find((s) => s.table === "program_positions")!.filters).toEqual([["in", "user_id", ["u-1", "u-2", "u-3", "u-4"]]]);
+    expect(selects.find((s) => s.table === "onboarding_answers")!.columns).toBe("user_id, environment, level");
+    expect(selects.find((s) => s.table === "weeks")!.columns).toBe("block_id, position, is_published");
+    expect(selects.find((s) => s.table === "block_templates")!.columns).toBe(
+      "block_id, week_offset, template:workout_templates!inner(id, environment, level, is_published)",
+    );
+    expect(selects.find((s) => s.table === "workout_sessions")!.filters).toEqual([
+      ["in", "enrollment_id", ["e-1", "e-2", "e-3", "e-4"]],
+      ["not", "completed_at", "is", null],
+    ]);
+    expect(selects.find((s) => s.table === "check_ins")!.filters).toEqual([
+      ["in", "enrollment_id", ["e-1", "e-2", "e-3", "e-4"]],
+      ["eq", "scope", "week"],
+    ]);
+
+    // u-1: week 3 done, next week of her block published, no check-in yet — the combined notice.
+    // u-2: her week is not published, so she is skipped. u-3: week 4 done and the first week of the
+    // block she bought is published. u-4: the next block's week 1 is still closed and she answered.
+    expect(rows).toEqual([
+      { userId: "u-1", enrollmentId: "e-1", blockPosition: 1, week: 3, weekDone: true, next: true, checkinDone: false },
+      { userId: "u-2", enrollmentId: "e-2", blockPosition: 1, week: 2, weekDone: false, next: true, checkinDone: false },
+      { userId: "u-3", enrollmentId: "e-3", blockPosition: 1, week: 4, weekDone: true, next: true, checkinDone: false },
+      { userId: "u-4", enrollmentId: "e-4", blockPosition: 1, week: 4, weekDone: true, next: false, checkinDone: true },
+    ]);
+  });
+
+  it("answers nothing when the batch is empty, without reading anything else", async () => {
+    const { client, selects } = fakeSupabase({ enrollments: [] });
+
+    const rows = await createSupabaseNotificationCronSource(client).weekDoneCandidates(NOW);
+
+    expect(rows).toEqual([]);
+    expect(selects).toHaveLength(1);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.finishedBlocks", () => {
+  it("reads finished enrollments of progress programs with yesterday as the bound", async () => {
+    const cutoff = blockFinishedWindow(NOW).cutoff;
+    // The candidates read carries the `finished_on` bound; the related read of the same table does
+    // not, so the fake tells them apart by the filters the test records.
+    const { client, selects } = fakeSupabase({
+      enrollments: (filters) =>
+        filters.some(([method, column]) => method === "lte" && column === "finished_on")
+          ? [
+              { id: "f-1", user_id: "uf-1", program_id: "pf-1", block_from: 1, block_to: 2, selected_at: null, starts_on: "2026-11-01", finished_on: cutoff, program: { title: "Progresiva", weeks_per_block: 4, access_mode: "progress" } },
+              { id: "f-2", user_id: "uf-2", program_id: "pf-2", block_from: 1, block_to: 4, selected_at: null, starts_on: "2026-11-01", finished_on: cutoff, program: { title: "Largo", weeks_per_block: 4, access_mode: "progress" } },
+              { id: "f-3", user_id: "uf-3", program_id: "pf-3", block_from: null, block_to: null, selected_at: null, starts_on: "2026-11-01", finished_on: "2026-12-20", program: { title: "Entero", weeks_per_block: 4, access_mode: "progress" } },
+            ]
+          : [
+              { id: "f-1", user_id: "uf-1", program_id: "pf-1", status: "active", block_from: 1, block_to: 2 },
+              { id: "f-2", user_id: "uf-2", program_id: "pf-2", status: "active", block_from: 1, block_to: 4 },
+              { id: "f-2b", user_id: "uf-2", program_id: "pf-2", status: "active", block_from: 5, block_to: 5 },
+              { id: "f-3", user_id: "uf-3", program_id: "pf-3", status: "active", block_from: null, block_to: null },
+            ],
+      blocks: [
+        { program_id: "pf-1", position: 1 },
+        { program_id: "pf-1", position: 2 },
+        { program_id: "pf-1", position: 3 },
+        { program_id: "pf-1", position: 4 },
+        { program_id: "pf-2", position: 1 },
+        { program_id: "pf-2", position: 2 },
+        { program_id: "pf-2", position: 3 },
+        { program_id: "pf-2", position: 4 },
+        { program_id: "pf-2", position: 5 },
+        { program_id: "pf-2", position: 6 },
+        { program_id: "pf-2", position: 7 },
+        { program_id: "pf-2", position: 8 },
+        { program_id: "pf-3", position: 1 },
+        { program_id: "pf-3", position: 2 },
+        { program_id: "pf-3", position: 3 },
+        { program_id: "pf-3", position: 4 },
+      ],
+    });
+
+    const rows = await createSupabaseNotificationCronSource(client).finishedBlocks(NOW);
+
+    const batch = selects.find((s) => s.table === "enrollments" && s.filters.some(([method]) => method === "lte"))!;
+    expect(batch.columns).toBe("id, user_id, program_id, block_from, block_to, finished_on, program:programs!inner(title, access_mode)");
+    expect(batch.filters).toEqual([
+      ["eq", "status", "active"],
+      ["not", "finished_on", "is", null],
+      ["lte", "finished_on", cutoff],
+      ["eq", "program.access_mode", "progress"],
+      ["eq", "program.is_published", true],
+      ["limit", 100],
+    ]);
+
+    // f-1: nothing else active and block 3 left to buy — the notice. f-2: she keeps another active
+    // enrollment of the program. f-3: she bought the whole program, no block left.
+    expect(rows).toEqual([
+      { userId: "uf-1", enrollmentId: "f-1", programTitle: "Progresiva", finishedOn: cutoff, otherActiveEnrollment: false, nextBlock: 3 },
+      { userId: "uf-2", enrollmentId: "f-2", programTitle: "Largo", finishedOn: cutoff, otherActiveEnrollment: true, nextBlock: 6 },
+      { userId: "uf-3", enrollmentId: "f-3", programTitle: "Entero", finishedOn: "2026-12-20", otherActiveEnrollment: false, nextBlock: null },
+    ]);
+  });
+
+  it("answers nothing when no enrollment finished by yesterday", async () => {
+    const { client, selects } = fakeSupabase({ enrollments: (filters) => (filters.some(([method]) => method === "lte") ? [] : []) });
+
+    const rows = await createSupabaseNotificationCronSource(client).finishedBlocks(NOW);
+
+    expect(rows).toEqual([]);
+    expect(selects).toHaveLength(1);
   });
 });
