@@ -9,6 +9,7 @@ import {
 } from "@/shared/infrastructure/supabase/server";
 import { clientIpFrom } from "@/shared/infrastructure/supabase/auth-credentials";
 import { createServiceSupabase } from "@/shared/infrastructure/supabase/service";
+import { reportRpcFailure } from "@/features/notifications/ui/rpc-failure";
 
 import {
   requestLoginCode,
@@ -164,7 +165,10 @@ export async function signOutAction() {
   // shared phone stops receiving her notices (push-notifications S5). Run with her session client
   // before the session ends, and never let it block the sign-out itself.
   try {
-    await supabase.rpc("delete_my_push_subscriptions");
+    // Supabase answers failures in `{ error }`, not as rejected promises (push-notifications T11,
+    // T3 R3-003/R4-002): check the field explicitly and only log — sign-out never blocks.
+    const { error } = await supabase.rpc("delete_my_push_subscriptions");
+    if (error) reportRpcFailure("Could not delete her push subscriptions", error);
   } catch (error) {
     console.error("Could not delete her push subscriptions", error);
   }

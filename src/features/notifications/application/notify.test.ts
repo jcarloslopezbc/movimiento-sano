@@ -114,7 +114,7 @@ describe("notify", () => {
       staff: ["u-1"],
       subscriptions: [{ subscriptionId: "s-1", userId: "u-1" }],
     });
-    staffFake.setRegularToday({ "u-1": 5 });
+    staffFake.seedRegularPushes("u-1", 5, three);
     const staffOutcome = await notifyStaff(
       { store: staffFake.store, now: () => three },
       {
@@ -125,5 +125,59 @@ describe("notify", () => {
     );
     expect(staffOutcome).toEqual({ notifications: 1, deliveries: 1 });
     expect(staffFake.deliveries[0]?.nextAttemptAt.toISOString()).toBe(three.toISOString());
+  });
+
+  // The daily cap counts pushes that were actually queued (T2 R1-cap-count-semantics): a notice
+  // recorded while the student had no device — or one that is capped anyway — must not eat the
+  // quota of the two regular pushes she may still get that day.
+  describe("the daily cap", () => {
+    const regularNotice = (dedupKey: string) => ({
+      kind: "student.program_start" as const,
+      data: { program: "Fuerza", when: "today" as const },
+      recipients: ["u-1"],
+      dedupKey,
+    });
+
+    it("does not consume the quota of a notice recorded while she had no device", async () => {
+      const fake = createFakeStore({ now: () => noon });
+      const first = await notify({ store: fake.store, now: () => noon }, regularNotice("program-start:e-1"));
+      expect(first).toEqual({ notifications: 1, deliveries: 0 });
+      expect(fake.notifications).toHaveLength(1); // the inbox row lands
+      expect(fake.deliveries).toHaveLength(0);
+
+      // She activates her device afterwards: the deviceless notice must not have eaten the quota.
+      fake.seedRegularPushes("u-1", 1, noon);
+      fake.setSubscriptions([{ subscriptionId: "s-1", userId: "u-1" }]);
+      const second = await notify({ store: fake.store, now: () => noon }, regularNotice("program-start:e-2"));
+      expect(second).toEqual({ notifications: 1, deliveries: 1 });
+    });
+
+    it("counts every regular notice that really queued a push", async () => {
+      const fake = createFakeStore({
+        now: () => noon,
+        subscriptions: [{ subscriptionId: "s-1", userId: "u-1" }],
+      });
+      fake.seedRegularPushes("u-1", 1, noon);
+      const first = await notify({ store: fake.store, now: () => noon }, regularNotice("program-start:e-1"));
+      expect(first).toEqual({ notifications: 1, deliveries: 1 });
+
+      const second = await notify({ store: fake.store, now: () => noon }, regularNotice("program-start:e-2"));
+      expect(second).toEqual({ notifications: 1, deliveries: 0 });
+    });
+
+    it("skips the push after two regular pushes in a day, while the inbox row still lands", async () => {
+      const fake = createFakeStore({
+        now: () => noon,
+        subscriptions: [{ subscriptionId: "s-1", userId: "u-1" }],
+      });
+      const outcomes = [];
+      for (let i = 1; i <= 3; i++) {
+        outcomes.push(await notify({ store: fake.store, now: () => noon }, regularNotice(`program-start:e-${i}`)));
+      }
+      expect(outcomes.map((outcome) => outcome.deliveries)).toEqual([1, 1, 0]);
+      expect(outcomes[2]).toEqual({ notifications: 1, deliveries: 0 });
+      expect(fake.deliveries).toHaveLength(2);
+      expect(fake.notifications).toHaveLength(3);
+    });
   });
 });

@@ -6,10 +6,18 @@ import type {
 } from "./ports";
 
 // In-memory NotificationStore for the application tests: it keeps the same dedup rule (one row per
-// user and dedup key) and records every call so the tests can assert what was queued.
-export function createFakeStore(options: { staff?: string[]; subscriptions?: { subscriptionId: string; userId: string }[] } = {}) {
+// user and dedup key), mirrors the daily-cap contract (only pushes that actually queued a delivery
+// are counted) and records every call so the tests can assert what was queued.
+export function createFakeStore(
+  options: {
+    staff?: string[];
+    subscriptions?: { subscriptionId: string; userId: string }[];
+    now?: () => Date;
+  } = {},
+) {
+  const clock = options.now ?? (() => new Date());
   let nextId = 1;
-  const notifications: (NotificationDraft & { id: string })[] = [];
+  const notifications: (NotificationDraft & { id: string; createdAt: Date })[] = [];
   const deliveries: {
     notificationId: string;
     subscriptionId: string;
@@ -23,7 +31,7 @@ export function createFakeStore(options: { staff?: string[]; subscriptions?: { s
     disabled: [] as string[],
   };
   let claimed: ClaimedDelivery[] = [];
-  let regularToday: Record<string, number> = {};
+  let subscriptions = options.subscriptions ?? [];
 
   const store: NotificationStore = {
     async insertNotifications(drafts: NotificationDraft[]): Promise<NotificationsInserted[]> {
@@ -31,13 +39,13 @@ export function createFakeStore(options: { staff?: string[]; subscriptions?: { s
       for (const draft of drafts) {
         if (notifications.some((n) => n.userId === draft.userId && n.dedupKey === draft.dedupKey)) continue;
         const id = `n-${nextId++}`;
-        notifications.push({ ...draft, id });
+        notifications.push({ ...draft, id, createdAt: clock() });
         inserted.push({ id, userId: draft.userId, audience: draft.audience, priority: draft.priority });
       }
       return inserted;
     },
     async activeSubscriptions(userIds: string[]) {
-      return (options.subscriptions ?? []).filter((s) => userIds.includes(s.userId));
+      return subscriptions.filter((s) => userIds.includes(s.userId));
     },
     async insertDeliveries(rows) {
       deliveries.push(...rows);
@@ -62,8 +70,18 @@ export function createFakeStore(options: { staff?: string[]; subscriptions?: { s
     async disableSubscription(subscriptionId) {
       calls.disabled.push(subscriptionId);
     },
-    async countRegularStudentPushes(userId) {
-      return regularToday[userId] ?? 0;
+    async countRegularStudentPushes(userId, since) {
+      // The daily quota counts only the regular pushes that actually queued a delivery: an inbox
+      // row recorded while the student had no device must not eat it (T2 R1-cap-count-semantics).
+      const delivered = new Set(deliveries.map((row) => row.notificationId));
+      return notifications.filter(
+        (notice) =>
+          notice.userId === userId &&
+          notice.audience === "student" &&
+          notice.priority === "normal" &&
+          notice.createdAt.getTime() >= since.getTime() &&
+          delivered.has(notice.id),
+      ).length;
     },
     async staffUserIds() {
       return options.staff ?? [];
@@ -78,8 +96,29 @@ export function createFakeStore(options: { staff?: string[]; subscriptions?: { s
     setClaimed: (rows: ClaimedDelivery[]) => {
       claimed = rows;
     },
-    setRegularToday: (counts: Record<string, number>) => {
-      regularToday = counts;
+    setSubscriptions: (next: { subscriptionId: string; userId: string }[]) => {
+      subscriptions = next;
+    },
+    // Seeds regular student notices that already queued a push, as if an earlier day had sent them.
+    seedRegularPushes: (userId: string, count: number, at: Date) => {
+      for (let i = 0; i < count; i++) {
+        const id = `seed-${nextId++}`;
+        notifications.push({
+          id,
+          userId,
+          audience: "student",
+          kind: "student.program_start",
+          title: "Tu programa empieza hoy",
+          body: "Fuerza ya está abierto.",
+          url: "/app",
+          priority: "normal",
+          dedupKey: `seed:${userId}:${i}`,
+          data: {},
+          createdBy: null,
+          createdAt: at,
+        });
+        deliveries.push({ notificationId: id, subscriptionId: "seed-sub", nextAttemptAt: at });
+      }
     },
   };
 }

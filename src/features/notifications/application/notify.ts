@@ -44,7 +44,8 @@ export async function notify<K extends NoticeKind>(
   }));
 
   // Counted before inserting: the row this call is about to record has not been pushed yet, so it
-  // must not consume its own daily quota.
+  // must not consume its own daily quota. The store only counts notices that queued a delivery, so
+  // a notice recorded while the student had no device never eats the quota either.
   const now = (deps.now ?? (() => new Date()))();
   const dayStart = cdmxDayStart(now);
   const pushesToday = new Map<string, number>();
@@ -65,7 +66,8 @@ export async function notify<K extends NoticeKind>(
     byUser.set(subscription.userId, list);
   }
 
-  // The daily cap only limits regular pushes to students; the inbox row always stays.
+  // The daily cap only limits regular pushes to students; the inbox row always stays. The quota is
+  // consumed only when a push is really queued: a capped or deviceless notice never eats it.
   const deliveries: { notificationId: string; subscriptionId: string; nextAttemptAt: Date }[] = [];
 
   for (const row of inserted) {
@@ -74,10 +76,12 @@ export async function notify<K extends NoticeKind>(
     if (regular) {
       const count = pushesToday.get(row.userId) ?? 0;
       plan = pushPlan(row.audience, row.priority, count, now);
-      if (plan.push) pushesToday.set(row.userId, count + 1);
     }
     if (!plan.push) continue;
-    for (const subscriptionId of byUser.get(row.userId) ?? []) {
+    const deviceIds = byUser.get(row.userId) ?? [];
+    if (deviceIds.length === 0) continue;
+    if (regular) pushesToday.set(row.userId, (pushesToday.get(row.userId) ?? 0) + 1);
+    for (const subscriptionId of deviceIds) {
       deliveries.push({ notificationId: row.id, subscriptionId, nextAttemptAt: plan.at });
     }
   }

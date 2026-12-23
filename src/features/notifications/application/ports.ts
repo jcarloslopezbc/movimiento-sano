@@ -72,7 +72,9 @@ export interface NotificationStore {
   markFailed(deliveryId: string, error: string): Promise<void>;
   markDropped(deliveryId: string, error: string): Promise<void>;
   disableSubscription(subscriptionId: string, error: string): Promise<void>;
-  // Regular (non urgent) pushes this student already got since `since`.
+  // Regular (non urgent) pushes this student already got since `since`: only the notices that
+  // actually queued at least one delivery count, so a notice recorded with no device never
+  // consumes the daily quota (T2 R1-cap-count-semantics).
   countRegularStudentPushes(userId: string, since: Date): Promise<number>;
   staffUserIds(): Promise<string[]>;
 }

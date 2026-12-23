@@ -7,6 +7,7 @@ import { readOwnRole } from "@/features/profiles/infrastructure/supabase-profile
 
 import { testNoticeKind } from "../domain/catalog";
 import { sendNotification } from "../infrastructure/server-notifications";
+import { reportRpcFailure } from "./rpc-failure";
 
 // What her phone does with notices: register this device, ask for a test notice, and mark the
 // inbox read. Every write goes through the RPCs the migration provides, which own the invariants
@@ -66,14 +67,20 @@ export async function sendTestNoticeAction(): Promise<{ status: "sent" | "unavai
 export async function markNotificationReadAction(id: string): Promise<void> {
   if (!UUID.test(id)) return;
   const supabase = await createServerSupabase();
-  await supabase.rpc("mark_notification_read", { p_id: id });
+  // Supabase answers failures in `{ error }`, not as rejected promises (push-notifications T11,
+  // T3 R3-003/R3-006): check the field explicitly and log it — the UI must not crash and the
+  // refresh still shows the stored state of the next render.
+  const { error } = await supabase.rpc("mark_notification_read", { p_id: id });
+  if (error) reportRpcFailure("No pudimos marcar el aviso como leído", error);
   revalidatePath("/app/avisos");
   revalidatePath("/admin/avisos");
 }
 
 export async function markAllNotificationsReadAction(): Promise<void> {
   const supabase = await createServerSupabase();
-  await supabase.rpc("mark_all_notifications_read");
+  // Same `{ error }` contract: log it, never throw into the UI (push-notifications T11).
+  const { error } = await supabase.rpc("mark_all_notifications_read");
+  if (error) reportRpcFailure("No pudimos marcar los avisos como leídos", error);
   revalidatePath("/app/avisos");
   revalidatePath("/admin/avisos");
 }
