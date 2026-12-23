@@ -457,19 +457,15 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     summary.errors.push(`studentWeeksPublished: ${message(error)}`);
   }
 
-  // (n) Broadcasts (T9a: S3): every scheduled broadcast that is due now goes to its audience as a
-  // `student.message`, at most one per student per Mexico City day: the source answers who
-  // already received a broadcast message since the day start and those students are skipped (the
-  // read happens per broadcast, so two broadcasts due in the same run never double-send). The
-  // dedup key `broadcast:<id>:<user_id>` keeps a repeated run — or the retry after a failed
-  // mark-sent, which leaves the row scheduled on purpose — from recording the same message twice:
-  // the already-notified students come out empty from the store's upsert. Then the broadcast is
-  // marked sent with how many students this run reached (the sender records who wrote it).
+  // (n) Broadcasts (T9a: S3): every scheduled broadcast that is due now goes to its whole audience
+  // as a `student.message`. Staff messages are never held back by a daily rule: the phone is still
+  // protected by the 2 regular pushes/day cap and the quiet hours (the inbox row always lands), and
+  // the dedup key `broadcast:<id>:<user_id>` keeps a repeated run — or the retry after a failed
+  // mark-sent, which leaves the row scheduled on purpose — from recording the same message twice.
+  // Then the broadcast is marked sent with how many students this run reached.
   try {
-    const dayStart = cdmxDayStart(now);
     for (const broadcast of await deps.source.scheduledBroadcasts(now)) {
-      const alreadyToday = new Set(await deps.source.broadcastedTodaySince(dayStart));
-      const recipients = (await deps.source.broadcastAudience(broadcast.audience)).filter((userId) => !alreadyToday.has(userId));
+      const recipients = await deps.source.broadcastAudience(broadcast.audience);
       for (const userId of recipients) {
         const notice: StudentNotice = {
           userId,

@@ -4,7 +4,6 @@ vi.mock("server-only", () => ({}));
 
 import { createSupabaseNotificationCronSource } from "./supabase-notification-cron-source";
 import { blockFinishedWindow, membershipWindow, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, studentTransferCutoff, WEEK_DONE_BATCH, BROADCASTS_BATCH, weekPublishedCutoff } from "../application/sweep";
-import { cdmxDayStart } from "@/features/notifications/domain/schedule";
 
 type Filter = [method: string, ...args: unknown[]];
 
@@ -575,25 +574,6 @@ describe("createSupabaseNotificationCronSource.broadcastAudience", () => {
     const rows = await createSupabaseNotificationCronSource(client).broadcastAudience({ kind: "all" });
 
     expect(rpcs).toEqual([{ name: "broadcast_recipients", params: { p_audience: { kind: "all" } } }]);
-    expect(rows).toEqual(["u-1", "u-2"]);
-  });
-});
-
-describe("createSupabaseNotificationCronSource.broadcastedTodaySince", () => {
-  it("reads the distinct users of the student.message notices since the CDMX day start", async () => {
-    const since = cdmxDayStart(NOW);
-    const { client, selects } = fakeSupabase({
-      notifications: [{ user_id: "u-1" }, { user_id: "u-1" }, { user_id: "u-2" }],
-    });
-
-    const rows = await createSupabaseNotificationCronSource(client).broadcastedTodaySince(since);
-
-    const select = selects.find((s) => s.table === "notifications")!;
-    expect(select.columns).toBe("user_id");
-    expect(select.filters).toEqual([
-      ["eq", "kind", "student.message"],
-      ["gte", "created_at", since.toISOString()],
-    ]);
     expect(rows).toEqual(["u-1", "u-2"]);
   });
 });

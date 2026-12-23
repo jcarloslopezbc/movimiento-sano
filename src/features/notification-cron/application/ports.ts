@@ -173,7 +173,6 @@ export type CronSource = {
   broadcastAudience(audience: DueBroadcast["audience"]): Promise<string[]>;
   // The users that already received any broadcast message since `since` (the start of the Mexico
   // City day): the one-broadcast-per-student-per-day rule.
-  broadcastedTodaySince(since: Date): Promise<string[]>;
   // Marks the broadcast sent with how many students the run reached. After this the sweep never
   // sees the row again; if it fails, the row stays scheduled and the next minute retries it with
   // the dedup keys keeping the already-notified students out.

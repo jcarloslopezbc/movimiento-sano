@@ -70,7 +70,8 @@ audience) and the cron delivers it. The composer UI is T9b; the data layer is li
   `{"kind":"inactive","days":N}` (1–365: active students with no completed session in the last N
   days), `{"kind":"membership_expiring"}` (active memberships ending within 7 days) and
   `{"kind":"student","user_id":…}` (one student).
-- One per student per Mexico City day: a student who already received a `student.message` notice
+- No daily per-student rule: a staff message always reaches its whole audience (the phone is still
+  protected by the 2 regular pushes/day cap and quiet hours; the inbox row always lands).
   since `cdmxDayStart` is skipped, no matter which broadcast it came from — two broadcasts due in
   the same minute never double-send, and a second broadcast the same day reaches only the students
   the first one did not touch.
@@ -114,7 +115,7 @@ that count was seen and the confirmation checkbox ("… y no se puede deshacer")
 - Sending never delivers: the row is written `scheduled` and the every-minute cron delivers it when
   `scheduled_at` is due — "Enviar ahora" reaches its audience within a minute, "Programar" takes a
   date-time read as America/Mexico_City wall clock and must be in the future.
-- Delivery follows the T9a rules: one message per student per Mexico City day, inbox always, push
+- Delivery follows the T9a rules: inbox always, push
   under the quiet-hours and 2-per-day caps, `recipients_count` records what the run reached.
 - The history under the composer shows the latest 50 with their status (Programado/Enviado/
   Cancelado) and, once sent, how many students got it. "Cancelar" is only offered while scheduled
