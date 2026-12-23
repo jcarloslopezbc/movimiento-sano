@@ -9,6 +9,7 @@ export const ADMIN_NAV: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/admin/habitos", label: "Hábitos" },
   { href: "/admin/revisiones", label: "Revisiones" },
   { href: "/admin/pagos", label: "Pagos" },
+  { href: "/admin/mensajes", label: "Mensajes" },
   { href: "/admin/avisos", label: "Avisos" },
   { href: "/admin/alertas", label: "Umbrales de alertas" },
   { href: "/admin/asistente", label: "Asistente" },
@@ -26,12 +27,14 @@ export function adminNav(memberships: boolean): ReadonlyArray<{ href: string; la
 }
 
 // Which entry carries which badge (push-notifications S2): the unread notices on Avisos and the
-// unresolved alerts on home. A count of 0, or one the server could not read, draws nothing.
+// unresolved alerts on home. A count of 0, or one the server could not read, draws nothing. The
+// messages composer (T9b) carries no badge on purpose: its news live in its own page.
 export function noticesBadgeFor(
   href: string,
   unreadNotices: number | null,
   unresolvedAlerts: number,
 ): number | undefined {
+  if (href === "/admin/mensajes") return undefined;
   if (href === "/admin/avisos") return unreadNotices && unreadNotices > 0 ? unreadNotices : undefined;
   if (href === "/admin") return unresolvedAlerts > 0 ? unresolvedAlerts : undefined;
   return undefined;
