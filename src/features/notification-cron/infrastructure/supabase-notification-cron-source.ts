@@ -2,11 +2,13 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { membershipWindow, blockFinishedWindow, cdmxDateKey, programStartWindow, reviewWindow, studentTransferCutoff, FINISHED_BLOCKS_BATCH, WEEK_DONE_BATCH } from "../application/sweep";
+import { membershipWindow, blockFinishedWindow, cdmxDateKey, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, reviewWindow, studentTransferCutoff, FINISHED_BLOCKS_BATCH, WEEK_DONE_BATCH } from "../application/sweep";
 import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
 import { nextPosition, type Position } from "@/features/workout-session/domain/today";
 import type {
   CronSource,
+  AnsweredReview,
+  AwaitingUploadReview,
   FinishedBlock,
   MembershipDeadline,
   PainAlert,
@@ -552,6 +554,49 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
           nextBlock: nextBlockOf(bought, blockCounts.get(row.program_id) ?? 0),
         };
       });
+    },
+
+    // Paid reviews still waiting for her video (T7c: S1): 48 h after `paid_at`, the column the
+    // payment webhook stamps when the checkout is recorded. `user_id` is not null in the schema
+    // and the filter stays explicit so the rule is visible here. No note, answer or video columns:
+    // the notice needs the exercise only.
+    async awaitingUploadReviews(now: Date): Promise<AwaitingUploadReview[]> {
+      const cutoff = reviewUploadCutoff(now);
+      const { data, error } = await supabase
+        .from("technique_reviews")
+        .select("id, user_id, exercise, paid_at")
+        .eq("status", "awaiting_upload")
+        .not("user_id", "is", null)
+        .lt("paid_at", cutoff.toISOString())
+        .order("paid_at", { ascending: true });
+      if (error) throw new Error(`awaiting upload reviews read failed: ${error.message}`, { cause: error });
+      return ((data ?? []) as { id: string; user_id: string; exercise: string | null; paid_at: string }[]).map((row) => ({
+        id: row.id,
+        userId: row.user_id,
+        exercise: row.exercise,
+        paidAt: new Date(row.paid_at),
+      }));
+    },
+
+    // Reviews Laura answered within the last 7 days (T7c: S1): a lower bound only, so answers from
+    // before the rule never fire in a burst, and no answer text is selected — the notice needs the
+    // exercise only (the answer stays behind the panel and the email).
+    async answeredReviews(now: Date): Promise<AnsweredReview[]> {
+      const since = reviewAnsweredSince(now);
+      const { data, error } = await supabase
+        .from("technique_reviews")
+        .select("id, user_id, exercise, answered_at")
+        .eq("status", "answered")
+        .not("user_id", "is", null)
+        .gte("answered_at", since.toISOString())
+        .order("answered_at", { ascending: true });
+      if (error) throw new Error(`answered reviews read failed: ${error.message}`, { cause: error });
+      return ((data ?? []) as { id: string; user_id: string; exercise: string | null; answered_at: string }[]).map((row) => ({
+        id: row.id,
+        userId: row.user_id,
+        exercise: row.exercise,
+        answeredAt: new Date(row.answered_at),
+      }));
     },
   };
 }

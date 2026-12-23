@@ -22,6 +22,8 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "student.transfer_pending": { reference: "MS-AB12CD34", amount: "$1,200" },
   "student.week_done": { week: 3, next: true, checkinDone: false },
   "student.block_finished": { program: "Sistema de Fuerza Progresiva" },
+  "student.review_upload_reminder": { exercise: "Sentadilla búlgara" },
+  "student.review_answered": { exercise: "Sentadilla búlgara" },
 };
 
 describe("notice catalogue", () => {
@@ -105,6 +107,28 @@ describe("notice catalogue", () => {
     expect(notice.url).toBe("/app/compra");
   });
 
+  it("words the review upload reminder with and without the exercise, pointing to her reviews", () => {
+    const named = buildNotice("student.review_upload_reminder", { exercise: "Sentadilla búlgara" });
+    expect(named.title).toBe("Falta subir tu video");
+    expect(named.body).toBe("Tu revisión de Sentadilla búlgara te espera: sube el video para que Laura lo revise.");
+    expect(named.url).toBe("/app/revisiones");
+    const unnamed = buildNotice("student.review_upload_reminder", { exercise: null });
+    expect(unnamed.title).toBe("Falta subir tu video");
+    expect(unnamed.body).toBe("Tu revisión te espera: sube el video para que Laura lo revise.");
+    expect(unnamed.url).toBe("/app/revisiones");
+  });
+
+  it("words the review answered notice with and without the exercise, pointing to her reviews", () => {
+    const named = buildNotice("student.review_answered", { exercise: "Sentadilla búlgara" });
+    expect(named.title).toBe("Tu revisión está lista");
+    expect(named.body).toBe("Laura respondió tu revisión de Sentadilla búlgara.");
+    expect(named.url).toBe("/app/revisiones");
+    const unnamed = buildNotice("student.review_answered", { exercise: null });
+    expect(unnamed.title).toBe("Tu revisión está lista");
+    expect(unnamed.body).toBe("Laura respondió tu revisión.");
+    expect(unnamed.url).toBe("/app/revisiones");
+  });
+
   it("keeps the calendar and membership student notices regular: morning queue and daily cap", () => {
     for (const kind of [
       "student.program_start",
@@ -114,6 +138,8 @@ describe("notice catalogue", () => {
       "student.transfer_pending",
       "student.week_done",
       "student.block_finished",
+      "student.review_upload_reminder",
+      "student.review_answered",
     ] as const) {
       expect(NOTICES[kind].audience, kind).toBe("student");
       expect(NOTICES[kind].priority, kind).toBe("normal");

@@ -24,6 +24,11 @@ const REMINDER_AFTER_MS = DAY_MS;
 const ALERT_WINDOW_MS = 2 * DAY_MS;
 // A pending transfer of a signed-in student gets its one-time notice after this (T7a: S1).
 export const STUDENT_TRANSFER_AFTER_MS = 2 * DAY_MS;
+// A paid review still waiting for her video after this gets its one-time reminder (T7c: S1).
+export const REVIEW_UPLOAD_AFTER_MS = 2 * DAY_MS;
+// Only answers within the last week fire, so answers from before the rule never arrive in a burst
+// (T7c: S1).
+export const REVIEW_ANSWER_WINDOW_MS = 7 * DAY_MS;
 const REMINDER_MIN_HOUR = 8;
 const DISPATCH_LIMIT = 50;
 
@@ -42,6 +47,9 @@ export type SweepSummary = {
   // Student week and block notices created this run (T7b: S1).
   studentWeeks: number;
   studentBlocks: number;
+  // Student review notices created this run (T7c: S1).
+  studentReviewUploads: number;
+  studentReviewAnswers: number;
   // Why a section did nothing on purpose (VAPID keys missing, still before 08:00).
   skipped: string[];
   // Why a section failed; the run answers 200 so the next minute retries it.
@@ -111,6 +119,19 @@ export function blockFinishedWindow(now: Date): { cutoff: string } {
   return { cutoff: cdmxDateKey(cdmxInstant(local.year, local.month, local.day - 1, 12)) };
 }
 
+// The instant a paid review's missing video becomes noticeable (T7c: S1): 48 h after the payment
+// was confirmed. Infrastructure reuses it so the SQL bound cannot drift from the filter in the
+// sweep.
+export function reviewUploadCutoff(now: Date): Date {
+  return new Date(now.getTime() - REVIEW_UPLOAD_AFTER_MS);
+}
+
+// The oldest answer the answered-review section reads (T7c: S1): the start of the 7-day window.
+// Infrastructure reuses it so the SQL bound cannot drift from the filter in the sweep.
+export function reviewAnsweredSince(now: Date): Date {
+  return new Date(now.getTime() - REVIEW_ANSWER_WINDOW_MS);
+}
+
 // "Lumbar, Cadera y Rodilla" — the same wording the alert inbox shows for several zones.
 function listZones(zones: string[]): string {
   if (zones.length <= 1) return zones.join("");
@@ -132,6 +153,8 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     studentTransfers: 0,
     studentWeeks: 0,
     studentBlocks: 0,
+    studentReviewUploads: 0,
+    studentReviewAnswers: 0,
     skipped: [],
     errors: [],
   };
@@ -348,6 +371,46 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     }
   } catch (error) {
     summary.errors.push(`studentBlocks: ${message(error)}`);
+  }
+
+  // (k) Review upload reminder (T7c: S1): a paid review still `awaiting_upload` 48 h after the
+  // payment was confirmed — her cue to upload the video. One notice per review, ever, thanks to
+  // the dedup key; the sweep re-checks the cutoff so the rule stays unit-tested here.
+  try {
+    const cutoff = reviewUploadCutoff(now);
+    const reviews = (await deps.source.awaitingUploadReviews(now)).filter((row) => row.paidAt < cutoff);
+    for (const row of reviews) {
+      const notice: StudentNotice = {
+        userId: row.userId,
+        kind: "student.review_upload_reminder",
+        data: { exercise: row.exercise },
+        dedupKey: `review-upload:${row.id}`,
+      };
+      await deps.studentSender.send(notice);
+      summary.studentReviewUploads += 1;
+    }
+  } catch (error) {
+    summary.errors.push(`studentReviewUploads: ${message(error)}`);
+  }
+
+  // (l) Review answered (T7c: S1): Laura's answer already went out by email; this push is the bell.
+  // Only answers within the last 7 days fire, so answers from before the rule never arrive in a
+  // burst; one notice per review, ever, thanks to the dedup key.
+  try {
+    const since = reviewAnsweredSince(now);
+    const reviews = (await deps.source.answeredReviews(now)).filter((row) => row.answeredAt >= since);
+    for (const row of reviews) {
+      const notice: StudentNotice = {
+        userId: row.userId,
+        kind: "student.review_answered",
+        data: { exercise: row.exercise },
+        dedupKey: `review-answered:${row.id}`,
+      };
+      await deps.studentSender.send(notice);
+      summary.studentReviewAnswers += 1;
+    }
+  } catch (error) {
+    summary.errors.push(`studentReviewAnswers: ${message(error)}`);
   }
 
   return summary;

@@ -33,6 +33,8 @@ export type NoticeData = {
   "student.transfer_pending": { reference: string; amount: string };
   "student.week_done": { week: number; next: boolean; checkinDone: boolean };
   "student.block_finished": { program: string };
+  "student.review_upload_reminder": { exercise: string | null };
+  "student.review_answered": { exercise: string | null };
 };
 
 export type NoticeKind = keyof NoticeData;
@@ -282,6 +284,34 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         title: "Terminaste tu bloque",
         body: fit(`${program}: compra el siguiente bloque para seguir entrenando.`, BODY_MAX),
         url: "/app/compra",
+      }),
+  },
+  // Review rules (T7c: S1): her paid review card still waiting for the video, and Laura's answer
+  // (which already went out by email — this push is the bell). Both point at /app/revisiones,
+  // where the card to upload and the answer to read live. Regular notices: quiet hours and cap.
+  "student.review_upload_reminder": {
+    audience: "student",
+    priority: "normal",
+    build: ({ exercise }) =>
+      student({
+        title: "Falta subir tu video",
+        body: fit(
+          exercise
+            ? `Tu revisión de ${exercise} te espera: sube el video para que Laura lo revise.`
+            : "Tu revisión te espera: sube el video para que Laura lo revise.",
+          BODY_MAX,
+        ),
+        url: "/app/revisiones",
+      }),
+  },
+  "student.review_answered": {
+    audience: "student",
+    priority: "normal",
+    build: ({ exercise }) =>
+      student({
+        title: "Tu revisión está lista",
+        body: fit(exercise ? `Laura respondió tu revisión de ${exercise}.` : "Laura respondió tu revisión.", BODY_MAX),
+        url: "/app/revisiones",
       }),
   },
 };

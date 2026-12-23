@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { createSupabaseNotificationCronSource } from "./supabase-notification-cron-source";
-import { blockFinishedWindow, membershipWindow, programStartWindow, studentTransferCutoff, WEEK_DONE_BATCH } from "../application/sweep";
+import { blockFinishedWindow, membershipWindow, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, studentTransferCutoff, WEEK_DONE_BATCH } from "../application/sweep";
 
 type Filter = [method: string, ...args: unknown[]];
 
@@ -309,6 +309,67 @@ describe("createSupabaseNotificationCronSource.weekDoneCandidates", () => {
     const { client, selects } = fakeSupabase({ enrollments: [] });
 
     const rows = await createSupabaseNotificationCronSource(client).weekDoneCandidates(NOW);
+
+    expect(rows).toEqual([]);
+    expect(selects).toHaveLength(1);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.awaitingUploadReviews", () => {
+  it("reads reviews still waiting for their video 48 h after the payment, without display names", async () => {
+    const cutoff = reviewUploadCutoff(NOW);
+    const { client, selects } = fakeSupabase({
+      technique_reviews: [{ id: "r-1", user_id: "u-1", exercise: "Sentadilla búlgara", paid_at: cutoff.toISOString() }],
+    });
+
+    const rows = await createSupabaseNotificationCronSource(client).awaitingUploadReviews(NOW);
+
+    const select = selects.find((s) => s.table === "technique_reviews")!;
+    expect(select.columns).toBe("id, user_id, exercise, paid_at");
+    expect(select.columns).not.toContain("note");
+    expect(select.columns).not.toContain("answer");
+    expect(select.filters).toEqual([
+      ["eq", "status", "awaiting_upload"],
+      ["not", "user_id", "is", null],
+      ["lt", "paid_at", cutoff.toISOString()],
+    ]);
+    expect(rows).toEqual([{ id: "r-1", userId: "u-1", exercise: "Sentadilla búlgara", paidAt: new Date(cutoff.toISOString()) }]);
+  });
+
+  it("answers nothing when no review is waiting that long", async () => {
+    const { client, selects } = fakeSupabase({ technique_reviews: [] });
+
+    const rows = await createSupabaseNotificationCronSource(client).awaitingUploadReviews(NOW);
+
+    expect(rows).toEqual([]);
+    expect(selects).toHaveLength(1);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.answeredReviews", () => {
+  it("reads answers of the last 7 days with the answer text left behind", async () => {
+    const since = reviewAnsweredSince(NOW);
+    const { client, selects } = fakeSupabase({
+      technique_reviews: [{ id: "r-2", user_id: "u-2", exercise: null, answered_at: since.toISOString() }],
+    });
+
+    const rows = await createSupabaseNotificationCronSource(client).answeredReviews(NOW);
+
+    const select = selects.find((s) => s.table === "technique_reviews")!;
+    expect(select.columns).toBe("id, user_id, exercise, answered_at");
+    expect(/\banswer\b/.test(select.columns)).toBe(false);
+    expect(select.filters).toEqual([
+      ["eq", "status", "answered"],
+      ["not", "user_id", "is", null],
+      ["gte", "answered_at", since.toISOString()],
+    ]);
+    expect(rows).toEqual([{ id: "r-2", userId: "u-2", exercise: null, answeredAt: new Date(since.toISOString()) }]);
+  });
+
+  it("answers nothing when no answer is inside the window", async () => {
+    const { client, selects } = fakeSupabase({ technique_reviews: [] });
+
+    const rows = await createSupabaseNotificationCronSource(client).answeredReviews(NOW);
 
     expect(rows).toEqual([]);
     expect(selects).toHaveLength(1);

@@ -20,30 +20,38 @@ already stored, and the cron sweep retries whatever a crashed request left. Spec
    the student: her program start (today or the day before), a welcome updated after her last
    visit, her membership ending within 7 days or ended yesterday, her bank transfer still pending
    after 48 h, her finished week (check-in, step to the next week, or both — one combined notice,
-   nothing when there is nothing left to do) and her finished block of a program sold by progress
-   (yesterday or earlier, no other active enrollment of that program, a block left to buy).
+   nothing when there is nothing left to do), her finished block of a program sold by progress
+   (yesterday or earlier, no other active enrollment of that program, a block left to buy) and her
+   technique reviews: the upload reminder for a paid review still waiting for her video 48 h after
+   the payment, and the notice that Laura answered a review (last 7 days — the answer also goes
+   out by email).
 3. Dedup keys (`transfer-reminder:<payment_id>:<YYYY-MM-DD>`, `alert:<alert_id>`,
    `review-due:<review_id>`, and for the student `program-start:<enrollment_id>` /
    `program-start-tomorrow:<enrollment_id>`, `welcome:<program_id>:<welcome_updated_at>`,
    `membership-expiring:<membership_id>:<ends_on>` / `membership-ended:<membership_id>:<ends_on>`,
    `transfer-pending-student:<payment_id>`, `week-done:<enrollment_id>:<block_position>:<week>`,
-   `block-finished:<enrollment_id>`) make the minute-by-minute scan safe: the store upserts
+   `block-finished:<enrollment_id>`, `review-upload:<review_id>` and `review-answered:<review_id>`) make the minute-by-minute scan safe: the store upserts
    with `ON CONFLICT (user_id, dedup_key) DO NOTHING`, so a repeated run records nothing new. A
    pending transfer unresolved for more than 24 h gets one staff reminder per day, created only
    from 08:00 Mexico City so it lands with the morning and not at midnight; the student's own
    transfer notice is one per payment, ever, at 48 h; a finished week is one notice per
-   enrollment, block and week, ever; a finished block is one notice per enrollment, ever. Dead
+   enrollment, block and week, ever; a finished block is one notice per enrollment, ever; the
+   review upload reminder and the review answered notice are one per review, ever (the upload
+   reminder fires once she is 48 h past `paid_at` — the column the payment webhook stamps — and
+   the answered notice only for answers inside the last 7 days, so answers from before the rule
+   never fire in a burst). Dead
    subscriptions (the push service answering 404/410) are marked dropped and disabled.
 
 The cron answers `200` with a JSON summary even when a section fails (the next minute retries it):
 
 ```json
-{ "dispatched": 3, "retried": 1, "dropped": 2, "reminders": 2, "alerts": 1, "reviewsDue": 0, "studentStarts": 1, "studentWelcome": 0, "studentMemberships": 1, "studentTransfers": 1, "studentWeeks": 0, "studentBlocks": 0, "skipped": [], "errors": [] }
+{ "dispatched": 3, "retried": 1, "dropped": 2, "reminders": 2, "alerts": 1, "reviewsDue": 0, "studentStarts": 1, "studentWelcome": 0, "studentMemberships": 1, "studentTransfers": 1, "studentWeeks": 0, "studentBlocks": 0, "studentReviewUploads": 0, "studentReviewAnswers": 0, "skipped": [], "errors": [] }
 ```
 
 `dispatched`/`retried`/`dropped` are the delivery sweep's totals; `reminders`, `alerts` and
 `reviewsDue` are the staff notices the run sent for, and `studentStarts`, `studentWelcome`,
-`studentMemberships`, `studentTransfers`, `studentWeeks` and `studentBlocks` the student notices it
+`studentMemberships`, `studentTransfers`, `studentWeeks`, `studentBlocks`, `studentReviewUploads`
+and `studentReviewAnswers` the student notices it
 created (the dedup key is what keeps a repeated run from recording the same notice twice). `skipped` reports sections that did
 nothing on purpose —
 missing VAPID keys, or the transfer reminders waiting for 08:00 Mexico City — and `errors` the
@@ -114,14 +122,17 @@ per fact).
 
 ## Known gaps (not in this phase)
 
-- F3 student calendar rules delivered so far (T7a, T7b): program start today/tomorrow, welcome
-  updated after her last visit, membership expiring within 7 days (skipped while `auto_renew`) or
-  ended yesterday, her pending transfer after 48 h, her finished week (one combined notice for the
-  check-in and the step to the next week — the same rules the app applies: the stored position of
-  `program_positions`, the routine days of her level across every published version of the block,
-  the completed sessions, the week's check-in, and a next week that exists and is published over
-  `weeks.is_published`), and her finished block of a progress program. Still pending: the
-  `week_published` notice (T7b2) and the review rules (T7c).
+- F3 student calendar and review rules delivered (T7a, T7b, T7c): program start today/tomorrow,
+  welcome updated after her last visit, membership expiring within 7 days (skipped while
+  `auto_renew`) or ended yesterday, her pending transfer after 48 h, her finished week (one
+  combined notice for the check-in and the step to the next week — the same rules the app applies:
+  the stored position of `program_positions`, the routine days of her level across every published
+  version of the block, the completed sessions, the week's check-in, and a next week that exists
+  and is published over `weeks.is_published`), her finished block of a progress program, the
+  upload reminder for a paid review still `awaiting_upload` 48 h after `paid_at`, and the notice
+  that Laura answered her review (`answered_at` inside the last 7 days; the answer also goes out
+  by email, the push complements it). Still pending: the `week_published` notice (T7b2) and the
+  membership payment failure notice (T8).
 - The week-done sweep evaluates at most 100 active enrollments per run (oldest students first,
   ordered by `user_id`); the rest wait for the following runs, and the dedup key keeps any overlap
   harmless. The block-finished sweep reads at most 100 finished enrollments per run.
