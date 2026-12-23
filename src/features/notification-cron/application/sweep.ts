@@ -13,6 +13,12 @@ import type { CronSource, PushDispatcher, StaffNotice, StaffNoticeSender, Studen
 // A slow minute must not flood the staff: at most this many pain notices per run (oldest first).
 export const ALERT_NOTICE_CAP = 20;
 
+// Active enrollments the week-done section evaluates per run (T7b: S1), oldest students first; the
+// rest wait for the next runs. Bounded so a crowded program cannot stretch the minute sweep.
+export const WEEK_DONE_BATCH = 100;
+// Finished enrollments the block-finished section reads per run (T7b: S1), same bound.
+export const FINISHED_BLOCKS_BATCH = 100;
+
 const DAY_MS = 86_400_000;
 const REMINDER_AFTER_MS = DAY_MS;
 const ALERT_WINDOW_MS = 2 * DAY_MS;
@@ -33,6 +39,9 @@ export type SweepSummary = {
   studentWelcome: number;
   studentMemberships: number;
   studentTransfers: number;
+  // Student week and block notices created this run (T7b: S1).
+  studentWeeks: number;
+  studentBlocks: number;
   // Why a section did nothing on purpose (VAPID keys missing, still before 08:00).
   skipped: string[];
   // Why a section failed; the run answers 200 so the next minute retries it.
@@ -94,6 +103,14 @@ export function studentTransferCutoff(now: Date): Date {
   return new Date(now.getTime() - STUDENT_TRANSFER_AFTER_MS);
 }
 
+// The day a finished block becomes noticeable (T7b: S1): the day after her last week must be over,
+// so the cutoff is yesterday in Mexico City. Infrastructure reuses it so the SQL bound cannot
+// drift from the filter in the sweep.
+export function blockFinishedWindow(now: Date): { cutoff: string } {
+  const local = cdmxLocal(now);
+  return { cutoff: cdmxDateKey(cdmxInstant(local.year, local.month, local.day - 1, 12)) };
+}
+
 // "Lumbar, Cadera y Rodilla" — the same wording the alert inbox shows for several zones.
 function listZones(zones: string[]): string {
   if (zones.length <= 1) return zones.join("");
@@ -113,6 +130,8 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     studentWelcome: 0,
     studentMemberships: 0,
     studentTransfers: 0,
+    studentWeeks: 0,
+    studentBlocks: 0,
     skipped: [],
     errors: [],
   };
@@ -286,6 +305,49 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     }
   } catch (error) {
     summary.errors.push(`studentTransfers: ${message(error)}`);
+  }
+
+  // (i) Week done (T7b: S1): one combined notice for the check-in and the step to the next week, so
+  // a finished week costs at most one of her two regular pushes of the day (L10). With nothing to
+  // advance to and the check-in answered there is nothing left to ask of her: nothing is sent.
+  try {
+    const candidates = await deps.source.weekDoneCandidates(now);
+    for (const row of candidates) {
+      if (!row.weekDone) continue;
+      if (!row.next && row.checkinDone) continue;
+      const notice: StudentNotice = {
+        userId: row.userId,
+        kind: "student.week_done",
+        data: { week: row.week, next: row.next, checkinDone: row.checkinDone },
+        dedupKey: `week-done:${row.enrollmentId}:${row.blockPosition}:${row.week}`,
+      };
+      await deps.studentSender.send(notice);
+      summary.studentWeeks += 1;
+    }
+  } catch (error) {
+    summary.errors.push(`studentWeeks: ${message(error)}`);
+  }
+
+  // (j) Block finished (T7b: S1): a program sold by progress that finished yesterday or earlier
+  // (Mexico City), with no other active enrollment of that program and a block left to buy — her
+  // cue to purchase. One notice per finished enrollment, ever, thanks to the dedup key.
+  try {
+    const { cutoff } = blockFinishedWindow(now);
+    const rows = (await deps.source.finishedBlocks(now)).filter(
+      (row) => row.finishedOn <= cutoff && !row.otherActiveEnrollment && row.nextBlock !== null,
+    );
+    for (const row of rows) {
+      const notice: StudentNotice = {
+        userId: row.userId,
+        kind: "student.block_finished",
+        data: { program: row.programTitle },
+        dedupKey: `block-finished:${row.enrollmentId}`,
+      };
+      await deps.studentSender.send(notice);
+      summary.studentBlocks += 1;
+    }
+  } catch (error) {
+    summary.errors.push(`studentBlocks: ${message(error)}`);
   }
 
   return summary;

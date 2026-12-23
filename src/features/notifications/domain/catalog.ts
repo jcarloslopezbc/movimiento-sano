@@ -31,6 +31,8 @@ export type NoticeData = {
   "student.membership_expiring": { plan: string; date: string };
   "student.membership_ended": { plan: string };
   "student.transfer_pending": { reference: string; amount: string };
+  "student.week_done": { week: number; next: boolean; checkinDone: boolean };
+  "student.block_finished": { program: string };
 };
 
 export type NoticeKind = keyof NoticeData;
@@ -248,6 +250,38 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         title: "Tu transferencia sigue pendiente",
         body: fit(`Pago ${reference} por ${amount}. Te avisamos cuando lo confirmemos.`, BODY_MAX),
         url: transferPath(reference),
+      }),
+  },
+  // Week rules (T7b: S1). One combined notice for the check-in and the step to the next week, so a
+  // finished week costs at most one of her two regular pushes of the day (L10). The sweep never
+  // sends the last state (nothing to advance to and the check-in answered), but the builder stays
+  // total and words it as the check-in reminder.
+  "student.week_done": {
+    audience: "student",
+    priority: "normal",
+    build: ({ week, next, checkinDone }) =>
+      student(
+        next
+          ? {
+              title: `Terminaste la semana ${week}`,
+              body: checkinDone ? `Avanza a la semana ${week + 1}.` : `Responde tu check-in y avanza a la semana ${week + 1}.`,
+              url: "/app/siguiente-semana",
+            }
+          : {
+              title: `Terminaste la semana ${week}`,
+              body: "Responde tu check-in de la semana.",
+              url: "/app/check-in",
+            },
+      ),
+  },
+  "student.block_finished": {
+    audience: "student",
+    priority: "normal",
+    build: ({ program }) =>
+      student({
+        title: "Terminaste tu bloque",
+        body: fit(`${program}: compra el siguiente bloque para seguir entrenando.`, BODY_MAX),
+        url: "/app/compra",
       }),
   },
 };

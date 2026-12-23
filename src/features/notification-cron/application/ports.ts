@@ -76,6 +76,35 @@ export type StudentPendingTransfer = {
   createdAt: Date;
 };
 
+// One active enrollment whose current week the sweep already evaluated (T7b: S1). `weekDone`
+// follows the same rule the check-in and the next-week button apply (every routine day of the
+// week has a completed session, counted across every version of the block); `next` says there is
+// a next week and staff already published it; `checkinDone` whether she answered this week's
+// check-in. The sweep decides the branch (application concern, unit-tested there).
+export type WeekDoneCandidate = {
+  userId: string;
+  enrollmentId: string;
+  blockPosition: number;
+  week: number;
+  weekDone: boolean;
+  next: boolean;
+  checkinDone: boolean;
+};
+
+// One enrollment of a program sold by progress whose row already carries `finished_on`, with what
+// the sweep still needs to decide the notice: whether she holds another active enrollment of the
+// same program and which block her next purchase would start at (`next_block_for`, null when none
+// is left). The sweep applies the day cutoff and the branch (unit-tested there).
+export type FinishedBlock = {
+  userId: string;
+  enrollmentId: string;
+  programTitle: string;
+  // YYYY-MM-DD, Mexico City.
+  finishedOn: string;
+  otherActiveEnrollment: boolean;
+  nextBlock: number | null;
+};
+
 // What the sweep reads, already resolved to the labels the notices show.
 export type CronSource = {
   pendingTransfers(): Promise<PendingTransfer[]>;
@@ -85,6 +114,8 @@ export type CronSource = {
   welcomeUpdates(): Promise<WelcomeUpdate[]>;
   membershipsEnding(now: Date): Promise<MembershipDeadline[]>;
   pendingStudentTransfers(now: Date): Promise<StudentPendingTransfer[]>;
+  weekDoneCandidates(now: Date): Promise<WeekDoneCandidate[]>;
+  finishedBlocks(now: Date): Promise<FinishedBlock[]>;
 };
 
 // One staff notice to record and push. `dedupKey` is unique per fact, so a sweep that runs every
@@ -129,6 +160,18 @@ export type StudentNotice =
   | {
       kind: "student.transfer_pending";
       data: NoticeData["student.transfer_pending"];
+      userId: string;
+      dedupKey: string;
+    }
+  | {
+      kind: "student.week_done";
+      data: NoticeData["student.week_done"];
+      userId: string;
+      dedupKey: string;
+    }
+  | {
+      kind: "student.block_finished";
+      data: NoticeData["student.block_finished"];
       userId: string;
       dedupKey: string;
     };

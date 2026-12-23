@@ -20,6 +20,8 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "student.membership_expiring": { plan: "Membresía mensual", date: "15 de enero" },
   "student.membership_ended": { plan: "Membresía mensual" },
   "student.transfer_pending": { reference: "MS-AB12CD34", amount: "$1,200" },
+  "student.week_done": { week: 3, next: true, checkinDone: false },
+  "student.block_finished": { program: "Sistema de Fuerza Progresiva" },
 };
 
 describe("notice catalogue", () => {
@@ -81,6 +83,28 @@ describe("notice catalogue", () => {
     expect(odd.url).toBe("/app/compra/transferencia/..%2F..%2Fadmin");
   });
 
+  it("words the week-done notice for every state the sweep can send (T7b: S1)", () => {
+    const both = buildNotice("student.week_done", { week: 3, next: true, checkinDone: false });
+    expect(both.title).toBe("Terminaste la semana 3");
+    expect(both.body).toBe("Responde tu check-in y avanza a la semana 4.");
+    expect(both.url).toBe("/app/siguiente-semana");
+    const advance = buildNotice("student.week_done", { week: 4, next: true, checkinDone: true });
+    expect(advance.title).toBe("Terminaste la semana 4");
+    expect(advance.body).toBe("Avanza a la semana 5.");
+    expect(advance.url).toBe("/app/siguiente-semana");
+    const checkin = buildNotice("student.week_done", { week: 8, next: false, checkinDone: false });
+    expect(checkin.title).toBe("Terminaste la semana 8");
+    expect(checkin.body).toBe("Responde tu check-in de la semana.");
+    expect(checkin.url).toBe("/app/check-in");
+  });
+
+  it("words the block-finished notice and points to the store", () => {
+    const notice = buildNotice("student.block_finished", { program: "Sistema de Fuerza Progresiva" });
+    expect(notice.title).toBe("Terminaste tu bloque");
+    expect(notice.body).toBe("Sistema de Fuerza Progresiva: compra el siguiente bloque para seguir entrenando.");
+    expect(notice.url).toBe("/app/compra");
+  });
+
   it("keeps the calendar and membership student notices regular: morning queue and daily cap", () => {
     for (const kind of [
       "student.program_start",
@@ -88,6 +112,8 @@ describe("notice catalogue", () => {
       "student.membership_expiring",
       "student.membership_ended",
       "student.transfer_pending",
+      "student.week_done",
+      "student.block_finished",
     ] as const) {
       expect(NOTICES[kind].audience, kind).toBe("student");
       expect(NOTICES[kind].priority, kind).toBe("normal");

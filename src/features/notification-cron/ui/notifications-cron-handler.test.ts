@@ -17,6 +17,8 @@ const SUMMARY = {
   studentWelcome: 0,
   studentMemberships: 1,
   studentTransfers: 0,
+  studentWeeks: 2,
+  studentBlocks: 0,
   skipped: [],
   errors: [],
 };
@@ -30,6 +32,8 @@ function setup() {
     welcomeUpdates: vi.fn(),
     membershipsEnding: vi.fn(),
     pendingStudentTransfers: vi.fn(),
+    weekDoneCandidates: vi.fn(),
+    finishedBlocks: vi.fn(),
   };
   const sender = { send: vi.fn() };
   const studentSender = { send: vi.fn() };

@@ -2,15 +2,19 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { membershipWindow, programStartWindow, reviewWindow, studentTransferCutoff } from "../application/sweep";
+import { membershipWindow, blockFinishedWindow, cdmxDateKey, programStartWindow, reviewWindow, studentTransferCutoff, FINISHED_BLOCKS_BATCH, WEEK_DONE_BATCH } from "../application/sweep";
+import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
+import { nextPosition, type Position } from "@/features/workout-session/domain/today";
 import type {
   CronSource,
+  FinishedBlock,
   MembershipDeadline,
   PainAlert,
   PendingTransfer,
   ProgramStart,
   StudentPendingTransfer,
   SubmittedReview,
+  WeekDoneCandidate,
   WelcomeUpdate,
 } from "../application/ports";
 
@@ -24,6 +28,39 @@ type PaymentRow = {
 };
 
 type ProfileRow = { user_id: string; display_name: string | null };
+
+// One active enrollment of the week-done batch: her block range in the program (null range: the
+// whole program), what she chose last, and the program's shape.
+type EnrollmentRow = {
+  id: string;
+  user_id: string;
+  program_id: string;
+  block_from: number | null;
+  block_to: number | null;
+  selected_at: string | null;
+  starts_on: string;
+  finished_on: string | null;
+  program: { title: string; weeks_per_block: number; access_mode: string };
+};
+
+type BlockRow = { id: string; program_id: string; position: number; title: string };
+type WeekRow = { block_id: string; position: number; is_published: boolean };
+type BlockTemplateRow = {
+  block_id: string;
+  week_offset: number;
+  template: { id: string; environment: string; level: string | null; is_published: boolean };
+};
+type DayRow = { workout_template_id: string; day_index: number; week_from: number; week_to: number };
+type SessionRow = { enrollment_id: string; block_position: number; week: number; day_index: number };
+type CheckInRow = { enrollment_id: string; block_position: number; week: number };
+type RelatedEnrollmentRow = {
+  id: string;
+  user_id: string;
+  program_id: string;
+  status: string;
+  block_from: number | null;
+  block_to: number | null;
+};
 
 // Display names of these users; the cron runs with the service role, which cannot read auth emails
 // (user_emails is staff-only), so the profile display name stands in for the buyer label.
@@ -59,6 +96,78 @@ const MEMBERSHIP_PAYMENT_COLUMNS = "id, amount_mxn, user_id, created_at";
 // The student transfer notice needs no buyer label: the notice is addressed to her user id, so no
 // email column is selected (payments has one; membership-style tables would not).
 const STUDENT_TRANSFER_COLUMNS = "id, user_id, provider_session_id, amount_mxn, created_at";
+
+// The week-done batch (T7b: S1) mirrors the app's reads with the service role: the batch is the
+// `active_enrollments` rule (published program, active, started, not ended), ordered by student.
+const WEEK_DONE_ENROLLMENT_COLUMNS =
+  "id, user_id, program_id, block_from, block_to, selected_at, starts_on, finished_on, program:programs!inner(title, weeks_per_block, access_mode)";
+// The block-finished candidates: a program sold by progress whose enrollment row already carries
+// `finished_on` at or before yesterday (Mexico City, the bound the sweep re-checks).
+const FINISHED_BLOCK_COLUMNS =
+  "id, user_id, program_id, block_from, block_to, finished_on, program:programs!inner(title, access_mode)";
+
+// Mirrors `program_position(target, program)` over the batch's rows of one student and program
+// (the same candidate ranks: her stored position inside a block she is in, the first block of a
+// newer purchase, the last block of an older one, else the last block of a finished enrollment,
+// where Today shows it read-only). `blockCount` is the program's real block count.
+function positionOf(
+  rows: EnrollmentRow[],
+  stored: { block: number; week: number } | null,
+  weeksPerBlock: number,
+  blockCount: number,
+): { row: EnrollmentRow; position: Position } | null {
+  const block = stored?.block ?? 0;
+  const week = stored?.week ?? 1;
+  const range = (row: EnrollmentRow) => {
+    const first = row.block_from ?? 1;
+    return { first, last: Math.max(Math.min(row.block_to ?? blockCount, blockCount), first) };
+  };
+  // `selected_at desc nulls last, starts_on desc`, the RPC's recency order inside a rank.
+  const byRecency = (a: EnrollmentRow, b: EnrollmentRow) => {
+    const starts = Date.parse(b.starts_on) - Date.parse(a.starts_on);
+    if (a.selected_at === null || b.selected_at === null) {
+      if (a.selected_at === b.selected_at) return starts;
+      return a.selected_at === null ? 1 : -1;
+    }
+    const selected = Date.parse(b.selected_at) - Date.parse(a.selected_at);
+    return selected !== 0 ? selected : starts;
+  };
+  const pick = (list: EnrollmentRow[]) => [...list].sort(byRecency)[0];
+  const open = rows.filter((row) => row.finished_on == null);
+  const inside = pick(open.filter((row) => range(row).first <= block && block <= range(row).last));
+  if (inside) return { row: inside, position: { blockPosition: block, weekInBlock: week } };
+  const newer = pick(open.filter((row) => range(row).first > block));
+  if (newer) return { row: newer, position: { blockPosition: range(newer).first, weekInBlock: 1 } };
+  const older = [...open].filter((row) => range(row).last < block).sort((a, b) => range(b).last - range(a).last || byRecency(a, b))[0];
+  if (older) return { row: older, position: { blockPosition: range(older).last, weekInBlock: weeksPerBlock } };
+  const closed = [...rows.filter((row) => row.finished_on != null)].sort((a, b) => range(b).last - range(a).last || byRecency(a, b))[0];
+  if (closed) return { row: closed, position: { blockPosition: range(closed).last, weekInBlock: weeksPerBlock } };
+  return null;
+}
+
+// Mirrors `program_outline`'s `purchased` over the batch's rows of one student and program: a
+// block is bought when an active enrollment's range covers it.
+function purchasedBlocksOf(rows: EnrollmentRow[], blockCount: number): number[] {
+  const blocks: number[] = [];
+  for (let position = 1; position <= blockCount; position++) {
+    if (rows.some((row) => (row.block_from ?? 1) <= position && position <= (row.block_to ?? blockCount))) blocks.push(position);
+  }
+  return blocks;
+}
+
+// Mirrors `program_week_published(program, block, week)` over the weeks rows: a week is published
+// unless its row for that block and position says it is not (a week with no row is open).
+function weekPublishedOf(rows: WeekRow[], blockId: string, week: number): boolean {
+  return !rows.some((row) => row.block_id === blockId && row.position === week && row.is_published === false);
+}
+
+// The block her next purchase of a program would start at (`next_block_for`): null when the whole
+// program or its last block is already bought. `bought` keeps the same statuses the function does.
+function nextBlockOf(bought: RelatedEnrollmentRow[], blockCount: number): number | null {
+  if (bought.some((row) => row.block_from == null)) return null;
+  const last = Math.max(0, ...bought.map((row) => row.block_to ?? 0));
+  return last >= blockCount ? null : last + 1;
+}
 
 // Service-role adapter: RLS does not apply here, and every read below is a fixed, reviewed
 // statement — no request data reaches a query. Returns every pending transfer; the sweep decides
@@ -243,6 +352,206 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
         amountMxn: Number(row.amount_mxn),
         createdAt: new Date(row.created_at),
       }));
+    },
+
+    // Her current week and what it asks of her (T7b: S1), evaluated for a bounded batch of active
+    // enrollments (oldest students first). Every read below is batched: one round trip per table,
+    // never per student — the cron runs with the service role and cannot use the session
+    // repositories, so the app's rules are mirrored here over the same tables (see the helpers
+    // above): her stored position (`program_positions`), her level and environment
+    // (`onboarding_answers`), the block's routine versions for her level (published only, one per
+    // environment, her level's routine over the one for every level), the days of the routine week
+    // (`week_offset + week` inside `week_from..week_to`), the completed sessions and the week's
+    // check-in. A week staff have not published is skipped (`program_week_published`'s rule over
+    // `weeks.is_published`). The sweep decides the branch; the candidate stays total.
+    async weekDoneCandidates(now: Date): Promise<WeekDoneCandidate[]> {
+      const today = cdmxDateKey(now);
+      const batch = await supabase
+        .from("enrollments")
+        .select(WEEK_DONE_ENROLLMENT_COLUMNS)
+        .eq("status", "active")
+        .eq("program.is_published", true)
+        .lte("starts_on", today)
+        .or(`ends_on.is.null,ends_on.gte.${today}`)
+        .order("user_id", { ascending: true })
+        .limit(WEEK_DONE_BATCH);
+      if (batch.error) throw new Error(`week done enrollments read failed: ${batch.error.message}`, { cause: batch.error });
+      const rows = (batch.data ?? []) as unknown as EnrollmentRow[];
+      if (rows.length === 0) return [];
+
+      const userIds = [...new Set(rows.map((row) => row.user_id))];
+      const programIds = [...new Set(rows.map((row) => row.program_id))];
+
+      const [storedRead, answersRead, blocksRead] = await Promise.all([
+        supabase.from("program_positions").select("user_id, program_id, block_position, week").in("user_id", userIds),
+        supabase.from("onboarding_answers").select("user_id, environment, level").in("user_id", userIds),
+        supabase.from("blocks").select("id, program_id, position, title").in("program_id", programIds),
+      ]);
+      if (storedRead.error) throw new Error(`program positions read failed: ${storedRead.error.message}`, { cause: storedRead.error });
+      if (answersRead.error) throw new Error(`onboarding answers read failed: ${answersRead.error.message}`, { cause: answersRead.error });
+      if (blocksRead.error) throw new Error(`blocks read failed: ${blocksRead.error.message}`, { cause: blocksRead.error });
+
+      const stored = new Map<string, { block: number; week: number }>();
+      for (const row of (storedRead.data ?? []) as { user_id: string; program_id: string; block_position: number; week: number }[]) {
+        stored.set(`${row.user_id}|${row.program_id}`, { block: row.block_position, week: row.week });
+      }
+      const profiles = new Map<string, { environment: string; level: string | null }>();
+      for (const row of (answersRead.data ?? []) as { user_id: string; environment: string; level: string | null }[]) {
+        profiles.set(row.user_id, { environment: row.environment, level: row.level });
+      }
+      const blocks = new Map<string, BlockRow[]>();
+      for (const row of (blocksRead.data ?? []) as BlockRow[]) {
+        const list = blocks.get(row.program_id) ?? [];
+        list.push(row);
+        blocks.set(row.program_id, list);
+      }
+      const blockCountOf = (programId: string) => Math.max(0, ...(blocks.get(programId) ?? []).map((row) => row.position));
+
+      const groups = new Map<string, EnrollmentRow[]>();
+      for (const row of rows) {
+        const key = `${row.user_id}|${row.program_id}`;
+        const list = groups.get(key) ?? [];
+        list.push(row);
+        groups.set(key, list);
+      }
+      type Prepared = { row: EnrollmentRow; position: Position; block: BlockRow | null; to: Position | null; nextBlock: BlockRow | null };
+      const prepared: Prepared[] = [];
+      for (const [key, group] of groups) {
+        const programId = key.split("|")[1]!;
+        const program = group[0]!.program;
+        const blockCount = blockCountOf(programId);
+        const found = positionOf(group, stored.get(key) ?? null, program.weeks_per_block, blockCount);
+        if (!found) continue;
+        const programBlocks = blocks.get(programId) ?? [];
+        const block = programBlocks.find((row) => row.position === found.position.blockPosition) ?? null;
+        const to = nextPosition(found.position, purchasedBlocksOf(group, blockCount), program.weeks_per_block);
+        // The next week usually stays in her block: only a step into another block needs its row.
+        const nextBlock = to ? (to.blockPosition === found.position.blockPosition ? block : (programBlocks.find((row) => row.position === to.blockPosition) ?? null)) : null;
+        prepared.push({ row: found.row, position: found.position, block, to, nextBlock });
+      }
+      if (prepared.length === 0) return [];
+
+      const weekBlockIds = [...new Set(prepared.flatMap((item) => [item.block?.id, item.nextBlock?.id]).filter((id): id is string => id != null))];
+      const weekPositions = [
+        ...new Set(prepared.flatMap((item) => [item.position.weekInBlock, item.to?.weekInBlock]).filter((week): week is number => week != null)),
+      ];
+      const templateBlockIds = [...new Set(prepared.flatMap((item) => (item.block ? [item.block.id] : [])))];
+      const enrollmentIds = prepared.map((item) => item.row.id);
+      const [weeksRead, templatesRead, sessionsRead, checkInsRead] = await Promise.all([
+        weekBlockIds.length === 0
+          ? { data: [], error: null }
+          : supabase.from("weeks").select("block_id, position, is_published").in("block_id", weekBlockIds).in("position", weekPositions),
+        templateBlockIds.length === 0
+          ? { data: [], error: null }
+          : supabase.from("block_templates").select("block_id, week_offset, template:workout_templates!inner(id, environment, level, is_published)").in("block_id", templateBlockIds),
+        supabase.from("workout_sessions").select("enrollment_id, block_position, week, day_index").in("enrollment_id", enrollmentIds).not("completed_at", "is", null),
+        supabase.from("check_ins").select("enrollment_id, block_position, week").in("enrollment_id", enrollmentIds).eq("scope", "week"),
+      ]);
+      if (weeksRead.error) throw new Error(`weeks read failed: ${weeksRead.error.message}`, { cause: weeksRead.error });
+      if (templatesRead.error) throw new Error(`routine versions read failed: ${templatesRead.error.message}`, { cause: templatesRead.error });
+      if (sessionsRead.error) throw new Error(`completed sessions read failed: ${sessionsRead.error.message}`, { cause: sessionsRead.error });
+      if (checkInsRead.error) throw new Error(`check-ins read failed: ${checkInsRead.error.message}`, { cause: checkInsRead.error });
+
+      const templateIds = [...new Set(((templatesRead.data ?? []) as { template: { id: string } }[]).map((row) => row.template.id))];
+      const daysRead =
+        templateIds.length === 0
+          ? { data: [], error: null }
+          : await supabase.from("workout_days").select("workout_template_id, day_index, week_from, week_to").in("workout_template_id", templateIds);
+      if (daysRead.error) throw new Error(`workout days read failed: ${daysRead.error.message}`, { cause: daysRead.error });
+
+      const weeks = (weeksRead.data ?? []) as WeekRow[];
+      const templates = ((templatesRead.data ?? []) as unknown as BlockTemplateRow[]).filter((row) => row.template != null);
+      const days = (daysRead.data ?? []) as DayRow[];
+      const sessions = (sessionsRead.data ?? []) as SessionRow[];
+      const checkIns = (checkInsRead.data ?? []) as CheckInRow[];
+
+      // The routines of the block she can read: her level's versions and the ones for every level,
+      // published only (the student client sees no unpublished version), one per environment.
+      const routinesFor = (blockId: string, level: string | null) =>
+        pickRoutinePerEnvironment(
+          templates
+            .filter((row) => row.block_id === blockId && row.template.is_published && (row.template.level === null || row.template.level === level))
+            .map((row) => ({ environment: row.template.environment, level: row.template.level, templateId: row.template.id, weekOffset: row.week_offset })),
+        );
+
+      return prepared.map(({ row, position, block, to, nextBlock }) => {
+        const profile = profiles.get(row.user_id) ?? null;
+        const routines = profile && block ? routinesFor(block.id, profile.level) : [];
+        const dayIndexes = new Set<number>();
+        for (const routine of routines) {
+          const routineWeek = routine.weekOffset + position.weekInBlock;
+          for (const day of days) {
+            if (day.workout_template_id === routine.templateId && day.week_from <= routineWeek && routineWeek <= day.week_to) dayIndexes.add(day.day_index);
+          }
+        }
+        const completed = new Set(
+          sessions
+            .filter((row_) => row_.enrollment_id === row.id && row_.block_position === position.blockPosition && row_.week === position.weekInBlock)
+            .map((row_) => row_.day_index),
+        );
+        const weekDone = dayIndexes.size > 0 && [...dayIndexes].every((dayIndex) => completed.has(dayIndex));
+        const checkinDone = checkIns.some(
+          (row_) => row_.enrollment_id === row.id && row_.block_position === position.blockPosition && row_.week === position.weekInBlock,
+        );
+        const next = to !== null && nextBlock !== null && weekPublishedOf(weeks, nextBlock.id, to.weekInBlock);
+        return {
+          userId: row.user_id,
+          enrollmentId: row.id,
+          blockPosition: position.blockPosition,
+          week: position.weekInBlock,
+          weekDone,
+          next,
+          checkinDone,
+        };
+      });
+    },
+
+    // The finished enrollments of programs sold by progress (T7b: S1), at or before yesterday in
+    // Mexico City, with the facts the sweep needs: whether she keeps another active enrollment of
+    // that program and which block her next purchase would start at (`next_block_for` over her
+    // active/paused/expired enrollments of the program). The sweep applies the branch.
+    async finishedBlocks(now: Date): Promise<FinishedBlock[]> {
+      const { cutoff } = blockFinishedWindow(now);
+      const batch = await supabase
+        .from("enrollments")
+        .select(FINISHED_BLOCK_COLUMNS)
+        .eq("status", "active")
+        .not("finished_on", "is", null)
+        .lte("finished_on", cutoff)
+        .eq("program.access_mode", "progress")
+        .eq("program.is_published", true)
+        .order("finished_on", { ascending: true })
+        .limit(FINISHED_BLOCKS_BATCH);
+      if (batch.error) throw new Error(`finished blocks read failed: ${batch.error.message}`, { cause: batch.error });
+      const rows = (batch.data ?? []) as unknown as (EnrollmentRow & { program: { title: string; access_mode: string } })[];
+      if (rows.length === 0) return [];
+
+      const userIds = [...new Set(rows.map((row) => row.user_id))];
+      const programIds = [...new Set(rows.map((row) => row.program_id))];
+      const [relatedRead, blocksRead] = await Promise.all([
+        supabase.from("enrollments").select("id, user_id, program_id, status, block_from, block_to").in("user_id", userIds),
+        supabase.from("blocks").select("program_id, position").in("program_id", programIds),
+      ]);
+      if (relatedRead.error) throw new Error(`related enrollments read failed: ${relatedRead.error.message}`, { cause: relatedRead.error });
+      if (blocksRead.error) throw new Error(`blocks read failed: ${blocksRead.error.message}`, { cause: blocksRead.error });
+      const related = (relatedRead.data ?? []) as RelatedEnrollmentRow[];
+      const blockCounts = new Map<string, number>();
+      for (const row of (blocksRead.data ?? []) as { program_id: string; position: number }[]) {
+        blockCounts.set(row.program_id, Math.max(blockCounts.get(row.program_id) ?? 0, row.position));
+      }
+
+      return rows.map((row) => {
+        const sameProgram = related.filter((other) => other.user_id === row.user_id && other.program_id === row.program_id);
+        const bought = sameProgram.filter((other) => ["active", "paused", "expired"].includes(other.status));
+        return {
+          userId: row.user_id,
+          enrollmentId: row.id,
+          programTitle: row.program.title,
+          finishedOn: row.finished_on as string,
+          otherActiveEnrollment: sameProgram.some((other) => other.id !== row.id && other.status === "active"),
+          nextBlock: nextBlockOf(bought, blockCounts.get(row.program_id) ?? 0),
+        };
+      });
     },
   };
 }

@@ -33,7 +33,6 @@ export function NextWeekCard({ weekDone, reminder }: { weekDone: boolean; remind
   );
 }
 
-// Every day of the week, in any version, has a completed session.
-export function isWeekDone(days: { dayIndex: number }[], completedDays: number[]): boolean {
-  return days.length > 0 && days.every((day) => completedDays.includes(day.dayIndex));
-}
+// Every day of the week, in any version, has a completed session. The rule lives in
+// domain/week-done so the notifications cron sweep counts the same days (push-notifications T7b).
+export { isWeekDone } from "../domain/week-done";

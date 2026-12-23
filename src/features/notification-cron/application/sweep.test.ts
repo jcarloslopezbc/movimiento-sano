@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { formatPrice } from "@/features/enrollment/domain/storefront";
 
-import type { CronSource, MembershipDeadline, PainAlert, PendingTransfer, ProgramStart, StaffNotice, StudentNotice, StudentPendingTransfer, SubmittedReview, WelcomeUpdate } from "./ports";
+import type { CronSource, FinishedBlock, MembershipDeadline, PainAlert, PendingTransfer, ProgramStart, StaffNotice, StudentNotice, StudentPendingTransfer, SubmittedReview, WeekDoneCandidate, WelcomeUpdate } from "./ports";
 
 const { runNotificationSweep, ALERT_NOTICE_CAP } = await import("./sweep");
 
@@ -69,6 +69,27 @@ const studentTransfer = (overrides: Partial<StudentPendingTransfer> = {}): Stude
   ...overrides,
 });
 
+const weekDone = (overrides: Partial<WeekDoneCandidate> = {}): WeekDoneCandidate => ({
+  userId: "u1",
+  enrollmentId: "e1",
+  blockPosition: 1,
+  week: 3,
+  weekDone: true,
+  next: true,
+  checkinDone: false,
+  ...overrides,
+});
+
+const finishedBlock = (overrides: Partial<FinishedBlock> = {}): FinishedBlock => ({
+  userId: "u1",
+  enrollmentId: "e1",
+  programTitle: "Sistema de Fuerza Progresiva",
+  finishedOn: "2026-12-21",
+  otherActiveEnrollment: false,
+  nextBlock: 3,
+  ...overrides,
+});
+
 // Records the notices the way the store does: a repeated dedup key is dropped, so the tests can
 // observe "exactly one per day" through the same contract the database enforces.
 function fakeSender() {
@@ -112,6 +133,8 @@ function fakeSource(overrides: Partial<CronSource> = {}): CronSource {
     welcomeUpdates: async () => [],
     membershipsEnding: async () => [],
     pendingStudentTransfers: async () => [],
+    weekDoneCandidates: async () => [],
+    finishedBlocks: async () => [],
     ...overrides,
   };
 }
@@ -524,6 +547,157 @@ describe("runNotificationSweep", () => {
         dedupKey: "transfer-pending-student:s2",
       },
     ]);
+  });
+
+  it("sends one combined week-done notice when her week is done, the next is published and the check-in is pending", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { weekDoneCandidates: async () => [weekDone()] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeks).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.week_done",
+        data: { week: 3, next: true, checkinDone: false },
+        dedupKey: "week-done:e1:1:3",
+      },
+    ]);
+  });
+
+  it("words the advance-only notice when the check-in is already answered", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { weekDoneCandidates: async () => [weekDone({ checkinDone: true })] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeks).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.week_done",
+        data: { week: 3, next: true, checkinDone: true },
+        dedupKey: "week-done:e1:1:3",
+      },
+    ]);
+  });
+
+  it("asks only for the check-in when the week is done but there is nothing to advance to", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { weekDoneCandidates: async () => [weekDone({ next: false })] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeks).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.week_done",
+        data: { week: 3, next: false, checkinDone: false },
+        dedupKey: "week-done:e1:1:3",
+      },
+    ]);
+  });
+
+  it("sends nothing for a week that is not completed", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { weekDoneCandidates: async () => [weekDone({ weekDone: false })] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeks).toBe(0);
+    expect(studentSender.sent).toEqual([]);
+  });
+
+  it("sends nothing when there is nothing left to do: no next week and the check-in answered", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { weekDoneCandidates: async () => [weekDone({ next: false, checkinDone: true })] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeks).toBe(0);
+    expect(studentSender.sent).toEqual([]);
+  });
+
+  it("reuses the same week-done dedup key on a second run", async () => {
+    const studentSender = fakeStudentSender();
+    const deps = { ...fakeDeps({ source: { weekDoneCandidates: async () => [weekDone()] }, studentSender }) };
+    await runNotificationSweep({ ...deps, now: MORNING });
+    await runNotificationSweep({ ...deps, now: new Date("2026-12-22T16:00:00.000Z") });
+    expect(studentSender.sent).toHaveLength(1);
+    expect(studentSender.sent[0]!.dedupKey).toBe("week-done:e1:1:3");
+  });
+
+  it("notices a block finished yesterday or earlier, not one finished today", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          finishedBlocks: async () => [
+            finishedBlock(),
+            finishedBlock({ userId: "u2", enrollmentId: "e2", finishedOn: "2026-12-22" }),
+            finishedBlock({ userId: "u3", enrollmentId: "e3", finishedOn: "2026-12-20" }),
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentBlocks).toBe(2);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.block_finished",
+        data: { program: "Sistema de Fuerza Progresiva" },
+        dedupKey: "block-finished:e1",
+      },
+      {
+        userId: "u3",
+        kind: "student.block_finished",
+        data: { program: "Sistema de Fuerza Progresiva" },
+        dedupKey: "block-finished:e3",
+      },
+    ]);
+  });
+
+  it("skips a finished block while another enrollment of that program is active", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { finishedBlocks: async () => [finishedBlock({ otherActiveEnrollment: true })] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentBlocks).toBe(0);
+    expect(studentSender.sent).toEqual([]);
+  });
+
+  it("skips a finished block when there is no block left to buy", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { finishedBlocks: async () => [finishedBlock({ nextBlock: null })] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentBlocks).toBe(0);
+    expect(studentSender.sent).toEqual([]);
+  });
+
+  it("keeps the week and block sections going when one of them fails, and reports each", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          weekDoneCandidates: async () => {
+            throw new Error("week done read failed");
+          },
+          finishedBlocks: async () => [finishedBlock()],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeks).toBe(0);
+    expect(summary.studentBlocks).toBe(1);
+    expect(summary.errors).toEqual(["studentWeeks: week done read failed"]);
   });
 
   it("keeps every student section going when another one fails, and reports the failure", async () => {
