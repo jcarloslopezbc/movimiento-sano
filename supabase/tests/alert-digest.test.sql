@@ -1,7 +1,7 @@
 -- Daily alert digest claim (odd/tasks/e7-check-ins.md T4, S6).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000d01', 'digest-student@test.local'),
@@ -53,6 +53,17 @@ select is(public.release_alert_digest((select (r ->> 'previous')::timestamptz fr
   true, 'releasing the claim restores the marker');
 select is((select jsonb_array_length(public.claim_alert_digest() -> 'alerts')), 1, 'the released alert is claimed again');
 select is(public.release_alert_digest(null, '2000-01-01'::timestamptz), false, 'a stale release changes nothing');
+
+-- Hosted Postgres installs pg-safeupdate, which rejects a WHERE-less UPDATE ("UPDATE requires a
+-- WHERE clause"); this local database does not, so the regression is pinned on the function text.
+select ok(
+  (select prosrc from pg_proc where proname = 'claim_alert_digest' and pronamespace = 'public'::regnamespace)
+    ~* 'update public\.alert_settings set last_digest_at = claimed\s+where\s+id',
+  'moving the digest marker targets the settings row in its WHERE clause');
+insert into public.alerts (user_id, kind, created_at) values
+  ('00000000-0000-0000-0000-000000000d02', 'high_fatigue_streak', clock_timestamp());
+select lives_ok($$select public.claim_alert_digest()$$, 'a claim with alerts still moves the marker');
+select is((select jsonb_array_length(public.claim_alert_digest() -> 'alerts')), 0, 'and the claimed alert is consumed');
 
 -- Locked down.
 set local role authenticated;
