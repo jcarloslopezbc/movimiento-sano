@@ -3,13 +3,12 @@ import { describe, expect, it } from "vitest";
 import { currentTab, needsConnection, showsStudentNav, STUDENT_NAV } from "./student-nav-paths";
 
 describe("student bottom nav", () => {
-  it("has the six tabs in order", () => {
+  it("has the five tabs in order", () => {
     expect(STUDENT_NAV.map((tab) => [tab.label, tab.href])).toEqual([
       ["Hoy", "/app"],
       ["Programas", "/app/programas"],
       ["Progreso", "/app/progreso"],
       ["Biblioteca", "/app/biblioteca"],
-      ["Avisos", "/app/avisos"],
       ["Cuenta", "/app/cuenta"],
     ]);
   });
@@ -20,7 +19,9 @@ describe("student bottom nav", () => {
     expect(currentTab("/app/programas")).toBe("/app/programas");
     expect(currentTab("/app/progreso")).toBe("/app/progreso");
     expect(currentTab("/app/biblioteca")).toBe("/app/biblioteca");
-    expect(currentTab("/app/avisos")).toBe("/app/avisos");
+    // The inbox left the bar (push-notifications T10): it lives in her personal space.
+    expect(currentTab("/app/avisos")).toBe("/app/cuenta");
+    expect(currentTab("/app/avisos/leida")).toBe("/app/cuenta");
     expect(currentTab("/app/cuenta")).toBe("/app/cuenta");
     expect(currentTab("/app/compra")).toBeNull();
   });

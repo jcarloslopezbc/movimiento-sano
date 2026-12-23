@@ -23,3 +23,11 @@ export function enableNoticesState(input: EnableNoticesInput): EnableNoticesStat
   if (input.subscribed) return "active";
   return "idle";
 }
+
+// Today only carries the activation card while there is something to do there (push-notifications
+// T10, L9): the user asked for the block to disappear once notices are allowed. Every other state
+// (active, denied, needs-install, unsupported, and the quiet card when the server has no keys)
+// still gets its explanation in Cuenta, where the Avisos section lives.
+export function promptOnToday(state: EnableNoticesState): boolean {
+  return state === "idle";
+}
