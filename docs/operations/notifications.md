@@ -28,13 +28,13 @@ already stored, and the cron sweep retries whatever a crashed request left. Spec
    (yesterday or earlier, no other active enrollment of that program, a block left to buy) and her
    technique reviews: the upload reminder for a paid review still waiting for her video 48 h after
    the payment, and the notice that Laura answered a review (last 7 days — the answer also goes
-   out by email).
+   out by email). The same sweep delivers the dashboard broadcasts (see below).
 3. Dedup keys (`transfer-reminder:<payment_id>:<YYYY-MM-DD>`, `alert:<alert_id>`,
    `review-due:<review_id>`, and for the student `program-start:<enrollment_id>` /
    `program-start-tomorrow:<enrollment_id>`, `welcome:<program_id>:<welcome_updated_at>`,
    `membership-expiring:<membership_id>:<ends_on>` / `membership-ended:<membership_id>:<ends_on>`,
    `transfer-pending-student:<payment_id>`, `week-done:<enrollment_id>:<block_position>:<week>`,
-   `block-finished:<enrollment_id>`, `week-published:<week_id>:<user_id>`, `review-upload:<review_id>`, `review-answered:<review_id>` and `membership-invoice-failed:<invoice_id>`) make the minute-by-minute scan safe: the store upserts
+   `block-finished:<enrollment_id>`, `week-published:<week_id>:<user_id>`, `review-upload:<review_id>`, `review-answered:<review_id>`, `broadcast:<broadcast_id>:<user_id>` and `membership-invoice-failed:<invoice_id>`) make the minute-by-minute scan safe: the store upserts
    with `ON CONFLICT (user_id, dedup_key) DO NOTHING`, so a repeated run records nothing new. A
    pending transfer unresolved for more than 24 h gets one staff reminder per day, created only
    from 08:00 Mexico City so it lands with the morning and not at midnight; the student's own
@@ -51,18 +51,49 @@ already stored, and the cron sweep retries whatever a crashed request left. Spec
    City. Dead
    subscriptions (the push service answering 404/410) are marked dropped and disabled.
 
+## Dashboard broadcasts (T9a)
+
+The staff write an informational message from the dashboard (title, body and deep link, plus the
+audience) and the cron delivers it. The composer UI is T9b; the data layer is live today.
+
+- Who sends: the staff member writes the row (`notification_broadcasts`, insert with her own
+  `created_by`), the every-minute sweep reads the due scheduled rows (at most 20 per run, oldest
+  first) and sends each recipient a `student.message` notice through the regular store path, so
+  the inbox row records who sent it. The service role then marks the broadcast `sent` with
+  `sent_at` and the `recipients_count` (how many students that run actually reached). Nobody edits
+  a broadcast from a client; `cancel_broadcast` (staff) flips a scheduled row to `cancelled` and
+  answers whether a row changed.
+- Audience kinds (`broadcast_recipients(p_audience jsonb)`, staff or service role, deduplicated,
+  `22023` on malformed input): `{"kind":"all"}` (every student profile), `{"kind":"program",
+  "program_id":…}` (active enrollments of that program), `{"kind":"not_started"}` (active
+  enrollments starting after today), `{"kind":"finished"}` (enrollments with `finished_on`),
+  `{"kind":"inactive","days":N}` (1–365: active students with no completed session in the last N
+  days), `{"kind":"membership_expiring"}` (active memberships ending within 7 days) and
+  `{"kind":"student","user_id":…}` (one student).
+- One per student per Mexico City day: a student who already received a `student.message` notice
+  since `cdmxDayStart` is skipped, no matter which broadcast it came from — two broadcasts due in
+  the same minute never double-send, and a second broadcast the same day reaches only the students
+  the first one did not touch.
+- Priority: `student.message` is `normal`, so quiet hours (21:00–08:00 CDMX) and the 2-push-per-day
+  cap apply to the push; the inbox row always lands. The dedup key
+  `broadcast:<broadcast_id>:<user_id>` keeps a rerun — or the retry after a failed mark-sent, which
+  deliberately leaves the row scheduled — from recording the same message twice: the next minute
+  the sweep retries the scheduled row, the already-notified students come out of both the dedup
+  upsert and the one-per-day rule empty, and the count the row finally records stays truthful.
+
 The cron answers `200` with a JSON summary even when a section fails (the next minute retries it):
 
 ```json
-{ "dispatched": 3, "retried": 1, "dropped": 2, "reminders": 2, "alerts": 1, "reviewsDue": 0, "studentStarts": 1, "studentWelcome": 0, "studentMemberships": 1, "studentTransfers": 1, "studentWeeks": 0, "studentWeeksPublished": 0, "studentBlocks": 0, "studentReviewUploads": 0, "studentReviewAnswers": 0, "skipped": [], "errors": [] }
+{ "dispatched": 3, "retried": 1, "dropped": 2, "reminders": 2, "alerts": 1, "reviewsDue": 0, "studentStarts": 1, "studentWelcome": 0, "studentMemberships": 1, "studentTransfers": 1, "studentWeeks": 0, "studentWeeksPublished": 0, "studentBlocks": 0, "studentReviewUploads": 0, "studentReviewAnswers": 0, "broadcasts": 2, "skipped": [], "errors": [] }
 ```
 
 `dispatched`/`retried`/`dropped` are the delivery sweep's totals; `reminders`, `alerts` and
-`reviewsDue` are the staff notices the run sent for, and `studentStarts`, `studentWelcome`,
+`reviewsDue` are the staff notices the run sent for, `studentStarts`, `studentWelcome`,
 `studentMemberships`, `studentTransfers`, `studentWeeks`, `studentWeeksPublished`,
 `studentBlocks`, `studentReviewUploads`
 and `studentReviewAnswers` the student notices it
-created (the dedup key is what keeps a repeated run from recording the same notice twice). `skipped` reports sections that did
+created, and `broadcasts` the broadcast messages it processed (the dedup key is what keeps a
+repeated run from recording the same notice twice). `skipped` reports sections that did
 nothing on purpose —
 missing VAPID keys, or the transfer reminders waiting for 08:00 Mexico City — and `errors` the
 sections that failed, with the status still 200. The route answers `500` only when it cannot run at
@@ -156,7 +187,15 @@ per fact).
   ordered by `user_id`); the rest wait for the following runs, and the dedup key keeps any overlap
   harmless. The block-finished sweep reads at most 100 finished enrollments per run, and the
   week-published sweep the same 100 active enrollments per run.
-- F4 dashboard messages composer (audience, preview, schedule, history, caps) — pending.
+- The dashboard broadcast flow (T9a) is delivered end to end: the `notification_broadcasts` table
+  with staff RLS (select all, insert own `created_by`, no update/delete grants), the
+  `broadcast_recipients` audience RPC and `cancel_broadcast`; the catalog kind `student.message`
+  (data `{ title, body, url }`, normal priority, the given text trimmed and fitted, the link gated
+  inside `/app`); and the sweep section that delivers due broadcasts with the dedup key
+  `broadcast:<broadcast_id>:<user_id>` and `createdBy` on every inbox row. The composer UI
+  (`/admin/mensajes`: audience picker with preview, schedule in CDMX, history, cancel) is T9b —
+  until then a broadcast can only be created by inserting the row directly, and the sweep
+  delivers it like any other.
 - The failed-charge notice (T8) needs a user action in the Stripe dashboard: the webhook endpoint
   must have the `invoice.payment_failed` event enabled (along with `checkout.session.completed`,
   `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted`), or Stripe

@@ -1,8 +1,8 @@
-// The cron sweep (odd/tasks/push-notifications.md T5: S2, S5; T7a: S1): dispatch due push
+// The cron sweep (odd/tasks/push-notifications.md T5: S2, S5; T7a: S1; T9a: S3): dispatch due push
 // deliveries, record the staff notices that are due and the student calendar/membership notices,
-// safe to run every minute because every notice carries a dedup key the store upserts with
-// ON CONFLICT DO NOTHING. Sections fail independently: a failing one is reported in the summary
-// and never stops the others.
+// and deliver the scheduled broadcasts. Safe to run every minute because every notice carries a
+// dedup key the store upserts with ON CONFLICT DO NOTHING. Sections fail independently: a failing
+// one is reported in the summary and never stops the others.
 
 import { formatPrice } from "@/features/enrollment/domain/storefront";
 import type { DispatchTotals } from "@/features/notifications/application/dispatch";
@@ -18,6 +18,10 @@ export const ALERT_NOTICE_CAP = 20;
 export const WEEK_DONE_BATCH = 100;
 // Finished enrollments the block-finished section reads per run (T7b: S1), same bound.
 export const FINISHED_BLOCKS_BATCH = 100;
+
+// Due scheduled broadcasts the broadcast section processes per run (T9a: S3), oldest first; the
+// rest wait for the next runs. Bounded so a backlog cannot stretch the minute sweep.
+export const BROADCASTS_BATCH = 20;
 
 const DAY_MS = 86_400_000;
 const REMINDER_AFTER_MS = DAY_MS;
@@ -55,6 +59,9 @@ export type SweepSummary = {
   // Student review notices created this run (T7c: S1).
   studentReviewUploads: number;
   studentReviewAnswers: number;
+  // Broadcast messages processed this run (T9a: S3): every send the sweep attempted for due
+  // broadcasts, dedup dropped or not.
+  broadcasts: number;
   // Why a section did nothing on purpose (VAPID keys missing, still before 08:00).
   skipped: string[];
   // Why a section failed; the run answers 200 so the next minute retries it.
@@ -167,6 +174,7 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     studentWeeksPublished: 0,
     studentReviewUploads: 0,
     studentReviewAnswers: 0,
+    broadcasts: 0,
     skipped: [],
     errors: [],
   };
@@ -447,6 +455,36 @@ export async function runNotificationSweep(deps: SweepDeps): Promise<SweepSummar
     }
   } catch (error) {
     summary.errors.push(`studentWeeksPublished: ${message(error)}`);
+  }
+
+  // (n) Broadcasts (T9a: S3): every scheduled broadcast that is due now goes to its audience as a
+  // `student.message`, at most one per student per Mexico City day: the source answers who
+  // already received a broadcast message since the day start and those students are skipped (the
+  // read happens per broadcast, so two broadcasts due in the same run never double-send). The
+  // dedup key `broadcast:<id>:<user_id>` keeps a repeated run — or the retry after a failed
+  // mark-sent, which leaves the row scheduled on purpose — from recording the same message twice:
+  // the already-notified students come out empty from the store's upsert. Then the broadcast is
+  // marked sent with how many students this run reached (the sender records who wrote it).
+  try {
+    const dayStart = cdmxDayStart(now);
+    for (const broadcast of await deps.source.scheduledBroadcasts(now)) {
+      const alreadyToday = new Set(await deps.source.broadcastedTodaySince(dayStart));
+      const recipients = (await deps.source.broadcastAudience(broadcast.audience)).filter((userId) => !alreadyToday.has(userId));
+      for (const userId of recipients) {
+        const notice: StudentNotice = {
+          userId,
+          kind: "student.message",
+          data: { title: broadcast.title, body: broadcast.body, url: broadcast.url },
+          createdBy: broadcast.createdBy,
+          dedupKey: `broadcast:${broadcast.id}:${userId}`,
+        };
+        await deps.studentSender.send(notice);
+        summary.broadcasts += 1;
+      }
+      await deps.source.markBroadcastSent(broadcast.id, recipients.length);
+    }
+  } catch (error) {
+    summary.errors.push(`broadcasts: ${message(error)}`);
   }
 
   return summary;

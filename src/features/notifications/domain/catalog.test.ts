@@ -26,6 +26,7 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "student.week_published": { week: 3 },
   "student.review_upload_reminder": { exercise: "Sentadilla búlgara" },
   "student.review_answered": { exercise: "Sentadilla búlgara" },
+  "student.message": { title: "Aviso del equipo", body: "El sábado entrenamos juntos a las 9.", url: "/app/avisos" },
 };
 
 describe("notice catalogue", () => {
@@ -147,6 +148,47 @@ describe("notice catalogue", () => {
     expect(unnamed.url).toBe("/app/revisiones");
   });
 
+  it("words the broadcast message the staff wrote, keeping the text and the link inside /app (T9a: S3)", () => {
+    const notice = buildNotice("student.message", {
+      title: "Aviso del equipo",
+      body: "El sábado entrenamos juntos a las 9.",
+      url: "/app/avisos",
+    });
+    expect(notice.title).toBe("Aviso del equipo");
+    expect(notice.body).toBe("El sábado entrenamos juntos a las 9.");
+    expect(notice.url).toBe("/app/avisos");
+    expect(NOTICES["student.message"].audience).toBe("student");
+    expect(NOTICES["student.message"].priority).toBe("normal");
+  });
+
+  it("folds the composer's whitespace in a broadcast and fits a long title and body to the limits", () => {
+    const notice = buildNotice("student.message", {
+      title: "  Aviso   del   equipo  ",
+      body: "corto",
+      url: "/app",
+    });
+    expect(notice.title).toBe("Aviso del equipo");
+    const fitted = buildNotice("student.message", {
+      title: "Aviso",
+      body: "palabra ".repeat(40),
+      url: "/app",
+    });
+    expect(fitted.body.length).toBeLessThanOrEqual(BODY_MAX);
+    expect(fitted.body.endsWith("…")).toBe(true);
+    const longTitle = buildNotice("student.message", {
+      title: "palabra ".repeat(20),
+      body: "corto",
+      url: "/app",
+    });
+    expect(longTitle.title.length).toBeLessThanOrEqual(TITLE_MAX);
+    expect(longTitle.title.endsWith("…")).toBe(true);
+  });
+
+  it("refuses a broadcast whose link leaves /app", () => {
+    expect(() => buildNotice("student.message", { title: "Aviso", body: "Cuerpo", url: "/admin/pagos" })).toThrow(/\/app/);
+    expect(() => buildNotice("student.message", { title: "Aviso", body: "Cuerpo", url: "https://otro.mx" })).toThrow(/\/app/);
+  });
+
   it("keeps the calendar and membership student notices regular: morning queue and daily cap", () => {
     for (const kind of [
       "student.program_start",
@@ -159,6 +201,7 @@ describe("notice catalogue", () => {
       "student.block_finished",
       "student.review_upload_reminder",
       "student.review_answered",
+      "student.message",
     ] as const) {
       expect(NOTICES[kind].audience, kind).toBe("student");
       expect(NOTICES[kind].priority, kind).toBe("normal");

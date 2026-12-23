@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { formatPrice } from "@/features/enrollment/domain/storefront";
 
-import type { CronSource, AnsweredReview, AwaitingUploadReview, FinishedBlock, MembershipDeadline, PainAlert, PendingTransfer, ProgramStart, StaffNotice, StudentNotice, StudentPendingTransfer, SubmittedReview, WeekDoneCandidate, WeekPublishedCandidate, WelcomeUpdate } from "./ports";
+import type { CronSource, AnsweredReview, AwaitingUploadReview, DueBroadcast, FinishedBlock, MembershipDeadline, PainAlert, PendingTransfer, ProgramStart, StaffNotice, StudentNotice, StudentPendingTransfer, SubmittedReview, WeekDoneCandidate, WeekPublishedCandidate, WelcomeUpdate } from "./ports";
 
 const { runNotificationSweep, ALERT_NOTICE_CAP } = await import("./sweep");
 
@@ -117,6 +117,16 @@ const answeredReview = (overrides: Partial<AnsweredReview> = {}): AnsweredReview
   ...overrides,
 });
 
+const broadcast = (overrides: Partial<DueBroadcast> = {}): DueBroadcast => ({
+  id: "nb1",
+  title: "Aviso del equipo",
+  body: "El sábado entrenamos juntos.",
+  url: "/app/avisos",
+  audience: { kind: "all" },
+  createdBy: "00000000-0000-0000-0000-00000000bc01",
+  ...overrides,
+});
+
 // Records the notices the way the store does: a repeated dedup key is dropped, so the tests can
 // observe "exactly one per day" through the same contract the database enforces.
 function fakeSender() {
@@ -165,6 +175,10 @@ function fakeSource(overrides: Partial<CronSource> = {}): CronSource {
     finishedBlocks: async () => [],
     awaitingUploadReviews: async () => [],
     answeredReviews: async () => [],
+    scheduledBroadcasts: async () => [],
+    broadcastAudience: async () => [],
+    broadcastedTodaySince: async () => [],
+    markBroadcastSent: async () => {},
     ...overrides,
   };
 }
@@ -960,5 +974,128 @@ describe("runNotificationSweep", () => {
     expect(summary.studentTransfers).toBe(1);
     expect(summary.studentStarts).toBe(0);
     expect(summary.errors).toEqual(["studentStarts: program starts read failed"]);
+  });
+
+  // Broadcasts (T9a: S3). The fake store below models the real contract the tests need: a student
+  // who received a `student.message` since the day start is skipped, and the send is what fills
+  // that set, so two broadcasts due in the same run are resolved against the first one's sends.
+  function fakeBroadcastDeps(overrides: {
+    broadcasts?: DueBroadcast[];
+    audiences?: Record<string, string[]>;
+    alreadyToday?: string[];
+    sender?: ReturnType<typeof fakeStudentSender>;
+    markBroadcastSent?: CronSource["markBroadcastSent"];
+  } = {}) {
+    const messaged = new Set<string>(overrides.alreadyToday ?? []);
+    const source = fakeSource({
+      scheduledBroadcasts: async () => overrides.broadcasts ?? [],
+      broadcastAudience: async (audience) => overrides.audiences?.[String(audience.kind)] ?? [],
+      broadcastedTodaySince: async () => [...messaged],
+      ...(overrides.markBroadcastSent ? { markBroadcastSent: overrides.markBroadcastSent } : {}),
+    });
+    const sender = overrides.sender ?? fakeStudentSender();
+    const studentSender = {
+      send: async (notice: StudentNotice) => {
+        messaged.add(notice.userId);
+        await sender.send(notice);
+      },
+    };
+    return { source, studentSender, sender, messaged };
+  }
+
+  it("sends a due broadcast to its audience as a student.message with its dedup key and createdBy", async () => {
+    const { source, studentSender, sender } = fakeBroadcastDeps({
+      broadcasts: [broadcast()],
+      audiences: { all: ["u1", "u2"] },
+    });
+    const summary = await runNotificationSweep({ source, sender: fakeSender(), studentSender, dispatcher: fakeDispatcher(null), now: MORNING });
+    expect(summary.broadcasts).toBe(2);
+    expect(sender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.message",
+        data: { title: "Aviso del equipo", body: "El sábado entrenamos juntos.", url: "/app/avisos" },
+        createdBy: "00000000-0000-0000-0000-00000000bc01",
+        dedupKey: "broadcast:nb1:u1",
+      },
+      {
+        userId: "u2",
+        kind: "student.message",
+        data: { title: "Aviso del equipo", body: "El sábado entrenamos juntos.", url: "/app/avisos" },
+        createdBy: "00000000-0000-0000-0000-00000000bc01",
+        dedupKey: "broadcast:nb1:u2",
+      },
+    ]);
+  });
+
+  it("marks the broadcast sent with the count of students it reached, after sending", async () => {
+    const calls: [string, number][] = [];
+    const { source, studentSender } = fakeBroadcastDeps({
+      broadcasts: [broadcast({ audience: { kind: "program", program_id: "p1" } })],
+      audiences: { program: ["u1", "u2"] },
+      alreadyToday: ["u2"],
+      markBroadcastSent: async (id, count) => {
+        calls.push([id, count]);
+      },
+    });
+    const summary = await runNotificationSweep({ source, sender: fakeSender(), studentSender, dispatcher: fakeDispatcher(null), now: MORNING });
+    expect(summary.broadcasts).toBe(1);
+    expect(calls).toEqual([["nb1", 1]]);
+  });
+
+  it("skips the students who already received a broadcast message today", async () => {
+    const { source, studentSender, sender } = fakeBroadcastDeps({
+      broadcasts: [broadcast()],
+      audiences: { all: ["u1", "u2"] },
+      alreadyToday: ["u1"],
+    });
+    const summary = await runNotificationSweep({ source, sender: fakeSender(), studentSender, dispatcher: fakeDispatcher(null), now: MORNING });
+    expect(summary.broadcasts).toBe(1);
+    expect(sender.sent.map((notice) => notice.userId)).toEqual(["u2"]);
+  });
+
+  it("sends nothing to a student twice when two broadcasts are due in the same run", async () => {
+    const { source, studentSender, sender } = fakeBroadcastDeps({
+      broadcasts: [broadcast({ id: "nb1" }), broadcast({ id: "nb2", title: "Segundo aviso" })],
+      audiences: { all: ["u1", "u2"] },
+    });
+    const summary = await runNotificationSweep({ source, sender: fakeSender(), studentSender, dispatcher: fakeDispatcher(null), now: MORNING });
+    expect(summary.broadcasts).toBe(2);
+    expect(sender.sent.map((notice) => notice.dedupKey)).toEqual(["broadcast:nb1:u1", "broadcast:nb1:u2"]);
+  });
+
+  it("keeps the other sections going when the broadcast read fails, and reports it", async () => {
+    const source = fakeSource({
+      scheduledBroadcasts: async () => {
+        throw new Error("scheduled broadcasts read failed");
+      },
+      welcomeUpdates: async () => [welcomeUpdate()],
+    });
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      source,
+      sender: fakeSender(),
+      studentSender,
+      dispatcher: fakeDispatcher(null),
+      now: MORNING,
+    });
+    expect(summary.studentWelcome).toBe(1);
+    expect(summary.broadcasts).toBe(0);
+    expect(summary.errors).toEqual(["broadcasts: scheduled broadcasts read failed"]);
+  });
+
+  it("keeps the row scheduled for the retry when marking it sent fails, and reports it", async () => {
+    const { source, studentSender } = fakeBroadcastDeps({
+      broadcasts: [broadcast()],
+      audiences: { all: ["u1"] },
+      markBroadcastSent: async () => {
+        throw new Error("broadcast sent update failed");
+      },
+    });
+    const summary = await runNotificationSweep({ source, sender: fakeSender(), studentSender, dispatcher: fakeDispatcher(null), now: MORNING });
+    // The messages were already sent: the dedup keys keep a retry of the still-scheduled row from
+    // recording them twice, and the already-notified students also come out of the day rule.
+    expect(summary.broadcasts).toBe(1);
+    expect(summary.errors).toEqual(["broadcasts: broadcast sent update failed"]);
   });
 });
