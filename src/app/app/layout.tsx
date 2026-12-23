@@ -9,8 +9,8 @@ import { AppOutdatedNotice } from "@/features/workout-session/ui/app-outdated-no
 // the purchase). The tabs read the pathname, so they sit in Suspense for routes with a dynamic
 // param (the transfer reference) and the rest of each page still prerenders. Offline, links to the
 // other screens show a notice instead (odd/tasks/e20-offline-today.md S5).
-// The unread-notice badge is read inside the Suspense boundary below (push-notifications T3), so
-// the shell of every screen still prerenders; a null count keeps the bar standing.
+// The unread-notice dot on Cuenta is read inside the Suspense boundary below (push-notifications
+// T3, T10), so the shell of every screen still prerenders; a null count keeps the bar standing.
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

@@ -1,11 +1,12 @@
-// The student bottom navigation from the Stitch design: five tabs (Programas: what she bought and what is on sale), the check-in under "Hoy".
-// Avisos (push-notifications T3) is the sixth tab: her inbox, between Biblioteca and Cuenta.
+// The student bottom navigation from the Stitch design: five tabs (Programas: what she bought and
+// what is on sale), the check-in under "Hoy". The inbox is not a tab anymore (push-notifications
+// T10, L9): Avisos lives in her personal space, reached from Cuenta, and the Cuenta tab carries
+// the unread dot.
 export const STUDENT_NAV = [
   { href: "/app", label: "Hoy" },
   { href: "/app/programas", label: "Programas" },
   { href: "/app/progreso", label: "Progreso" },
   { href: "/app/biblioteca", label: "Biblioteca" },
-  { href: "/app/avisos", label: "Avisos" },
   { href: "/app/cuenta", label: "Cuenta" },
 ] as const;
 
@@ -16,6 +17,8 @@ const within = (pathname: string, href: string) => pathname === href || pathname
 // The tab of a screen, or null when the screen belongs to none (the purchase).
 export function currentTab(pathname: string): StudentTab | null {
   if (pathname === "/app" || within(pathname, "/app/check-in")) return "/app";
+  // The inbox highlights her personal space: that is where Avisos lives now (T10).
+  if (within(pathname, "/app/avisos")) return "/app/cuenta";
   return STUDENT_NAV.find((tab) => tab.href !== "/app" && within(pathname, tab.href))?.href ?? null;
 }
 

@@ -53,12 +53,13 @@ async function Today({ searchParams }: PageProps<"/app">) {
 }
 
 // Activating notices on this phone (push-notifications T3): above the fold, before the welcome
-// and her workout. The VAPID public key is read here, per request; without keys the card renders
-// nothing on Today (the account screen keeps its quiet note).
+// and her workout, only while the card has something for her to do there (T10, L9): it renders
+// nothing once granted (no empty gap, no reload) and the account screen keeps every other state.
+// The VAPID public key is read here, per request; without keys Today renders nothing.
 async function EnableNotices() {
   await connection();
   await requireOnboarded();
-  return <EnableNotifications publicKey={readWebPushEnv()?.publicKey ?? null} />;
+  return <EnableNotifications placement="today" publicKey={readWebPushEnv()?.publicKey ?? null} />;
 }
 
 // The program welcome, above the workout (odd/tasks/e14-wix-parity.md S2) while she has not opened it

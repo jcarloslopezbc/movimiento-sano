@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { enableNoticesState, type EnableNoticesInput } from "./enable-state";
+import { enableNoticesState, promptOnToday, type EnableNoticesInput } from "./enable-state";
 
 // What the activation card shows (push-notifications S5): iOS pushes only in the installed PWA,
 // a denied permission explains how to re-enable, and an already subscribed device shows the
@@ -42,5 +42,20 @@ describe("enableNoticesState", () => {
   it("offers the activation button otherwise", () => {
     expect(enableNoticesState(input())).toBe("idle");
     expect(enableNoticesState(input({ permission: "granted", subscribed: false }))).toBe("idle");
+  });
+});
+
+// Today only carries the card while there is something to do there (push-notifications T10, L9):
+// once granted the answer is the Avisos section in Cuenta, not an empty block on her home.
+describe("promptOnToday", () => {
+  it("asks on Today only while the device can still be activated", () => {
+    expect(promptOnToday("idle")).toBe(true);
+  });
+
+  it("stays quiet once granted, denied, unsupported or before the install", () => {
+    expect(promptOnToday("active")).toBe(false);
+    expect(promptOnToday("denied")).toBe(false);
+    expect(promptOnToday("unsupported")).toBe(false);
+    expect(promptOnToday("needs-install")).toBe(false);
   });
 });

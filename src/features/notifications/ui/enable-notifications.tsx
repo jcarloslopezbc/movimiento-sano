@@ -9,13 +9,24 @@ import { Button } from "@/shared/ui/primitives/button";
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
 import { base64UrlToBytes, subscriptionRegistration } from "../domain/subscription";
-import { enableNoticesState, type EnableNoticesState } from "./enable-state";
+import { enableNoticesState, promptOnToday, type EnableNoticesState } from "./enable-state";
 import { registerPushSubscriptionAction, sendTestNoticeAction } from "./actions";
 
 // Turning notices on for this phone (push-notifications S5). The VAPID public key arrives as a
 // prop, read server-side per request (never NEXT_PUBLIC_*). The first press runs inside the click
 // handler so iOS Safari keeps the user gesture for requestPermission.
-export function EnableNotifications({ publicKey }: { publicKey: string | null }) {
+// `placement` (push-notifications T10, L9): on "today" the card renders nothing unless the device
+// can still be activated (idle) — granted, denied, awaiting an install, an unsupported browser or
+// a server without keys leave no empty block on her home; those states keep their card in Cuenta
+// ("account", the default). On Today the card disappears at once after a successful activation:
+// the state flips to "active" in this mount, no reload.
+export function EnableNotifications({
+  publicKey,
+  placement = "account",
+}: {
+  publicKey: string | null;
+  placement?: "today" | "account";
+}) {
   const [state, setState] = useState<EnableNoticesState | "checking">("checking");
   const [busy, setBusy] = useState(false);
   const [sentTest, setSentTest] = useState(false);
@@ -110,8 +121,10 @@ export function EnableNotifications({ publicKey }: { publicKey: string | null })
   }, []);
 
   // Without the VAPID keys configured on the server the card stays quiet: notices still land in
-  // the inbox, there is just nothing to subscribe this phone to yet.
+  // the inbox, there is just nothing to subscribe this phone to yet. On Today that quiet note is
+  // no reason to keep a block on her home.
   if (!publicKey) {
+    if (placement === "today") return null;
     return (
       <Card>
         <CardContent className="flex flex-col gap-2">
@@ -129,6 +142,8 @@ export function EnableNotifications({ publicKey }: { publicKey: string | null })
   }
 
   if (state === "checking") return null;
+
+  if (placement === "today" && !promptOnToday(state)) return null;
 
   return (
     <Card>
