@@ -241,3 +241,38 @@ per fact).
 - The failed-charge notice fires for `card_recurring` memberships only: transfer and prepaid
   memberships have no Stripe subscription, so there is no `invoice.payment_failed` for them and
   nothing to resolve in `memberships.stripe_subscription_id`.
+
+## Rollout to production
+
+The notifications feature reached production in the release that carried the migrations below.
+Before tagging, the release commit is `main` with its `Publish image` run green (the release
+promotes `sha-<short7>` of that commit; nothing is rebuilt).
+
+Pending migrations applied by `release.yml` (`migrate-production`):
+
+1. `20261222120000_push_notifications.sql` — subscriptions, inbox, deliveries.
+2. `20261223090000_claim_alert_digest_safe_update.sql` — daily alerts digest UPDATE with a WHERE.
+3. `20261223150000_week_published_at.sql` — `weeks.published_at` trigger for the week-published notice.
+4. `20261223180000_notification_broadcasts.sql` — dashboard messages table, audiences, cancel.
+5. `20261223200000_notification_claim_lease.sql` — 10-minute delivery claim lease.
+
+Production checklist (state prepared 2026-12-23, before the release):
+
+- Coolify production app (`movimiento-sano-production`): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+  `VAPID_SUBJECT` (`mailto:lauravizcaya@movimientosano.online`), `CRON_SECRET`, `RESEND_API_KEY`
+  and `APP_URL` are set; the `alerts-digest` task is enabled.
+- Coolify scheduled task `notifications` (every minute, same command as `alerts-digest` with
+  `/api/cron/notifications`) exists **disabled** so it does not 404 before the deploy.
+- Stripe: the **production** webhook endpoint (`https://app.lauravizcaya.com/api/stripe/webhook`)
+  must have `invoice.payment_failed` enabled (the staging endpoint already does).
+
+Release steps (when the team decides to deploy):
+
+1. `git fetch origin && git checkout main && git pull --ff-only`
+2. Wait for `Publish image` on that commit to be green.
+3. `git tag v1.5.0 <commit on main> && git push origin v1.5.0`
+4. Watch the `Release to production` run (check, migrate-production, deploy-production, health).
+5. In Coolify, enable the production `notifications` task and execute it once: expect `200` with
+   `"errors": []` and `"skipped": []` (no skipped reason means the VAPID keys are visible to the app).
+6. Smoke test on production: `/api/health` 200; from `/admin/avisos` send a test notice to a staff
+   device; from `/admin/mensajes` send a test broadcast to the admin account and see it in `/app/avisos`.
