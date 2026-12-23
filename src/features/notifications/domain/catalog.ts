@@ -33,6 +33,9 @@ export type NoticeData = {
   "student.transfer_pending": { reference: string; amount: string };
   "student.week_done": { week: number; next: boolean; checkinDone: boolean };
   "student.block_finished": { program: string };
+  "student.week_published": { week: number };
+  "student.review_upload_reminder": { exercise: string | null };
+  "student.review_answered": { exercise: string | null };
 };
 
 export type NoticeKind = keyof NoticeData;
@@ -282,6 +285,47 @@ export const NOTICES: { [K in NoticeKind]: NoticeSpec<K> } = {
         title: "Terminaste tu bloque",
         body: fit(`${program}: compra el siguiente bloque para seguir entrenando.`, BODY_MAX),
         url: "/app/compra",
+      }),
+  },
+  // Week published (T7b2: S1): the week she is currently on in her program just became published —
+  // her cue that she can train it now. Regular notice: quiet hours and the daily cap; one per week
+  // and student, ever, through the dedup key `week-published:<week_id>:<user_id>`.
+  "student.week_published": {
+    audience: "student",
+    priority: "normal",
+    build: ({ week }) =>
+      student({
+        title: `La semana ${week} ya está publicada`,
+        body: "Ya puedes entrenarla en tu programa.",
+        url: "/app",
+      }),
+  },
+  // Review rules (T7c: S1): her paid review card still waiting for the video, and Laura's answer
+  // (which already went out by email — this push is the bell). Both point at /app/revisiones,
+  // where the card to upload and the answer to read live. Regular notices: quiet hours and cap.
+  "student.review_upload_reminder": {
+    audience: "student",
+    priority: "normal",
+    build: ({ exercise }) =>
+      student({
+        title: "Falta subir tu video",
+        body: fit(
+          exercise
+            ? `Tu revisión de ${exercise} te espera: sube el video para que Laura lo revise.`
+            : "Tu revisión te espera: sube el video para que Laura lo revise.",
+          BODY_MAX,
+        ),
+        url: "/app/revisiones",
+      }),
+  },
+  "student.review_answered": {
+    audience: "student",
+    priority: "normal",
+    build: ({ exercise }) =>
+      student({
+        title: "Tu revisión está lista",
+        body: fit(exercise ? `Laura respondió tu revisión de ${exercise}.` : "Laura respondió tu revisión.", BODY_MAX),
+        url: "/app/revisiones",
       }),
   },
 };

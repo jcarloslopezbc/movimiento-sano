@@ -91,6 +91,22 @@ export type WeekDoneCandidate = {
   checkinDone: boolean;
 };
 
+// One enrollment whose current week was just published (T7b2: S1): the week row her current
+// position points at was stamped `weeks.published_at` inside the window. The stamp travels so the
+// sweep re-checks the 24 h bound (application concern, unit-tested there), and `readable` is the
+// gate (`program_week_published` over her position) so she is never told to train a week staff
+// have closed again after stamping it.
+export type WeekPublishedCandidate = {
+  userId: string;
+  enrollmentId: string;
+  // The `weeks` row her current position points at: it carries the dedup key.
+  weekId: string;
+  week: number;
+  // The trigger's stamp (`weeks.published_at`).
+  publishedAt: Date;
+  readable: boolean;
+};
+
 // One enrollment of a program sold by progress whose row already carries `finished_on`, with what
 // the sweep still needs to decide the notice: whether she holds another active enrollment of the
 // same program and which block her next purchase would start at (`next_block_for`, null when none
@@ -105,6 +121,26 @@ export type FinishedBlock = {
   nextBlock: number | null;
 };
 
+// One paid technique review still `awaiting_upload` (T7c: S1). `paidAt` is the column the payment
+// webhook stamps when the checkout is recorded (`record_technique_review_payment`, not null from
+// then on): the sweep decides the 48 h bound from it (application concern, unit-tested there).
+export type AwaitingUploadReview = {
+  id: string;
+  userId: string;
+  exercise: string | null;
+  paidAt: Date;
+};
+
+// One technique review Laura answered (T7c: S1). The answer already goes out by email; this push
+// complements it. The sweep decides the 7-day window from `answeredAt` so answers from before the
+// rule never fire in a burst (application concern, unit-tested there).
+export type AnsweredReview = {
+  id: string;
+  userId: string;
+  exercise: string | null;
+  answeredAt: Date;
+};
+
 // What the sweep reads, already resolved to the labels the notices show.
 export type CronSource = {
   pendingTransfers(): Promise<PendingTransfer[]>;
@@ -115,7 +151,10 @@ export type CronSource = {
   membershipsEnding(now: Date): Promise<MembershipDeadline[]>;
   pendingStudentTransfers(now: Date): Promise<StudentPendingTransfer[]>;
   weekDoneCandidates(now: Date): Promise<WeekDoneCandidate[]>;
+  weekPublishedCandidates(now: Date): Promise<WeekPublishedCandidate[]>;
   finishedBlocks(now: Date): Promise<FinishedBlock[]>;
+  awaitingUploadReviews(now: Date): Promise<AwaitingUploadReview[]>;
+  answeredReviews(now: Date): Promise<AnsweredReview[]>;
 };
 
 // One staff notice to record and push. `dedupKey` is unique per fact, so a sweep that runs every
@@ -133,10 +172,10 @@ export type StaffNoticeSender = {
   send(notice: StaffNotice): Promise<void>;
 };
 
-// One student notice to record and push, addressed to her user id. The kinds here are the calendar
-// and membership rules the cron sweep creates (T7a: S1); the payment path creates its own outside
-// the cron. `dedupKey` is unique per fact, so a sweep that runs every minute never records the
-// same notice twice.
+// One student notice to record and push, addressed to her user id. The kinds here are the calendar,
+// membership and review rules the cron sweep creates (T7a, T7b, T7c: S1); the payment path creates
+// its own outside the cron. `dedupKey` is unique per fact, so a sweep that runs every minute never
+// records the same notice twice.
 export type StudentNotice =
   | {
       kind: "student.program_start";
@@ -170,8 +209,26 @@ export type StudentNotice =
       dedupKey: string;
     }
   | {
+      kind: "student.week_published";
+      data: NoticeData["student.week_published"];
+      userId: string;
+      dedupKey: string;
+    }
+  | {
       kind: "student.block_finished";
       data: NoticeData["student.block_finished"];
+      userId: string;
+      dedupKey: string;
+    }
+  | {
+      kind: "student.review_upload_reminder";
+      data: NoticeData["student.review_upload_reminder"];
+      userId: string;
+      dedupKey: string;
+    }
+  | {
+      kind: "student.review_answered";
+      data: NoticeData["student.review_answered"];
       userId: string;
       dedupKey: string;
     };

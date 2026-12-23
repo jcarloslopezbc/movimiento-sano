@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { createSupabaseNotificationCronSource } from "./supabase-notification-cron-source";
-import { blockFinishedWindow, membershipWindow, programStartWindow, studentTransferCutoff, WEEK_DONE_BATCH } from "../application/sweep";
+import { blockFinishedWindow, membershipWindow, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, studentTransferCutoff, WEEK_DONE_BATCH, weekPublishedCutoff } from "../application/sweep";
 
 type Filter = [method: string, ...args: unknown[]];
 
@@ -309,6 +309,142 @@ describe("createSupabaseNotificationCronSource.weekDoneCandidates", () => {
     const { client, selects } = fakeSupabase({ enrollments: [] });
 
     const rows = await createSupabaseNotificationCronSource(client).weekDoneCandidates(NOW);
+
+    expect(rows).toEqual([]);
+    expect(selects).toHaveLength(1);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.weekPublishedCandidates", () => {
+  // NOW is 14:30Z on 2026-12-22, so the 24 h bound is 2026-12-21T14:30Z and `today` is 2026-12-22.
+  // u-1 and u-2 sit on the same week of the same program that was stamped 4 h ago; u-3 sits on a
+  // week whose row was stamped recently but staff have closed again (the gate), so it stays
+  // unreadable; u-4 is on a block the weeks read knows nothing about (stamp older than the bound).
+  const WEEK_PUBLISHED_TABLES = () => ({
+    enrollments: [
+      { id: "e-1", user_id: "u-1", program_id: "p-1", block_from: null, block_to: null, selected_at: "2026-12-01T10:00:00+00:00", starts_on: "2026-12-01", finished_on: null, program: { title: "Fuerza", weeks_per_block: 4, access_mode: "months" } },
+      { id: "e-2", user_id: "u-2", program_id: "p-1", block_from: null, block_to: null, selected_at: "2026-12-01T10:00:00+00:00", starts_on: "2026-12-01", finished_on: null, program: { title: "Fuerza", weeks_per_block: 4, access_mode: "months" } },
+      { id: "e-3", user_id: "u-3", program_id: "p-2", block_from: null, block_to: null, selected_at: "2026-12-01T10:00:00+00:00", starts_on: "2026-12-01", finished_on: null, program: { title: "Movilidad", weeks_per_block: 4, access_mode: "months" } },
+      { id: "e-4", user_id: "u-4", program_id: "p-2", block_from: null, block_to: null, selected_at: "2026-12-01T10:00:00+00:00", starts_on: "2026-12-01", finished_on: null, program: { title: "Movilidad", weeks_per_block: 4, access_mode: "months" } },
+    ],
+    program_positions: [
+      { user_id: "u-1", program_id: "p-1", block_position: 1, week: 3 },
+      { user_id: "u-2", program_id: "p-1", block_position: 1, week: 3 },
+      { user_id: "u-3", program_id: "p-2", block_position: 1, week: 2 },
+      { user_id: "u-4", program_id: "p-2", block_position: 1, week: 1 },
+    ],
+    blocks: [
+      { id: "b-1", program_id: "p-1", position: 1, title: "Bloque 1" },
+      { id: "b-2", program_id: "p-2", position: 1, title: "Bloque 1" },
+    ],
+    weeks: [
+      { id: "w-pub", block_id: "b-1", position: 3, is_published: true, published_at: "2026-12-22T10:30:00.000000+00:00" },
+      { id: "w-gate", block_id: "b-2", position: 2, is_published: false, published_at: "2026-12-22T09:00:00.000000+00:00" },
+    ],
+  });
+
+  it("reads the batch with the active-enrollment bounds and the weeks stamped inside the window", async () => {
+    const cutoff = weekPublishedCutoff(NOW);
+    const { client, selects } = fakeSupabase(WEEK_PUBLISHED_TABLES());
+
+    const rows = await createSupabaseNotificationCronSource(client).weekPublishedCandidates(NOW);
+
+    const batch = selects.find((s) => s.table === "enrollments")!;
+    expect(batch.columns).toBe(
+      "id, user_id, program_id, block_from, block_to, selected_at, starts_on, finished_on, program:programs!inner(title, weeks_per_block, access_mode)",
+    );
+    expect(batch.filters).toEqual([
+      ["eq", "status", "active"],
+      ["eq", "program.is_published", true],
+      ["lte", "starts_on", "2026-12-22"],
+      ["or", "ends_on.is.null,ends_on.gte.2026-12-22"],
+      ["limit", WEEK_DONE_BATCH],
+    ]);
+    expect(selects.find((s) => s.table === "program_positions")!.filters).toEqual([["in", "user_id", ["u-1", "u-2", "u-3", "u-4"]]]);
+    expect(selects.find((s) => s.table === "blocks")!.filters).toEqual([["in", "program_id", ["p-1", "p-2"]]]);
+    const weeks = selects.find((s) => s.table === "weeks")!;
+    expect(weeks.columns).toBe("id, block_id, position, is_published, published_at");
+    expect(weeks.filters).toEqual([
+      ["in", "block_id", ["b-1", "b-2"]],
+      ["in", "position", [3, 2, 1]],
+      ["gte", "published_at", cutoff.toISOString()],
+    ]);
+
+    // u-1 and u-2 share the freshly stamped week; u-3's week was stamped but is closed again (the
+    // gate `program_week_published` reads over the same row, so it is false here); u-4's week has
+    // no row inside the bound at all.
+    expect(rows).toEqual([
+      { userId: "u-1", enrollmentId: "e-1", weekId: "w-pub", week: 3, publishedAt: new Date("2026-12-22T10:30:00.000Z"), readable: true },
+      { userId: "u-2", enrollmentId: "e-2", weekId: "w-pub", week: 3, publishedAt: new Date("2026-12-22T10:30:00.000Z"), readable: true },
+      { userId: "u-3", enrollmentId: "e-3", weekId: "w-gate", week: 2, publishedAt: new Date("2026-12-22T09:00:00.000Z"), readable: false },
+    ]);
+  });
+
+  it("answers nothing when the batch is empty, without reading anything else", async () => {
+    const { client, selects } = fakeSupabase({ enrollments: [] });
+
+    const rows = await createSupabaseNotificationCronSource(client).weekPublishedCandidates(NOW);
+
+    expect(rows).toEqual([]);
+    expect(selects).toHaveLength(1);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.awaitingUploadReviews", () => {
+  it("reads reviews still waiting for their video 48 h after the payment, without display names", async () => {
+    const cutoff = reviewUploadCutoff(NOW);
+    const { client, selects } = fakeSupabase({
+      technique_reviews: [{ id: "r-1", user_id: "u-1", exercise: "Sentadilla búlgara", paid_at: cutoff.toISOString() }],
+    });
+
+    const rows = await createSupabaseNotificationCronSource(client).awaitingUploadReviews(NOW);
+
+    const select = selects.find((s) => s.table === "technique_reviews")!;
+    expect(select.columns).toBe("id, user_id, exercise, paid_at");
+    expect(select.columns).not.toContain("note");
+    expect(select.columns).not.toContain("answer");
+    expect(select.filters).toEqual([
+      ["eq", "status", "awaiting_upload"],
+      ["not", "user_id", "is", null],
+      ["lt", "paid_at", cutoff.toISOString()],
+    ]);
+    expect(rows).toEqual([{ id: "r-1", userId: "u-1", exercise: "Sentadilla búlgara", paidAt: new Date(cutoff.toISOString()) }]);
+  });
+
+  it("answers nothing when no review is waiting that long", async () => {
+    const { client, selects } = fakeSupabase({ technique_reviews: [] });
+
+    const rows = await createSupabaseNotificationCronSource(client).awaitingUploadReviews(NOW);
+
+    expect(rows).toEqual([]);
+    expect(selects).toHaveLength(1);
+  });
+});
+
+describe("createSupabaseNotificationCronSource.answeredReviews", () => {
+  it("reads answers of the last 7 days with the answer text left behind", async () => {
+    const since = reviewAnsweredSince(NOW);
+    const { client, selects } = fakeSupabase({
+      technique_reviews: [{ id: "r-2", user_id: "u-2", exercise: null, answered_at: since.toISOString() }],
+    });
+
+    const rows = await createSupabaseNotificationCronSource(client).answeredReviews(NOW);
+
+    const select = selects.find((s) => s.table === "technique_reviews")!;
+    expect(select.columns).toBe("id, user_id, exercise, answered_at");
+    expect(/\banswer\b/.test(select.columns)).toBe(false);
+    expect(select.filters).toEqual([
+      ["eq", "status", "answered"],
+      ["not", "user_id", "is", null],
+      ["gte", "answered_at", since.toISOString()],
+    ]);
+    expect(rows).toEqual([{ id: "r-2", userId: "u-2", exercise: null, answeredAt: new Date(since.toISOString()) }]);
+  });
+
+  it("answers nothing when no answer is inside the window", async () => {
+    const { client, selects } = fakeSupabase({ technique_reviews: [] });
+
+    const rows = await createSupabaseNotificationCronSource(client).answeredReviews(NOW);
 
     expect(rows).toEqual([]);
     expect(selects).toHaveLength(1);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { formatPrice } from "@/features/enrollment/domain/storefront";
 
-import type { CronSource, FinishedBlock, MembershipDeadline, PainAlert, PendingTransfer, ProgramStart, StaffNotice, StudentNotice, StudentPendingTransfer, SubmittedReview, WeekDoneCandidate, WelcomeUpdate } from "./ports";
+import type { CronSource, AnsweredReview, AwaitingUploadReview, FinishedBlock, MembershipDeadline, PainAlert, PendingTransfer, ProgramStart, StaffNotice, StudentNotice, StudentPendingTransfer, SubmittedReview, WeekDoneCandidate, WeekPublishedCandidate, WelcomeUpdate } from "./ports";
 
 const { runNotificationSweep, ALERT_NOTICE_CAP } = await import("./sweep");
 
@@ -90,6 +90,33 @@ const finishedBlock = (overrides: Partial<FinishedBlock> = {}): FinishedBlock =>
   ...overrides,
 });
 
+// 4 h after the stamp the fake source carries: inside the 24 h window of MORNING.
+const weekPublished = (overrides: Partial<WeekPublishedCandidate> = {}): WeekPublishedCandidate => ({
+  userId: "u1",
+  enrollmentId: "e1",
+  weekId: "w1",
+  week: 3,
+  publishedAt: new Date("2026-12-22T10:30:00.000Z"),
+  readable: true,
+  ...overrides,
+});
+
+const awaitingUpload = (overrides: Partial<AwaitingUploadReview> = {}): AwaitingUploadReview => ({
+  id: "r1",
+  userId: "u1",
+  exercise: "Sentadilla búlgara",
+  paidAt: new Date("2026-12-20T13:30:00.000Z"),
+  ...overrides,
+});
+
+const answeredReview = (overrides: Partial<AnsweredReview> = {}): AnsweredReview => ({
+  id: "r1",
+  userId: "u1",
+  exercise: "Sentadilla búlgara",
+  answeredAt: new Date("2026-12-16T10:00:00.000Z"),
+  ...overrides,
+});
+
 // Records the notices the way the store does: a repeated dedup key is dropped, so the tests can
 // observe "exactly one per day" through the same contract the database enforces.
 function fakeSender() {
@@ -134,7 +161,10 @@ function fakeSource(overrides: Partial<CronSource> = {}): CronSource {
     membershipsEnding: async () => [],
     pendingStudentTransfers: async () => [],
     weekDoneCandidates: async () => [],
+    weekPublishedCandidates: async () => [],
     finishedBlocks: async () => [],
+    awaitingUploadReviews: async () => [],
+    answeredReviews: async () => [],
     ...overrides,
   };
 }
@@ -681,6 +711,113 @@ describe("runNotificationSweep", () => {
     expect(studentSender.sent).toEqual([]);
   });
 
+  it("notices the week she is on becoming published, one notice per week and student (T7b2: S1)", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { weekPublishedCandidates: async () => [weekPublished()] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeksPublished).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.week_published",
+        data: { week: 3 },
+        dedupKey: "week-published:w1:u1",
+      },
+    ]);
+  });
+
+  it("stays quiet about a week published more than 24 h ago", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          weekPublishedCandidates: async () => [weekPublished({ publishedAt: new Date("2026-12-21T13:30:00.000Z") })], // 25 h
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeksPublished).toBe(0);
+    expect(studentSender.sent).toEqual([]);
+  });
+
+  it("sends nothing for a week staff closed again after stamping it (the gate)", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({ source: { weekPublishedCandidates: async () => [weekPublished({ readable: false })] }, studentSender }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeksPublished).toBe(0);
+    expect(studentSender.sent).toEqual([]);
+  });
+
+  it("sends one notice per student on the same published week, each with her own dedup key", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          weekPublishedCandidates: async () => [
+            weekPublished(),
+            weekPublished({ userId: "u2", enrollmentId: "e2" }),
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeksPublished).toBe(2);
+    expect(studentSender.sent.map((notice) => notice.dedupKey)).toEqual(["week-published:w1:u1", "week-published:w1:u2"]);
+  });
+
+  it("reuses the same week-published dedup key on a second run", async () => {
+    const studentSender = fakeStudentSender();
+    const deps = { ...fakeDeps({ source: { weekPublishedCandidates: async () => [weekPublished()] }, studentSender }) };
+    await runNotificationSweep({ ...deps, now: MORNING });
+    await runNotificationSweep({ ...deps, now: new Date("2026-12-22T16:00:00.000Z") });
+    expect(studentSender.sent).toHaveLength(1);
+    expect(studentSender.sent[0]!.dedupKey).toBe("week-published:w1:u1");
+  });
+
+  it("keeps the week-published section going when the week-done one fails, and reports each", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          weekDoneCandidates: async () => {
+            throw new Error("week done read failed");
+          },
+          weekPublishedCandidates: async () => [weekPublished()],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeks).toBe(0);
+    expect(summary.studentWeeksPublished).toBe(1);
+    expect(summary.errors).toEqual(["studentWeeks: week done read failed"]);
+  });
+
+  it("reports a failing week-published section without stopping the others", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          weekPublishedCandidates: async () => {
+            throw new Error("week published read failed");
+          },
+          finishedBlocks: async () => [finishedBlock()],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentWeeksPublished).toBe(0);
+    expect(summary.studentBlocks).toBe(1);
+    expect(summary.errors).toEqual(["studentWeeksPublished: week published read failed"]);
+  });
+
   it("keeps the week and block sections going when one of them fails, and reports each", async () => {
     const studentSender = fakeStudentSender();
     const summary = await runNotificationSweep({
@@ -698,6 +835,108 @@ describe("runNotificationSweep", () => {
     expect(summary.studentWeeks).toBe(0);
     expect(summary.studentBlocks).toBe(1);
     expect(summary.errors).toEqual(["studentWeeks: week done read failed"]);
+  });
+
+  it("gives the upload reminder to a review paid 49 h ago, not one paid 47 h ago", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          awaitingUploadReviews: async () => [
+            awaitingUpload({ paidAt: new Date("2026-12-20T15:30:00.000Z") }), // 47 h
+            awaitingUpload({ id: "r2", userId: "u2", paidAt: new Date("2026-12-20T13:30:00.000Z") }), // 49 h
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentReviewUploads).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u2",
+        kind: "student.review_upload_reminder",
+        data: { exercise: "Sentadilla búlgara" },
+        dedupKey: "review-upload:r2",
+      },
+    ]);
+  });
+
+  it("reuses the same upload-reminder dedup key on a second run", async () => {
+    const studentSender = fakeStudentSender();
+    const deps = { ...fakeDeps({ source: { awaitingUploadReviews: async () => [awaitingUpload()] }, studentSender }) };
+    await runNotificationSweep({ ...deps, now: MORNING });
+    await runNotificationSweep({ ...deps, now: new Date("2026-12-22T16:00:00.000Z") });
+    expect(studentSender.sent).toHaveLength(1);
+    expect(studentSender.sent[0]!.dedupKey).toBe("review-upload:r1");
+  });
+
+  it("answers the answered-review notice for an answer 6 days old, not one 8 days old", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          answeredReviews: async () => [
+            answeredReview({ answeredAt: new Date("2026-12-16T10:00:00.000Z") }), // 6 days
+            answeredReview({ id: "r2", userId: "u2", answeredAt: new Date("2026-12-14T10:00:00.000Z") }), // 8 days
+          ],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentReviewAnswers).toBe(1);
+    expect(studentSender.sent).toEqual([
+      {
+        userId: "u1",
+        kind: "student.review_answered",
+        data: { exercise: "Sentadilla búlgara" },
+        dedupKey: "review-answered:r1",
+      },
+    ]);
+  });
+
+  it("sends one notice per review row with its own dedup key", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          awaitingUploadReviews: async () => [awaitingUpload({ id: "r1", userId: "u1" }), awaitingUpload({ id: "r2", userId: "u2", exercise: null })],
+          answeredReviews: async () => [answeredReview({ id: "r3", userId: "u3" }), answeredReview({ id: "r4", userId: "u4", exercise: null })],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentReviewUploads).toBe(2);
+    expect(summary.studentReviewAnswers).toBe(2);
+    expect(
+      studentSender.sent.map((notice) => [notice.kind, "exercise" in notice.data ? notice.data.exercise : null, notice.dedupKey]),
+    ).toEqual([
+      ["student.review_upload_reminder", "Sentadilla búlgara", "review-upload:r1"],
+      ["student.review_upload_reminder", null, "review-upload:r2"],
+      ["student.review_answered", "Sentadilla búlgara", "review-answered:r3"],
+      ["student.review_answered", null, "review-answered:r4"],
+    ]);
+  });
+
+  it("keeps the review sections going when one of them fails, and reports each", async () => {
+    const studentSender = fakeStudentSender();
+    const summary = await runNotificationSweep({
+      ...fakeDeps({
+        source: {
+          awaitingUploadReviews: async () => {
+            throw new Error("awaiting uploads read failed");
+          },
+          answeredReviews: async () => [answeredReview()],
+        },
+        studentSender,
+      }),
+      now: MORNING,
+    });
+    expect(summary.studentReviewUploads).toBe(0);
+    expect(summary.studentReviewAnswers).toBe(1);
+    expect(summary.errors).toEqual(["studentReviewUploads: awaiting uploads read failed"]);
   });
 
   it("keeps every student section going when another one fails, and reports the failure", async () => {

@@ -2,11 +2,13 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { membershipWindow, blockFinishedWindow, cdmxDateKey, programStartWindow, reviewWindow, studentTransferCutoff, FINISHED_BLOCKS_BATCH, WEEK_DONE_BATCH } from "../application/sweep";
+import { membershipWindow, blockFinishedWindow, cdmxDateKey, programStartWindow, reviewAnsweredSince, reviewUploadCutoff, reviewWindow, studentTransferCutoff, FINISHED_BLOCKS_BATCH, WEEK_DONE_BATCH, weekPublishedCutoff } from "../application/sweep";
 import { pickRoutinePerEnvironment } from "@/features/program/domain/routine";
 import { nextPosition, type Position } from "@/features/workout-session/domain/today";
 import type {
   CronSource,
+  AnsweredReview,
+  AwaitingUploadReview,
   FinishedBlock,
   MembershipDeadline,
   PainAlert,
@@ -15,6 +17,7 @@ import type {
   StudentPendingTransfer,
   SubmittedReview,
   WeekDoneCandidate,
+  WeekPublishedCandidate,
   WelcomeUpdate,
 } from "../application/ports";
 
@@ -51,6 +54,11 @@ type BlockTemplateRow = {
   template: { id: string; environment: string; level: string | null; is_published: boolean };
 };
 type DayRow = { workout_template_id: string; day_index: number; week_from: number; week_to: number };
+type PublishedWeekRow = { id: string; block_id: string; position: number; is_published: boolean; published_at: string | null };
+// One student's current week, resolved: the enrollment row the ranking picked, her position, the
+// block row of that position, and where the next week would be (only the week-done section needs
+// the last two).
+type Prepared = { row: EnrollmentRow; position: Position; block: BlockRow | null; to: Position | null; nextBlock: BlockRow | null };
 type SessionRow = { enrollment_id: string; block_position: number; week: number; day_index: number };
 type CheckInRow = { enrollment_id: string; block_position: number; week: number };
 type RelatedEnrollmentRow = {
@@ -167,6 +175,70 @@ function nextBlockOf(bought: RelatedEnrollmentRow[], blockCount: number): number
   if (bought.some((row) => row.block_from == null)) return null;
   const last = Math.max(0, ...bought.map((row) => row.block_to ?? 0));
   return last >= blockCount ? null : last + 1;
+}
+
+// The first half of the week sections (T7b, T7b2: S1), shared: the active-enrollment batch (the
+// same bound for both, oldest students first, bounded), her stored `program_positions` row ranked
+// the way `program_position` ranks purchases (`positionOf`), and the block row of that position.
+// One round trip per table, never per student; [] when the batch is empty.
+async function currentWeekPositions(supabase: SupabaseClient, today: string): Promise<Prepared[]> {
+  const batch = await supabase
+    .from("enrollments")
+    .select(WEEK_DONE_ENROLLMENT_COLUMNS)
+    .eq("status", "active")
+    .eq("program.is_published", true)
+    .lte("starts_on", today)
+    .or(`ends_on.is.null,ends_on.gte.${today}`)
+    .order("user_id", { ascending: true })
+    .limit(WEEK_DONE_BATCH);
+  if (batch.error) throw new Error(`week enrollments read failed: ${batch.error.message}`, { cause: batch.error });
+  const rows = (batch.data ?? []) as unknown as EnrollmentRow[];
+  if (rows.length === 0) return [];
+
+  const userIds = [...new Set(rows.map((row) => row.user_id))];
+  const programIds = [...new Set(rows.map((row) => row.program_id))];
+
+  const [storedRead, blocksRead] = await Promise.all([
+    supabase.from("program_positions").select("user_id, program_id, block_position, week").in("user_id", userIds),
+    supabase.from("blocks").select("id, program_id, position, title").in("program_id", programIds),
+  ]);
+  if (storedRead.error) throw new Error(`program positions read failed: ${storedRead.error.message}`, { cause: storedRead.error });
+  if (blocksRead.error) throw new Error(`blocks read failed: ${blocksRead.error.message}`, { cause: blocksRead.error });
+
+  const stored = new Map<string, { block: number; week: number }>();
+  for (const row of (storedRead.data ?? []) as { user_id: string; program_id: string; block_position: number; week: number }[]) {
+    stored.set(`${row.user_id}|${row.program_id}`, { block: row.block_position, week: row.week });
+  }
+  const blocks = new Map<string, BlockRow[]>();
+  for (const row of (blocksRead.data ?? []) as BlockRow[]) {
+    const list = blocks.get(row.program_id) ?? [];
+    list.push(row);
+    blocks.set(row.program_id, list);
+  }
+  const blockCountOf = (programId: string) => Math.max(0, ...(blocks.get(programId) ?? []).map((row) => row.position));
+
+  const groups = new Map<string, EnrollmentRow[]>();
+  for (const row of rows) {
+    const key = `${row.user_id}|${row.program_id}`;
+    const list = groups.get(key) ?? [];
+    list.push(row);
+    groups.set(key, list);
+  }
+  const prepared: Prepared[] = [];
+  for (const [key, group] of groups) {
+    const programId = key.split("|")[1]!;
+    const program = group[0]!.program;
+    const blockCount = blockCountOf(programId);
+    const found = positionOf(group, stored.get(key) ?? null, program.weeks_per_block, blockCount);
+    if (!found) continue;
+    const programBlocks = blocks.get(programId) ?? [];
+    const block = programBlocks.find((row) => row.position === found.position.blockPosition) ?? null;
+    const to = nextPosition(found.position, purchasedBlocksOf(group, blockCount), program.weeks_per_block);
+    // The next week usually stays in her block: only a step into another block needs its row.
+    const nextBlock = to ? (to.blockPosition === found.position.blockPosition ? block : (programBlocks.find((row) => row.position === to.blockPosition) ?? null)) : null;
+    prepared.push({ row: found.row, position: found.position, block, to, nextBlock });
+  }
+  return prepared;
 }
 
 // Service-role adapter: RLS does not apply here, and every read below is a fixed, reviewed
@@ -365,71 +437,16 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
     // check-in. A week staff have not published is skipped (`program_week_published`'s rule over
     // `weeks.is_published`). The sweep decides the branch; the candidate stays total.
     async weekDoneCandidates(now: Date): Promise<WeekDoneCandidate[]> {
-      const today = cdmxDateKey(now);
-      const batch = await supabase
-        .from("enrollments")
-        .select(WEEK_DONE_ENROLLMENT_COLUMNS)
-        .eq("status", "active")
-        .eq("program.is_published", true)
-        .lte("starts_on", today)
-        .or(`ends_on.is.null,ends_on.gte.${today}`)
-        .order("user_id", { ascending: true })
-        .limit(WEEK_DONE_BATCH);
-      if (batch.error) throw new Error(`week done enrollments read failed: ${batch.error.message}`, { cause: batch.error });
-      const rows = (batch.data ?? []) as unknown as EnrollmentRow[];
-      if (rows.length === 0) return [];
+      const prepared = await currentWeekPositions(supabase, cdmxDateKey(now));
+      if (prepared.length === 0) return [];
 
-      const userIds = [...new Set(rows.map((row) => row.user_id))];
-      const programIds = [...new Set(rows.map((row) => row.program_id))];
-
-      const [storedRead, answersRead, blocksRead] = await Promise.all([
-        supabase.from("program_positions").select("user_id, program_id, block_position, week").in("user_id", userIds),
-        supabase.from("onboarding_answers").select("user_id, environment, level").in("user_id", userIds),
-        supabase.from("blocks").select("id, program_id, position, title").in("program_id", programIds),
-      ]);
-      if (storedRead.error) throw new Error(`program positions read failed: ${storedRead.error.message}`, { cause: storedRead.error });
+      const userIds = [...new Set(prepared.map((item) => item.row.user_id))];
+      const answersRead = await supabase.from("onboarding_answers").select("user_id, environment, level").in("user_id", userIds);
       if (answersRead.error) throw new Error(`onboarding answers read failed: ${answersRead.error.message}`, { cause: answersRead.error });
-      if (blocksRead.error) throw new Error(`blocks read failed: ${blocksRead.error.message}`, { cause: blocksRead.error });
-
-      const stored = new Map<string, { block: number; week: number }>();
-      for (const row of (storedRead.data ?? []) as { user_id: string; program_id: string; block_position: number; week: number }[]) {
-        stored.set(`${row.user_id}|${row.program_id}`, { block: row.block_position, week: row.week });
-      }
       const profiles = new Map<string, { environment: string; level: string | null }>();
       for (const row of (answersRead.data ?? []) as { user_id: string; environment: string; level: string | null }[]) {
         profiles.set(row.user_id, { environment: row.environment, level: row.level });
       }
-      const blocks = new Map<string, BlockRow[]>();
-      for (const row of (blocksRead.data ?? []) as BlockRow[]) {
-        const list = blocks.get(row.program_id) ?? [];
-        list.push(row);
-        blocks.set(row.program_id, list);
-      }
-      const blockCountOf = (programId: string) => Math.max(0, ...(blocks.get(programId) ?? []).map((row) => row.position));
-
-      const groups = new Map<string, EnrollmentRow[]>();
-      for (const row of rows) {
-        const key = `${row.user_id}|${row.program_id}`;
-        const list = groups.get(key) ?? [];
-        list.push(row);
-        groups.set(key, list);
-      }
-      type Prepared = { row: EnrollmentRow; position: Position; block: BlockRow | null; to: Position | null; nextBlock: BlockRow | null };
-      const prepared: Prepared[] = [];
-      for (const [key, group] of groups) {
-        const programId = key.split("|")[1]!;
-        const program = group[0]!.program;
-        const blockCount = blockCountOf(programId);
-        const found = positionOf(group, stored.get(key) ?? null, program.weeks_per_block, blockCount);
-        if (!found) continue;
-        const programBlocks = blocks.get(programId) ?? [];
-        const block = programBlocks.find((row) => row.position === found.position.blockPosition) ?? null;
-        const to = nextPosition(found.position, purchasedBlocksOf(group, blockCount), program.weeks_per_block);
-        // The next week usually stays in her block: only a step into another block needs its row.
-        const nextBlock = to ? (to.blockPosition === found.position.blockPosition ? block : (programBlocks.find((row) => row.position === to.blockPosition) ?? null)) : null;
-        prepared.push({ row: found.row, position: found.position, block, to, nextBlock });
-      }
-      if (prepared.length === 0) return [];
 
       const weekBlockIds = [...new Set(prepared.flatMap((item) => [item.block?.id, item.nextBlock?.id]).filter((id): id is string => id != null))];
       const weekPositions = [
@@ -506,6 +523,52 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
       });
     },
 
+    // Her current week just became published (T7b2: S1): the same active-enrollment batch and
+    // position ranking the week-done section uses, and the weeks rows of those positions that were
+    // stamped `published_at` inside the 24 h window — the bound lives in the read, and the sweep
+    // re-checks it from the stamp. The gate is read in batch instead of one `program_week_published`
+    // rpc per candidate: the function answers false exactly when a weeks row for that block
+    // position says it is not published, and the candidate's row is that row, so its
+    // `is_published` is the same rule without a round trip per student (a week staff closed again
+    // after stamping it stays in the read with `readable` false, and the sweep skips it).
+    async weekPublishedCandidates(now: Date): Promise<WeekPublishedCandidate[]> {
+      const cutoff = weekPublishedCutoff(now);
+      const prepared = await currentWeekPositions(supabase, cdmxDateKey(now));
+      if (prepared.length === 0) return [];
+
+      const weekBlockIds = [...new Set(prepared.flatMap((item) => (item.block ? [item.block.id] : [])))];
+      const weekPositions = [...new Set(prepared.map((item) => item.position.weekInBlock))];
+      const weeksRead =
+        weekBlockIds.length === 0
+          ? { data: [], error: null }
+          : await supabase
+              .from("weeks")
+              .select("id, block_id, position, is_published, published_at")
+              .in("block_id", weekBlockIds)
+              .in("position", weekPositions)
+              .gte("published_at", cutoff.toISOString());
+      if (weeksRead.error) throw new Error(`week published read failed: ${weeksRead.error.message}`, { cause: weeksRead.error });
+
+      const stamps = new Map<string, PublishedWeekRow>();
+      for (const row of (weeksRead.data ?? []) as PublishedWeekRow[]) {
+        stamps.set(`${row.block_id}|${row.position}`, row);
+      }
+      return prepared.flatMap(({ row, position, block }) => {
+        const stamp = block ? stamps.get(`${block.id}|${position.weekInBlock}`) : undefined;
+        if (!stamp || stamp.published_at === null) return [];
+        return [
+          {
+            userId: row.user_id,
+            enrollmentId: row.id,
+            weekId: stamp.id,
+            week: position.weekInBlock,
+            publishedAt: new Date(stamp.published_at),
+            readable: stamp.is_published,
+          },
+        ];
+      });
+    },
+
     // The finished enrollments of programs sold by progress (T7b: S1), at or before yesterday in
     // Mexico City, with the facts the sweep needs: whether she keeps another active enrollment of
     // that program and which block her next purchase would start at (`next_block_for` over her
@@ -552,6 +615,49 @@ export function createSupabaseNotificationCronSource(supabase: SupabaseClient): 
           nextBlock: nextBlockOf(bought, blockCounts.get(row.program_id) ?? 0),
         };
       });
+    },
+
+    // Paid reviews still waiting for her video (T7c: S1): 48 h after `paid_at`, the column the
+    // payment webhook stamps when the checkout is recorded. `user_id` is not null in the schema
+    // and the filter stays explicit so the rule is visible here. No note, answer or video columns:
+    // the notice needs the exercise only.
+    async awaitingUploadReviews(now: Date): Promise<AwaitingUploadReview[]> {
+      const cutoff = reviewUploadCutoff(now);
+      const { data, error } = await supabase
+        .from("technique_reviews")
+        .select("id, user_id, exercise, paid_at")
+        .eq("status", "awaiting_upload")
+        .not("user_id", "is", null)
+        .lt("paid_at", cutoff.toISOString())
+        .order("paid_at", { ascending: true });
+      if (error) throw new Error(`awaiting upload reviews read failed: ${error.message}`, { cause: error });
+      return ((data ?? []) as { id: string; user_id: string; exercise: string | null; paid_at: string }[]).map((row) => ({
+        id: row.id,
+        userId: row.user_id,
+        exercise: row.exercise,
+        paidAt: new Date(row.paid_at),
+      }));
+    },
+
+    // Reviews Laura answered within the last 7 days (T7c: S1): a lower bound only, so answers from
+    // before the rule never fire in a burst, and no answer text is selected — the notice needs the
+    // exercise only (the answer stays behind the panel and the email).
+    async answeredReviews(now: Date): Promise<AnsweredReview[]> {
+      const since = reviewAnsweredSince(now);
+      const { data, error } = await supabase
+        .from("technique_reviews")
+        .select("id, user_id, exercise, answered_at")
+        .eq("status", "answered")
+        .not("user_id", "is", null)
+        .gte("answered_at", since.toISOString())
+        .order("answered_at", { ascending: true });
+      if (error) throw new Error(`answered reviews read failed: ${error.message}`, { cause: error });
+      return ((data ?? []) as { id: string; user_id: string; exercise: string | null; answered_at: string }[]).map((row) => ({
+        id: row.id,
+        userId: row.user_id,
+        exercise: row.exercise,
+        answeredAt: new Date(row.answered_at),
+      }));
     },
   };
 }

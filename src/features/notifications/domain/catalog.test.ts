@@ -22,6 +22,9 @@ const samples: { [K in NoticeKind]: NoticeData[K] } = {
   "student.transfer_pending": { reference: "MS-AB12CD34", amount: "$1,200" },
   "student.week_done": { week: 3, next: true, checkinDone: false },
   "student.block_finished": { program: "Sistema de Fuerza Progresiva" },
+  "student.week_published": { week: 3 },
+  "student.review_upload_reminder": { exercise: "Sentadilla búlgara" },
+  "student.review_answered": { exercise: "Sentadilla búlgara" },
 };
 
 describe("notice catalogue", () => {
@@ -98,11 +101,40 @@ describe("notice catalogue", () => {
     expect(checkin.url).toBe("/app/check-in");
   });
 
+  it("words the week-published notice for the week she is on (T7b2: S1)", () => {
+    const notice = buildNotice("student.week_published", { week: 3 });
+    expect(notice.title).toBe("La semana 3 ya está publicada");
+    expect(notice.body).toBe("Ya puedes entrenarla en tu programa.");
+    expect(notice.url).toBe("/app");
+  });
+
   it("words the block-finished notice and points to the store", () => {
     const notice = buildNotice("student.block_finished", { program: "Sistema de Fuerza Progresiva" });
     expect(notice.title).toBe("Terminaste tu bloque");
     expect(notice.body).toBe("Sistema de Fuerza Progresiva: compra el siguiente bloque para seguir entrenando.");
     expect(notice.url).toBe("/app/compra");
+  });
+
+  it("words the review upload reminder with and without the exercise, pointing to her reviews", () => {
+    const named = buildNotice("student.review_upload_reminder", { exercise: "Sentadilla búlgara" });
+    expect(named.title).toBe("Falta subir tu video");
+    expect(named.body).toBe("Tu revisión de Sentadilla búlgara te espera: sube el video para que Laura lo revise.");
+    expect(named.url).toBe("/app/revisiones");
+    const unnamed = buildNotice("student.review_upload_reminder", { exercise: null });
+    expect(unnamed.title).toBe("Falta subir tu video");
+    expect(unnamed.body).toBe("Tu revisión te espera: sube el video para que Laura lo revise.");
+    expect(unnamed.url).toBe("/app/revisiones");
+  });
+
+  it("words the review answered notice with and without the exercise, pointing to her reviews", () => {
+    const named = buildNotice("student.review_answered", { exercise: "Sentadilla búlgara" });
+    expect(named.title).toBe("Tu revisión está lista");
+    expect(named.body).toBe("Laura respondió tu revisión de Sentadilla búlgara.");
+    expect(named.url).toBe("/app/revisiones");
+    const unnamed = buildNotice("student.review_answered", { exercise: null });
+    expect(unnamed.title).toBe("Tu revisión está lista");
+    expect(unnamed.body).toBe("Laura respondió tu revisión.");
+    expect(unnamed.url).toBe("/app/revisiones");
   });
 
   it("keeps the calendar and membership student notices regular: morning queue and daily cap", () => {
@@ -113,7 +145,10 @@ describe("notice catalogue", () => {
       "student.membership_ended",
       "student.transfer_pending",
       "student.week_done",
+      "student.week_published",
       "student.block_finished",
+      "student.review_upload_reminder",
+      "student.review_answered",
     ] as const) {
       expect(NOTICES[kind].audience, kind).toBe("student");
       expect(NOTICES[kind].priority, kind).toBe("normal");
