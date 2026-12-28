@@ -1,4 +1,5 @@
 import { Lock } from "lucide-react";
+import Link from "next/link";
 
 import { Card, CardContent } from "@/shared/ui/primitives/card";
 
@@ -58,7 +59,8 @@ function LockedPreview({ heading, blocks, level }: { heading: string; blocks: Pr
 }
 
 // `level`: the heading level of the program's title (2 on its own page, 3 under a section heading).
-export function ProgramCard({ program, transfersEnabled, today, level = 2 }: { program: StorefrontProgram; transfersEnabled: boolean; today: string; level?: 2 | 3 }) {
+// `openHref`: when given, a link to the program's own page (the syllabus outline, odd/tasks/program-syllabus.md).
+export function ProgramCard({ program, transfersEnabled, today, level = 2, openHref }: { program: StorefrontProgram; transfersEnabled: boolean; today: string; level?: 2 | 3; openHref?: string }) {
   const Title = level === 2 ? "h2" : "h3";
   const Sub = level === 2 ? "h3" : "h4";
   const heading = program.title ?? "Programa disponible";
@@ -72,6 +74,11 @@ export function ProgramCard({ program, transfersEnabled, today, level = 2 }: { p
       {/* The description and the locked breakdown are for programs she has not bought. */}
       {program.outline.length === 0 && program.description ? <p className="whitespace-pre-line text-sm text-muted-foreground">{program.description}</p> : null}
       {program.outline.length === 0 && program.preview.length > 0 ? <LockedPreview heading={heading} blocks={program.preview} level={level} /> : null}
+      {openHref ? (
+        <Link href={openHref} className="self-start text-sm font-semibold text-primary underline-offset-4 hover:underline">
+          Abrir programa<span className="sr-only">: {heading}</span>
+        </Link>
+      ) : null}
 
       {program.outline.length > 0 ? (
         <Card size="sm">

@@ -33,11 +33,11 @@ Branch: feat/program-syllabus. Delivery: single PR. Runners: vitest, Playwright.
 
 ## Tasks
 
-- [ ] T1 S2,S3,S6 Domain and data: pure `buildSyllabus` (blocks, week states, current block/week,
+- [x] T1 S2,S3,S6 Domain and data: pure `buildSyllabus` (blocks, week states, current block/week,
   week themes only when readable, preview fallback for not enrolled/pre-sale) with tests; session
   reads for the enrolled syllabus (outline + unpublished weeks + readable themes + weeks_per_block).
   Route: worker. Risk: item 2 (must never render locked or unpublished content).
-- [ ] T2 S1,S4,S5 UI: Syllabus component (native details accordion, state chips with accessible
+- [x] T2 S1,S4,S5 UI: Syllabus component (native details accordion, state chips with accessible
   labels and the existing tokens), "Ver programa completo" + "Abrir programa" in the Mis programas
   card, the `/app/programas/[id]` page (Suspense + connection + requireOnboarded + notFound), the
   syllabus in Programas disponibles, e2e. Route: worker. Risk: item 3 (new route under /app).
@@ -46,3 +46,4 @@ Branch: feat/program-syllabus. Delivery: single PR. Runners: vitest, Playwright.
 
 - L1 (2026-12-23): user: "Quiero hacer unos cambios, en esta parte de los programas y mis programas, quiero que se pueda ver el desgloce el programa completo, en este caso el usuario que se muestra ya esta inscrito en el programa de sistema de fuerza progresiva, solo se muestra en el bloque y semana en la que va y la opcion de cotinuar, eso esta bien, pero quisiera que hubioera una vista general de todo el programa, el numero de bloques que tiene y las semnas como normalmente se ve un curso y su temario por ejemplo, eso si, marcac cualess estan disponible y en cual va, en este caso para este usurio solo se muestra el bloque uno disponible pues los demas no estan aun, pero si se visualizan. Me entendiste? antes de implementarlo dime si tienes alguna duda o realizame las preguntas necesarias para hacerlo de la mejor manera y con una buena experiencia de usuario, lo que queremos es darle visibilidad al usuario."
 - L2 (2026-12-23): answers to the design questions: "Ambos" (accordion + program page); "Bloques + semanas con estado"; "En curso · Disponible · Próximamente · Bloqueado"; "Sí, misma vista para los no comprados". Decisions kept from the proposal: week theme only when published/unlocked, current block open by default, no per-block buy buttons, native `<details>` accordion.
+- L3 (2026-12-23): T1+T2 done by a writer, fixed inline after e2e: no duplicated breakdown in Programas disponibles (the card keeps its LockedPreview with days; the unified syllabus lives on the program page reached from "Abrir programa"), native details DOM assertions scoped (hidden route kept by React Activity, nested details). Checks: vitest 1892 (enrollment 238), typecheck, eslint, build 61/61, Playwright 11/11 (program-syllabus 3, programs-tab, membership-programs, student-nav).
